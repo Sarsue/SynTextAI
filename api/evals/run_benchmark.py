@@ -371,6 +371,11 @@ def score(q: Dict[str, Any], answer: str) -> Dict[str, Any]:
         want_pages = set(c["pages"])
         if not any(f.strip().lower() == want_file and p in want_pages for f, p in cited):
             missing_sources.append(f"{c['file']} p{sorted(want_pages)}")
+    # any_citation: the sources are alternatives, not all required. Several
+    # documents print the same fact (the R-410A charging chart, in three
+    # manuals) and citing any one of them is grounded.
+    if q.get("any_citation") and len(missing_sources) < len(q.get("citations", [])):
+        missing_sources = []
     if missing_sources:
         result["failures"].append("did not cite: " + "; ".join(missing_sources))
 

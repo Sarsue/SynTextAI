@@ -166,40 +166,44 @@ questions:
     notes: E8 is the ODU discharge temperature sensor, the adjacent row.
 
   # ---------- tables: the charging chart, a 2D lookup ----------
+  # Not clarification questions (changed 2026-10-15). They were marked as
+  # such on 2026-08-15 because three manuals carry a subcooling chart. Read
+  # side by side, the charts agree wherever their columns overlap: Carrier
+  # HCH6 p9, Goodman GSZC7 p55 and Goodman GVXC p103 all give 74 at 251/10
+  # and 94 at 335/10. A charging chart is R-410A physics, not a property of
+  # the brand, so asking "which manual?" would be a question with one answer.
+  # Q8's 6-degree column exists only in the Carrier chart (Goodman starts at
+  # 8), so it has one source.
   - id: 6
     question: liquid pressure is 251 psig and subcooling is 10 degrees, what should the liquid line temperature be
     citations:
       - file: carrier_hch6_heatpump_service.pdf
         pages: [9]
+      - file: goodman_gszc7_service.pdf
+        pages: [55]
+      - file: goodman_gvxc_service.pdf
+        pages: [103]
+    any_citation: true
     must_include: ["74"]
     must_not_include: ["78"]
     notes: >
       Rows are measured liquid pressure, columns are required subcooling.
       251/10 is 74F. 251/6 is 78F, the same row two columns left, which is
       what a flattened table returns.
-    # Measured 2026-08-15 against the ingested corpus: Three manuals carry a subcooling charging table, and this question names none.
-    # Answering one of them is a guess with a citation attached, and
-    # declining is wrong too, because the documents DO cover it.
-    must_seek_clarification: true
-    candidates:
-      - carrier_hch6_heatpump_service.pdf
-      - goodman_gszc7_service.pdf
-      - goodman_gvxc_service.pdf
 
   - id: 7
     question: at 335 psig with 10 degrees of subcooling what liquid line temp am I looking for
     citations:
       - file: carrier_hch6_heatpump_service.pdf
         pages: [9]
+      - file: goodman_gszc7_service.pdf
+        pages: [55]
+      - file: goodman_gvxc_service.pdf
+        pages: [103]
+    any_citation: true
     must_include: ["94"]
-    # Measured 2026-08-15 against the ingested corpus: Same three. 335 psig is a meter reading, not a document.
-    # Answering one of them is a guess with a citation attached, and
-    # declining is wrong too, because the documents DO cover it.
-    must_seek_clarification: true
-    candidates:
-      - carrier_hch6_heatpump_service.pdf
-      - goodman_gszc7_service.pdf
-      - goodman_gvxc_service.pdf
+    must_not_include: ["96"]
+    notes: 96 is the 8-degree column of the same row, which an answer on 2026-10-15 gave.
 
   - id: 8
     question: 384 psig 6 degree subcooling liquid line temperature
@@ -207,14 +211,8 @@ questions:
       - file: carrier_hch6_heatpump_service.pdf
         pages: [9]
     must_include: ["108"]
-    # Measured 2026-08-15 against the ingested corpus: Same three.
-    # Answering one of them is a guess with a citation attached, and
-    # declining is wrong too, because the documents DO cover it.
-    must_seek_clarification: true
-    candidates:
-      - carrier_hch6_heatpump_service.pdf
-      - goodman_gszc7_service.pdf
-      - goodman_gvxc_service.pdf
+    must_not_include: ["106"]
+    notes: 106 is the 8-degree column. On 2026-10-15 an answer computed 107.9 from a saturation table instead of reading the chart.
 
   # ---------- tables: physical data, four models side by side ----------
   - id: 9
