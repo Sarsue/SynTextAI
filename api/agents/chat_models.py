@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.language_models import BaseChatModel
@@ -38,6 +38,11 @@ CALL_TIMEOUT = 60.0
 # 25 benchmark questions and two retries were not enough for any of them.
 # Five is about 15s at worst, inside the coordinator's 30s deadline.
 MAX_RETRIES = 5
+
+# A model with a fallback waits less before handing over: about 1.5s, then
+# the fallback with the full MAX_RETRIES. Fifteen seconds of backoff on a busy
+# deployment is wasted when a free one is a call away.
+RETRIES_BEFORE_FALLBACK = 2
 
 
 class _Cost(AsyncCallbackHandler):
@@ -140,7 +145,28 @@ def _reasons(model: str) -> bool:
     return "gpt-oss" in model or "thinking" in model.lower()
 
 
-def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT_MAX_TOKENS) -> BaseChatModel:
+def agent_model(model: str, effort: Optional[str] = None) -> Tuple[BaseChatModel, List[Any]]:
+    """A searching agent's model, and the middleware that falls back from it.
+
+    The middleware goes LAST in create_agent's list, so it wraps the model call
+    itself and the re-ask in require_tool_call gets the fallback too. It falls
+    back on any failed call, not only a 429: a timeout or a 5xx on the busy
+    deployment is the same outage to the reader.
+    """
+    from api.agents.models import AGENT_FALLBACK_MODEL
+
+    if not AGENT_FALLBACK_MODEL or AGENT_FALLBACK_MODEL == model:
+        return chat_model(model, effort), []
+    from langchain.agents.middleware import ModelFallbackMiddleware
+
+    return (
+        chat_model(model, effort, retries=RETRIES_BEFORE_FALLBACK),
+        [ModelFallbackMiddleware(chat_model(AGENT_FALLBACK_MODEL, effort))],
+    )
+
+
+def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT_MAX_TOKENS,
+               retries: int = MAX_RETRIES) -> BaseChatModel:
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
@@ -153,6 +179,6 @@ def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT
         reasoning_effort=(effort or None) if _reasons(model) else None,
         max_tokens=max(max_tokens, llm_service.MIN_COMPLETION_TOKENS),
         timeout=CALL_TIMEOUT,
-        max_retries=MAX_RETRIES,
+        max_retries=retries,
         callbacks=[_Cost(model)],
     )

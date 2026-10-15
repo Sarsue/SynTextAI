@@ -482,6 +482,41 @@ async def test_a_coordinator_that_fails_is_reported_as_an_outage_not_as_not_foun
     assert composer.seen == []
 
 
+async def test_a_busy_model_hands_its_turn_to_the_fallback(monkeypatch, agents, stub_models):
+    """The coordinator's model refuses every call; the fallback model takes
+    each turn and the reader gets an answer, not an outage."""
+    from api.agents.models import AGENT_FALLBACK_MODEL, COORDINATOR_MODEL
+
+    class Busy(BaseChatModel):
+        @property
+        def _llm_type(self) -> str:
+            return "busy"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            raise RuntimeError("Error code: 429 - Model busy, retry later")
+
+    scripted = chat_models.chat_model  # the agents fixture's ScriptedModel factory
+    built = []
+
+    def by_name(model, *a, **k):
+        built.append(model)
+        return Busy() if model == COORDINATOR_MODEL else scripted(model, *a, **k)
+
+    monkeypatch.setattr(chat_models, "chat_model", by_name)
+    agents["coordinator"] = [
+        turn(("search", {"query": "vacation"})),
+        turn(("Findings", {"passage_ids": ["c1"]})),
+    ]
+    store, composer = FakeStore(), FakeComposer()
+    out = await _ask(store, composer)
+    assert AGENT_FALLBACK_MODEL in built
+    assert out["plan"] == "answer"
+    assert composer.seen == [[1]]
+
+
 async def test_a_failure_inside_a_worker_reaches_the_answer_step():
     from dataclasses import replace
     from api.agents.tools import Scope

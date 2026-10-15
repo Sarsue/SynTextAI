@@ -150,8 +150,9 @@ def _agent(scope: Scope, progress: Progress):
     from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
     from langchain.agents.structured_output import ToolStrategy
 
+    model, fallback = chat_models.agent_model(COORDINATOR_MODEL, COORDINATOR_EFFORT)
     return create_agent(
-        chat_models.chat_model(COORDINATOR_MODEL, COORDINATOR_EFFORT),
+        model,
         research_tools(scope, progress),
         system_prompt=SYSTEM_PROMPT,
         response_format=ToolStrategy(Findings),
@@ -161,6 +162,7 @@ def _agent(scope: Scope, progress: Progress):
             ToolCallLimitMiddleware(run_limit=MAX_TOOL_CALLS, exit_behavior="continue"),
             ModelCallLimitMiddleware(run_limit=MAX_MODEL_CALLS, exit_behavior="end"),
             chat_models.require_tool_call("Findings", MAX_TOOL_CALLS),
+            *fallback,
         ],
         name="coordinator",
     )

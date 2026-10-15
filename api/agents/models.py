@@ -39,6 +39,19 @@ COORDINATOR_MODEL = (os.getenv("COORDINATOR_MODEL") or "").strip() or "openai/gp
 # Low, as measured above. Each turn is a short tool call; thinking is time.
 COORDINATOR_EFFORT = (os.getenv("COORDINATOR_REASONING_EFFORT") or "low").strip().lower()
 
+# Where a searching agent's model call goes when its own model fails: the same
+# gpt-oss-120b weights on DeepInfra's separate Turbo deployment, so the prompts
+# and limits tuned on 120b still hold. Probed 2026-10-15, twelve calls at once
+# to each while the benchmark was running:
+#
+#     gpt-oss-120b         5 of 12 refused (429 "Model busy"), 1.6-2.0s
+#     gpt-oss-120b-Turbo   0 of 12 refused,                    0.7-1.7s
+#
+# Turbo costs about four times as much per token ($0.15/$0.60 per million
+# against $0.037/$0.17), which is why it is the fallback and not the default.
+# Empty turns the fallback off.
+AGENT_FALLBACK_MODEL = (os.getenv("AGENT_FALLBACK_MODEL", "openai/gpt-oss-120b-Turbo")).strip()
+
 # A document worker does two jobs: it searches its document (a tool loop, the
 # same kind of job as the coordinator's) and then writes its answer. They were
 # one setting; searching is now its own, on the coordinator's model, because

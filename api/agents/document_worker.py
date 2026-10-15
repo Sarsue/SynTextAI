@@ -97,8 +97,9 @@ def _agent(scope: Scope, file_id: int, file_name: str, progress: Progress, seen:
     from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
     from langchain.agents.structured_output import ToolStrategy
 
+    model, fallback = chat_models.agent_model(WORKER_SEARCH_MODEL, WORKER_SEARCH_EFFORT)
     return create_agent(
-        chat_models.chat_model(WORKER_SEARCH_MODEL, WORKER_SEARCH_EFFORT),
+        model,
         document_tools(scope, progress, names={file_id: file_name}, seen=seen),
         system_prompt=_prompt(file_name, file_id),
         response_format=ToolStrategy(Passages),
@@ -106,6 +107,7 @@ def _agent(scope: Scope, file_id: int, file_name: str, progress: Progress, seen:
             ToolCallLimitMiddleware(run_limit=MAX_TOOL_CALLS, exit_behavior="continue"),
             ModelCallLimitMiddleware(run_limit=MAX_MODEL_CALLS, exit_behavior="end"),
             chat_models.require_tool_call("Passages", MAX_TOOL_CALLS),
+            *fallback,
         ],
         name="document_worker",
     )
