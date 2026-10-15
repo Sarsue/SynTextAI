@@ -111,7 +111,10 @@ questions:
     question: what does error code E4 mean
     citations:
       - file: trane_minisplit_hw_inverter.pdf
-        pages: [32]
+        # 36 added 2026-10-15: its troubleshooting section is headed
+        # "3.2.3 E4 --- AC Cooling system abnormal (Gas not enough)", read
+        # from the stored page. A correct answer cited it and was failed.
+        pages: [32, 36]
     must_include: ["cooling system abnormal"]
     must_not_include: ["communication failure"]
     notes: >
@@ -153,7 +156,11 @@ questions:
     question: E7 error on outdoor unit
     citations:
       - file: trane_minisplit_hw_inverter.pdf
-        pages: [32]
+        # 38 added 2026-10-15: "3.2.5 E3, E7 or E8----ODU Coil temperature
+        # sensor, Ambient temperature sensor or Discharge temperature sensor
+        # failure". It names E7's sensor only by position in that list, so
+        # must_not_include "discharge" still guards the misreading.
+        pages: [32, 38]
     must_include: ["ambient"]
     must_not_include: ["discharge"]
     notes: E8 is the ODU discharge temperature sensor, the adjacent row.

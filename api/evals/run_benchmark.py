@@ -93,6 +93,14 @@ def normalise(text: str) -> str:
     """
     t = unicodedata.normalize("NFKC", text or "")
     t = t.translate(_LOOKALIKES)
+    # Two more the 2026-10-15 run failed on, both correct answers:
+    # "4,350 CFM" against a required "4350", and "AC cooling-system
+    # abnormality" against the manual's own "Cooling system abnormal". A
+    # thousands comma and a hyphen between words carry no meaning here, so
+    # both sides drop them. Applied to the required text too, so "4-way"
+    # still matches "4-way" and "4 way".
+    t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)
+    t = re.sub(r"(?<=[^\W\d_])-(?=[^\W\d_])", " ", t)
     return re.sub(r"\s+", " ", t).lower()
 
 
@@ -537,6 +545,12 @@ def main() -> int:
     out.write_text(json.dumps({
         "label": args.label,
         "when": stamp,
+        # What release_gate.py checks a run against: which question set, all
+        # of it, and that it finished after the code it vouches for was
+        # committed. `when` is the container's local clock; this is not.
+        "spec": args.spec.name,
+        "only": args.only,
+        "finished_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "base_url": args.base_url,
         "workspace": args.workspace,
         "repeat": args.repeat,
