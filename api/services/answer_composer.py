@@ -21,6 +21,18 @@ chunk_selector = SmartChunkSelector()
 # absorbs a timestamp without mistaking "3:45" for segments 3 and 45.
 _CITATION_RE = re.compile(r"\[Segments?\s*(\d+(?:\s*,\s*\d+)*)[^\]]*\]", re.IGNORECASE)
 
+# gpt-oss has its own citation habit, 【Segment 1】 in full-width lenticular
+# brackets, and slips into it despite the prompt. Nothing downstream matched
+# it: on the 2026-10-15 HVAC run three answers of twenty carried it, one
+# printed the raw markers and one lost every citation, leaving the reader
+# "Sources: and." Folded once, where the model's text arrives, so every
+# pattern after this (here, the writer, the verifier) sees one form.
+_MARKER_RE = re.compile(r"【\s*(Segments?\b[^】\n]*)】", re.IGNORECASE)
+
+
+def fold_markers(text: str) -> str:
+    return _MARKER_RE.sub(r"[\1]", text or "")
+
 
 _NO_ANSWER = (
     "I couldn't find enough evidence in your documents to answer that confidently. "
@@ -440,6 +452,7 @@ class AnswerComposer:
                     model=model,
                     sink=gate,
                 )
+                llm_answer_with_citations = fold_markers(llm_answer_with_citations)
 
                 if not llm_answer_with_citations:
                     logger.error("No response generated from LLM")
@@ -485,6 +498,7 @@ class AnswerComposer:
                             max_context_tokens=MAX_TOKENS_CONTEXT,
                             model=model,
                         ) or ""
+                        retry = fold_markers(retry)
                         retry_cited = _cited_segments(retry)
                         if _declined(retry):
                             # The model read the pages and judged that none of

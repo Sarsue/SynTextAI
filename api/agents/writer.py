@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Tuple
 from api.agents.document_worker import WorkerResult
 from api.agents.models import WRITER_EFFORT, WRITER_MODEL
 from api.services import llm_service
-from api.services.answer_composer import _CITATION_RE, _cited_segments, _declined, Draft, AnswerComposer
+from api.services.answer_composer import _CITATION_RE, _cited_segments, _declined, Draft, AnswerComposer, fold_markers
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +107,7 @@ async def write(question: str, results: List[WorkerResult], sink: Any = None) ->
             ) or ""
     except Exception as e:
         logger.warning({"event": "writer.failed", "error": str(e)[:300]})
+    text = fold_markers(text)
 
     valid = [n for n in _cited_segments(text) if 1 <= n <= len(segments)]
     if not text.strip() or _declined(text) or not valid:

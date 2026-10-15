@@ -126,8 +126,9 @@ class Scope:
     accessible_ids: Optional[List[int]] = None
     # Set when the question was asked about one file: every tool stays in it.
     file_id: Optional[int] = None
-    # Every search that could not run, so an empty result is reported as an
-    # outage and never as "your documents don't cover this". A list, not a
+    # Every search that could not run, and every research agent that failed
+    # before it could search, so an empty result is reported as an outage and
+    # never as "your documents don't cover this". A list, not a
     # flag, because a document worker searches through a copy of this scope
     # (dataclasses.replace) and the copy shares the list, so a failure inside
     # a worker still reaches the answer step.

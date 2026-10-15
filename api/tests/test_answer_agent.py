@@ -322,6 +322,24 @@ async def test_a_writer_that_drops_every_citation_is_not_used(monkeypatch):
     assert "**a.pdf**" in draft.text and "Z [Segment 2]." in draft.text
 
 
+async def test_gpt_oss_full_width_markers_are_kept_as_citations(monkeypatch):
+    """2026-10-15: "【Segment 1】" matched nothing, so a combined answer written
+    that way was thrown away for having no citations."""
+    async def lenticular(prompt, **kw):
+        return "Both cover it 【Segment 1】 and 【Segment 2, timestamp 3:45】."
+
+    monkeypatch.setattr(writer.llm_service, "gradient_chat", lenticular)
+    a = WorkerResult(1, "a.pdf", "", Draft("answer", "X [Segment 1].", HANDBOOK))
+    b = WorkerResult(2, "b.pdf", "", Draft("answer", "Z [Segment 1].", POLICY))
+    draft = await writer.write("q", [a, b])
+    assert draft.text == "Both cover it [Segment 1] and [Segment 2, timestamp 3:45]."
+
+
+def test_folding_leaves_other_full_width_brackets_alone():
+    from api.services.answer_composer import fold_markers
+    assert fold_markers("【Note】 see 【Segment 3】") == "【Note】 see [Segment 3]"
+
+
 async def test_documents_that_do_not_answer_are_left_out(monkeypatch):
     calls = []
 
@@ -438,6 +456,30 @@ async def test_a_failed_search_is_reported_as_an_outage_not_as_not_found(agents,
     out = await _ask(store, composer)
     assert out["response"] == SEARCH_UNAVAILABLE
     assert composer.seen == []  # never asked to write "not in your documents"
+
+
+async def test_a_coordinator_that_fails_is_reported_as_an_outage_not_as_not_found(monkeypatch, stub_models):
+    """2026-10-15: a 429 "Model busy" on the coordinator's model, after its
+    retries, reached the reader as "I couldn't find relevant information in
+    your documents" on 5 of 20 HVAC questions."""
+    from api.agents.answer_agent import SEARCH_UNAVAILABLE
+
+    class Busy(BaseChatModel):
+        @property
+        def _llm_type(self) -> str:
+            return "busy"
+
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            raise RuntimeError("Error code: 429 - Model busy, retry later")
+
+    monkeypatch.setattr(chat_models, "chat_model", lambda *a, **k: Busy())
+    store, composer = FakeStore(), FakeComposer()
+    out = await _ask(store, composer)
+    assert out["response"] == SEARCH_UNAVAILABLE
+    assert composer.seen == []
 
 
 async def test_a_failure_inside_a_worker_reaches_the_answer_step():

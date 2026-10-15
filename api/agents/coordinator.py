@@ -175,7 +175,14 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
             DEADLINE,
         )
     except Exception as e:
+        # Recorded as an outage, so the reader is told to try again. Until
+        # 2026-10-15 this fell through to the answer step with no passages,
+        # which wrote "I couldn't find relevant information in your documents":
+        # 5 of 20 HVAC benchmark questions, every one a DeepInfra 429 "Model
+        # busy" on the coordinator's model, told the reader the manuals did not
+        # say something they do.
         logger.warning({"event": "coordinator.failed", "error": str(e)[:300]})
+        scope.failures.append(type(e).__name__)
         return Plan(reason="error")
 
     messages = state.get("messages") or []

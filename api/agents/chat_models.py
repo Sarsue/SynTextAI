@@ -32,6 +32,13 @@ AGENT_MAX_TOKENS = 2000
 # One model call. The whole search has its own deadline (coordinator.py).
 CALL_TIMEOUT = 60.0
 
+# Retries per model call, done by the OpenAI client: 429s and 5xx, with
+# exponential backoff from 0.5s capped at 8s. Was 2, about 1.5s of waiting.
+# On 2026-10-15 DeepInfra answered gpt-oss-120b with 429 "Model busy" on 7 of
+# 25 benchmark questions and two retries were not enough for any of them.
+# Five is about 15s at worst, inside the coordinator's 30s deadline.
+MAX_RETRIES = 5
+
 
 class _Cost(AsyncCallbackHandler):
     """Adds what the provider charged to the question's cost ledger.
@@ -146,6 +153,6 @@ def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT
         reasoning_effort=(effort or None) if _reasons(model) else None,
         max_tokens=max(max_tokens, llm_service.MIN_COMPLETION_TOKENS),
         timeout=CALL_TIMEOUT,
-        max_retries=2,
+        max_retries=MAX_RETRIES,
         callbacks=[_Cost(model)],
     )
