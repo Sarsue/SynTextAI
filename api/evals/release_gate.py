@@ -1,0 +1,238 @@
+"""Nothing that changes how an answer is made reaches production unmeasured.
+
+    python3 api/evals/release_gate.py record HVAC_RESULTS.json SMB_RESULTS.json
+    python3 api/evals/release_gate.py check  <commit> <base commit>
+
+WHY THIS EXISTS
+
+Agentic retrieval shipped on 2026-09-28 without either benchmark being run,
+the week after 9e716fd had shown a change of exactly that kind could take the
+HVAC set from 14/20 to 9/20. It took it to 7/20, found on 2026-10-15. "Run the
+benchmark before changing retrieval" was already written down. A rule that
+depends on remembering it is a habit; this makes it a step.
+
+HOW IT WORKS
+
+`record` is run on the host after both benchmarks, three passes each, on
+COMMITTED code. It checks the runs are complete and newer than the last
+commit to the answer path, re-scores every pass's saved answers under the
+question sets as they are now, compares the mean against the floors below,
+and on a pass
+writes a stamp named after the answer path's content (the git trees of
+WATCHED at HEAD), into the git-ignored results folder.
+
+`check` is run by .githooks/pre-push on a push to master. If the answer path
+in the pushed commit is identical to what production already runs, it passes.
+Otherwise it needs a passing stamp for exactly that content. A merge commit
+or a rebase that leaves those files alone keeps its stamp; any edit to them
+needs a new run.
+
+WHAT IT CANNOT SEE
+
+Model settings live in the production env (the ENV_FILE_CONTENT secret), not
+in these files. Changing COORDINATOR_MODEL there changes every answer and
+passes this gate. Run the benchmarks against the new setting first anyway.
+
+The benchmarks run against the local stack, so the stamp says the code passed
+there. Production's models are the same; its documents are not.
+
+Escape hatch: SKIP_BENCH_GATE=1 git push. It prints why that is a bad idea and
+lets the push through, because a production outage fix must never wait 45
+minutes for a benchmark.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+from statistics import mean
+
+REPO = Path(__file__).resolve().parents[2]
+STAMPS = REPO / "api" / "evals" / "results" / "gate"
+
+# Everything an answer passes through: ingestion, search, the agents, the
+# composer and verifier, every model call, the worker that runs them.
+WATCHED = [
+    "api/agents",
+    "api/rag",
+    "api/services",
+    "api/repositories",
+    "api/processors",
+    "api/workers",
+]
+
+MIN_REPEAT = 3
+
+# Floors on the mean of three passes, per question set, as scored by today's
+# rules. Set 2026-10-15 from 331b9d4 (retries, fallback, marker fix), three
+# passes each:
+#
+#     hvac       passed 14, 14, 13 of 20     citations 15, 15, 15 of 19
+#     citation   passed 17, 17, 18 of 31     citations 17, 15, 16 of 27
+#
+# A single pass moves by about 3, so a floor at the mean would fail good code
+# a third of the time. These sit about 3 below it: they catch a regression
+# the size of the one that shipped on 2026-09-28 (7 of 20), not a difference
+# of one question. Raise them when a measured improvement lands.
+FLOORS = {
+    "hvac_benchmark.yaml": {"questions": 20, "citations_correct": 12, "passed": 11},
+    "citation_benchmark.yaml": {"questions": 31, "citations_correct": 13, "passed": 14},
+}
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=REPO, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def answer_path_key(rev: str) -> str:
+    trees = []
+    for path in WATCHED:
+        try:
+            trees.append(f"{path}:{git('rev-parse', f'{rev}:{path}')}")
+        except subprocess.CalledProcessError:
+            trees.append(f"{path}:absent")
+    return hashlib.sha256("\n".join(trees).encode()).hexdigest()[:20]
+
+
+def _rescored(spec: str, run: dict) -> dict:
+    """Each pass re-scored from its saved answers under the question set as it
+    is now. A run is judged by today's rules, so correcting an expectation
+    (as on 2026-10-15) never leaves a stamp vouching for numbers the current
+    benchmark would not give. No model calls: the answers are in the file."""
+    sys.path.insert(0, str(REPO))
+    import yaml
+    from api.evals.run_benchmark import score
+
+    questions = {q["id"]: q for q in yaml.safe_load((REPO / "api" / "evals" / spec).read_text())["questions"]}
+    spread = {"citations_correct": [], "passed": []}
+    for one in run.get("runs") or []:
+        answers = one["results"] if isinstance(one, dict) else one
+        scored = [score(questions[r["id"]], r["answer"]) for r in answers if r["id"] in questions]
+        spread["passed"].append(sum(1 for r in scored if r["passed"]))
+        spread["citations_correct"].append(
+            sum(1 for r in scored if r["kind"] == "grounded" and r.get("cited_correctly")))
+    return spread
+
+
+def _last_answer_path_commit() -> dt.datetime:
+    return dt.datetime.fromisoformat(git("log", "-1", "--format=%cI", "HEAD", "--", *WATCHED))
+
+
+def _spec_of(run: dict) -> str:
+    if run.get("spec"):
+        return run["spec"]
+    # Runs from before the runner recorded its spec: the two sets differ in size.
+    n = (run.get("totals") or {}).get("questions")
+    return next((s for s, f in FLOORS.items() if f["questions"] == n), "unknown")
+
+
+def _finished(run: dict) -> dt.datetime:
+    if run.get("finished_utc"):
+        return dt.datetime.fromisoformat(run["finished_utc"])
+    # Older runs: `when` is the container's clock, which is UTC.
+    return dt.datetime.strptime(run["when"], "%Y%m%d-%H%M%S").replace(tzinfo=dt.timezone.utc)
+
+
+def record(paths: list[str]) -> int:
+    dirty = git("status", "--porcelain", "--", *WATCHED)
+    if dirty:
+        print("The answer path has uncommitted changes. Commit, re-run the "
+              "benchmarks, then record: a stamp must vouch for code that exists.\n" + dirty)
+        return 1
+    # The last commit that changed the answer path, not HEAD: committing the
+    # overview or a benchmark fix after a run does not make the run stale.
+    committed = _last_answer_path_commit()
+
+    runs = {}
+    for p in paths:
+        run = json.loads(Path(p).read_text())
+        spec = _spec_of(run)
+        problems = []
+        if spec not in FLOORS:
+            problems.append("not a gated question set")
+        if run.get("only"):
+            problems.append(f"ran only questions {run['only']}")
+        if (run.get("repeat") or 1) < MIN_REPEAT:
+            problems.append(f"{run.get('repeat', 1)} pass(es); need {MIN_REPEAT}")
+        if spec in FLOORS and (run.get("totals") or {}).get("questions") != FLOORS[spec]["questions"]:
+            problems.append("question count does not match the set")
+        if _finished(run) < committed:
+            problems.append("finished before the answer path's last commit, so it measured older code")
+        if problems:
+            print(f"{p}: " + "; ".join(problems))
+            return 1
+        if len(run.get("runs") or []) < MIN_REPEAT:
+            problems.append("the file does not hold every pass's answers")
+            print(f"{p}: " + "; ".join(problems))
+            return 1
+        runs[spec] = run
+
+    missing = [s for s in FLOORS if s not in runs]
+    if missing:
+        print("Need a run of every set. Missing: " + ", ".join(missing))
+        return 1
+
+    ok = True
+    summary = {}
+    for spec, run in runs.items():
+        floor = FLOORS[spec]
+        for metric in ("citations_correct", "passed"):
+            spread = _rescored(spec, run)[metric]
+            got = mean(spread)
+            need = floor[metric]
+            good = got >= need
+            ok &= good
+            summary[f"{spec}:{metric}"] = {"mean": round(got, 2), "spread": spread, "floor": need}
+            print(f"  {spec:26} {metric:18} mean {got:5.2f}  passes {spread}  "
+                  f"floor {need}  {'ok' if good else 'BELOW FLOOR'}")
+
+    if not ok:
+        print("\nBelow the floor. Not stamped.")
+        return 1
+
+    key = answer_path_key("HEAD")
+    STAMPS.mkdir(parents=True, exist_ok=True)
+    (STAMPS / f"{key}.json").write_text(json.dumps({
+        "commit": git("rev-parse", "HEAD"),
+        "answer_path": key,
+        "recorded_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "runs": [str(p) for p in paths],
+        "summary": summary,
+    }, indent=2))
+    print(f"\nStamped {key} for {git('rev-parse', '--short', 'HEAD')}.")
+    return 0
+
+
+def check(rev: str, base: str) -> int:
+    key = answer_path_key(rev)
+    if base and answer_path_key(base) == key:
+        return 0
+    if (STAMPS / f"{key}.json").exists():
+        return 0
+    print(
+        "\nrelease gate: this push changes how answers are made "
+        f"({', '.join(WATCHED)}) and no benchmark has passed on this code.\n\n"
+        "  1. commit, with the local stack running on it\n"
+        "  2. run both benchmarks, --repeat 3 (docs/ENGINEERING_OVERVIEW.md, Ship)\n"
+        "  3. python3 api/evals/release_gate.py record <hvac.json> <smb.json>\n\n"
+        "An outage fix that cannot wait: SKIP_BENCH_GATE=1 git push, and run the\n"
+        "benchmarks straight after.\n"
+    )
+    return 1
+
+
+def main() -> int:
+    if len(sys.argv) >= 3 and sys.argv[1] == "record":
+        return record(sys.argv[2:])
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "check":
+        return check(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else "")
+    print(__doc__.split("\n\n")[1])
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

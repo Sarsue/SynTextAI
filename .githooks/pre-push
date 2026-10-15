@@ -1,0 +1,22 @@
+#!/bin/sh
+# Pushing master deploys production. A push that changes how answers are made
+# needs a passing benchmark for exactly that code: api/evals/release_gate.py.
+# Enabled per clone with: git config core.hooksPath .githooks
+
+zero=0000000000000000000000000000000000000000
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/master" ] || continue
+  [ "$local_sha" = "$zero" ] && continue
+  base="$remote_sha"
+  [ "$base" = "$zero" ] && base=$(git rev-parse --verify -q origin/master || echo "")
+
+  if [ -n "$SKIP_BENCH_GATE" ]; then
+    echo "release gate SKIPPED (SKIP_BENCH_GATE). Run both benchmarks now; this is how 7/20 shipped." >&2
+    continue
+  fi
+  python3 api/evals/release_gate.py check "$local_sha" "$base" || status=1
+done
+
+exit $status
