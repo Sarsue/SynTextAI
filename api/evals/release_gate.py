@@ -1,6 +1,6 @@
 """Nothing that changes how an answer is made reaches production unmeasured.
 
-    python3 api/evals/release_gate.py record HVAC_RESULTS.json SMB_RESULTS.json
+    python3 api/evals/release_gate.py record HVAC.json SMB.json RETRIEVAL_HVAC.json RETRIEVAL_SMB.json
     python3 api/evals/release_gate.py check  <commit> <base commit>
 
 WHY THIS EXISTS
@@ -80,6 +80,15 @@ MIN_REPEAT = 3
 # a third of the time. These sit about 3 below it: they catch a regression
 # the size of the one that shipped on 2026-09-28 (7 of 20), not a difference
 # of one question. Raise them when a measured improvement lands.
+# Retrieval, scored on its own by retrieval_check.py: questions whose cited
+# pages come back in the top 5 of a search for the question. Deterministic (no
+# model runs), so the floor is the measured value, not 3 below it: a drop of
+# one is a real change. Measured 2026-10-16 at 1a4da14, corpora re-ingested.
+RETRIEVAL_FLOORS = {
+    "hvac_benchmark.yaml": 19,
+    "citation_benchmark.yaml": 19,
+}
+
 FLOORS = {
     "hvac_benchmark.yaml": {"questions": 20, "citations_correct": 12, "passed": 11},
     "citation_benchmark.yaml": {"questions": 31, "citations_correct": 13, "passed": 14},
@@ -151,8 +160,15 @@ def record(paths: list[str]) -> int:
     committed = _last_answer_path_commit()
 
     runs = {}
+    retrieval = {}
     for p in paths:
         run = json.loads(Path(p).read_text())
+        if run.get("kind") == "retrieval":
+            if dt.datetime.fromisoformat(run["finished_utc"]) < committed:
+                print(f"{p}: finished before the answer path's last commit")
+                return 1
+            retrieval[run["spec"]] = run
+            continue
         spec = _spec_of(run)
         problems = []
         if spec not in FLOORS:
@@ -175,6 +191,7 @@ def record(paths: list[str]) -> int:
         runs[spec] = run
 
     missing = [s for s in FLOORS if s not in runs]
+    missing += [f"retrieval_check of {s}" for s in RETRIEVAL_FLOORS if s not in retrieval]
     if missing:
         print("Need a run of every set. Missing: " + ", ".join(missing))
         return 1
@@ -192,6 +209,14 @@ def record(paths: list[str]) -> int:
             summary[f"{spec}:{metric}"] = {"mean": round(got, 2), "spread": spread, "floor": need}
             print(f"  {spec:26} {metric:18} mean {got:5.2f}  passes {spread}  "
                   f"floor {need}  {'ok' if good else 'BELOW FLOOR'}")
+
+    for spec, run in retrieval.items():
+        got, need = run["found_at_5"], RETRIEVAL_FLOORS[spec]
+        good = got >= need
+        ok &= good
+        summary[f"{spec}:retrieval_found_at_5"] = {"value": got, "floor": need, "missed": run["missed"]}
+        print(f"  {spec:26} {'retrieval top 5':18} {got:5} of {run['questions']}  "
+              f"floor {need}  {'ok' if good else 'BELOW FLOOR'}")
 
     if not ok:
         print("\nBelow the floor. Not stamped.")
@@ -221,7 +246,8 @@ def check(rev: str, base: str) -> int:
         f"({', '.join(WATCHED)}) and no benchmark has passed on this code.\n\n"
         "  1. commit, with the local stack running on it\n"
         "  2. run both benchmarks, --repeat 3 (docs/ENGINEERING_OVERVIEW.md, Ship)\n"
-        "  3. python3 api/evals/release_gate.py record <hvac.json> <smb.json>\n\n"
+        "  3. api/evals/retrieval_check.py for each set (in the container)\n"
+        "  4. python3 api/evals/release_gate.py record <hvac.json> <smb.json> <both retrieval json>\n\n"
         "An outage fix that cannot wait: SKIP_BENCH_GATE=1 git push, and run the\n"
         "benchmarks straight after.\n"
     )
