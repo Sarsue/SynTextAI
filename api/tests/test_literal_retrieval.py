@@ -240,28 +240,3 @@ class TestWhichPagesTheTextLayerCanVerify:
         proc = PDFProcessor.__new__(PDFProcessor)
         assert proc._text_layer_is_credible(_Broken()) is True
 
-
-from api.repositories.async_file_repository import keyword_query  # noqa: E402
-
-
-def test_an_abbreviation_in_the_document_is_searched_for():
-    """Carrier HCH6 p62 prints "Hi Pressure Switch"; no stemmer makes that "high"."""
-    q = keyword_query("at what pressure does the high pressure switch open")
-    assert q.startswith("at what pressure does the high pressure switch open")
-    assert " hi" in q
-
-
-def test_the_expansion_runs_both_ways_and_on_phrases():
-    assert "outdoor unit" in keyword_query("E7 on the ODU")
-    assert "odu" in keyword_query("E7 error on outdoor unit")
-    assert "temperature" in keyword_query("discharge temp too high")
-
-
-def test_a_word_inside_another_word_is_not_expanded():
-    """"high" inside "highway" or "lo" inside "local" must add nothing."""
-    assert keyword_query("highway local") == "highway local"
-
-
-def test_an_ambiguous_abbreviation_is_left_alone():
-    """A pipe cap is not a capacitor (HVAC Q20)."""
-    assert keyword_query("when should I take the cap off") == "when should I take the cap off"

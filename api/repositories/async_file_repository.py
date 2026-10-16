@@ -85,51 +85,6 @@ def literal_tokens(query: str) -> List[str]:
     return seen[:8]
 
 
-# Words that documents abbreviate, each group one meaning. The keyword arm
-# matches stems, and no stemmer turns "Hi" into "high": the Carrier HCH6
-# physical-data table prints "Hi Pressure Switch Open Pressure", so "high
-# pressure switch open pressure" missed the one row that answers it (2026-10-15,
-# HVAC Q11). A question gets every other form of each word it uses; the arm
-# ORs its terms, so an added form can only add matches.
-#
-# Only abbreviations with one meaning in a document. Left out on purpose:
-# "cap" (a pipe cap, HVAC Q20, as often as a capacitor), "min" (minimum and
-# minutes), "hp" (horsepower and heat pump), "ref" and "cond", "press" (a verb).
-_SYNONYMS = [
-    ("high", "hi"),
-    ("low", "lo"),
-    ("temperature", "temp"),
-    ("maximum", "max"),
-    ("approximately", "approx"),
-    ("quantity", "qty"),
-    ("required", "req"),
-    ("compressor", "comp"),
-    ("evaporator", "evap"),
-    ("psig", "psi"),
-    ("ampere", "amp", "amps"),
-    ("outdoor unit", "odu"),
-    ("indoor unit", "idu"),
-    ("department", "dept"),
-    ("government", "govt"),
-    ("year", "yr"),
-    ("hour", "hr"),
-]
-_SYNONYM_PATTERNS = [
-    [(form, re.compile(rf"\b{re.escape(form)}\b", re.IGNORECASE)) for form in group]
-    for group in _SYNONYMS
-]
-
-
-def keyword_query(query: str) -> str:
-    """The question as the keyword arm searches it: with every other form of
-    each abbreviated word it uses."""
-    added: List[str] = []
-    for group in _SYNONYM_PATTERNS:
-        if any(p.search(query or "") for _, p in group):
-            added += [form for form, p in group if not p.search(query or "")]
-    return " ".join([query or ""] + added)
-
-
 def _serialize_file(file_orm) -> Dict[str, Any]:
     """One file row as a dict, for every caller that returns one.
 
@@ -923,7 +878,7 @@ class AsyncFileRepository(AsyncBaseRepository):
                     "has_literals": bool(tokens),
                     "literal_weight": lw,
                     "embedding": embedding_literal,
-                    "keywords": keyword_query(query),
+                    "keywords": query,
                     "vector_weight": vw,
                     "bm25_weight": bw,
                     "top_k": k,
