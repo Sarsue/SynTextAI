@@ -98,15 +98,15 @@ docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cache
   scores the cited pages, into git-ignored `api/evals/results/`. Two sets:
   `citation_benchmark.yaml` (small-business PDFs, 27 cited + 4 refusals) and
   `hvac_benchmark.yaml` (service manuals, 20).
-  A single run moves by about ±3; compare several. At 1a4da14 (corpora
-  re-ingested): HVAC 18, 19, 16 of 20; small-business 16, 17, 14 of 31.
-- Locally the answer cache is off (on, a baseline was 20 replays in 60). Use
-  `--token-command` and `caffeinate -i -s`: a sleeping Mac froze Colima.
-  Chunks are made at upload; `api/scripts/reingest.py` re-reads a local file
-  (production is not re-processed, Osas 10-15).
+  A single run moves by about ±3; compare several. At 143774b (corpora
+  re-ingested): HVAC 19, 18, 19 of 20; small-business 16, 13, 14 of 31.
+- `api/evals/retrieval_check.py`: cited page in a search's top 5, no model
+  (HVAC 19/20, SMB 20/27); it can still move by 1.
+- Locally: cache off (on, 20 of 60 answers were replays), `--token-command`,
+  `caffeinate -i -s` (sleep froze Colima). `api/scripts/reingest.py` re-reads
+  a local file; production is not re-processed (Osas 10-15).
 - `api/evals/verifier_check.py` before trusting a verifier change or model swap.
-- A failing check may be the check: twice a "regression" was the app container
-  recreated mid-run.
+- A failing check may be the check: twice a "regression" was a recreated container.
 
 ## Ship
 
@@ -115,7 +115,7 @@ run (a Dependabot scan finishes first), then confirm the live bundle changed.
 
 **Release gate** (`api/evals/release_gate.py`, `.githooks/pre-push`; per clone
 `git config core.hooksPath .githooks`): a `master` push changing the answer path
-needs both sets `--repeat 3` on that commit, then `release_gate.py record`.
+needs both sets `--repeat 3` and both retrieval checks, then `record`.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 
 ## Decisions not to relearn
@@ -130,17 +130,17 @@ Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
 - Rejected after measuring: cross-encoder reranking, contextual retrieval, a
   per-document cap on search results.
-- Column labels in the row under a table's separator (`|  | 8 | 10 |`) are header,
-  in every piece: HVAC Q7 0/3 to 6/6, set 14.7 to 17.5 at equal ingestion (10-16).
-- Rejected: abbreviations in keyword queries ("Hi" for high, Q11): never in the
-  top 5, lost on both (HVAC 15.7 vs 17.3, SMB 13.3 vs 16.0).
+- Tables (10-16): labels in the row under the separator are header; a merged
+  cell is written once (`fill_empty` off); an invented `Col2` header is data.
+  HVAC Q7 and Trane Q4/Q5 went from failing to 3/3; the set 14.7 to 18.7.
+- Rejected 10-16: abbreviations in keyword queries (lost on both sets), and
+  writing from whole pages (HVAC 18.3 to 15.7, 1.55x the cost and time).
 - No "which manual do you mean?" step (2026-10-15): untuned, it asked on 3 of 6
   real conflicts and wrongly on 5 of 18 plain ones. Q11/Q18 accept either brand.
 
 ## Known risks
 
-- Today's chunker (since 08-30) scores ~2 below the 08-14 chunks on both sets
-  (14.7 vs 16.7, 15.0 vs 17.0); it writes the breadcrumb twice. Not yet fixed.
+- Small business is below its 08-14 baseline (14.3 vs 17.0, floor 14). Open: prose read as tables, breadcrumb written twice.
 - No database-level row security; every route must scope by workspace.
   `test_every_route_is_scoped.py` guards it.
 - Rate limits (30 questions, 10 uploads per minute per IP) are a first guess.
