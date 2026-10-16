@@ -47,11 +47,9 @@ research ─┬─► answer ─────────────────
 5. **render** (`services/answer_composer.py`): markers become page links, links
    the model invented are stripped.
 
-While it runs, the reader sees the current step with a clock and the text as
-it is written (`agents/progress.py`, `StreamingAnswer.tsx`). Streamed text is
-unchecked, so nothing in it is clickable and citations are plain numbers; the
-final checked message replaces it. After, one collapsed line under the answer
-("Checked 13 claims · 8.1s") opens into the steps: `agents/trace.py`.
+While it runs the reader sees the step, a clock and the unchecked text, with
+nothing clickable (`agents/progress.py`, `StreamingAnswer.tsx`); the checked
+message replaces it, with "Checked 13 claims · 8.1s" opening the steps (`trace.py`).
 
 ## Models and cost
 
@@ -100,24 +98,25 @@ docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cache
   scores the cited pages, into git-ignored `api/evals/results/`. Two sets:
   `citation_benchmark.yaml` (small-business PDFs, 27 cited + 4 refusals) and
   `hvac_benchmark.yaml` (service manuals, 20).
-  A single run moves by about ±3; compare several. At 331b9d4, three passes:
-  HVAC 14, 14, 13 of 20; small-business 17, 17, 18 of 31.
-- `api/evals/verifier_check.py` checks the verifier's verdicts on answers
-  already known. Run it before trusting any verifier change or model swap.
-- A failing check may be the check. Twice a benchmark "regression" was the app
-  container being recreated mid-run and every later question erroring.
+  A single run moves by about ±3; compare several. At 1a4da14 (corpora
+  re-ingested): HVAC 18, 19, 16 of 20; small-business 16, 17, 14 of 31.
+- Locally the answer cache is off (on, a baseline was 20 replays in 60). Use
+  `--token-command` and `caffeinate -i -s`: a sleeping Mac froze Colima.
+  Chunks are made at upload; `api/scripts/reingest.py` re-reads a local file
+  (production is not re-processed, Osas 10-15).
+- `api/evals/verifier_check.py` before trusting a verifier change or model swap.
+- A failing check may be the check: twice a "regression" was the app container
+  recreated mid-run.
 
 ## Ship
 
-`develop` for all work. `master` deploys to production on push. Pushing starts
-two GitHub runs: "Deploy SynTextAI" and a Dependabot scan that finishes first.
-Wait for the deploy run, then confirm the live bundle changed.
+`develop` for all work; a `master` push deploys. Wait for the "Deploy SynTextAI"
+run (a Dependabot scan finishes first), then confirm the live bundle changed.
 
-**Release gate** (`api/evals/release_gate.py`, `.githooks/pre-push`; once per
-clone: `git config core.hooksPath .githooks`). A `master` push that changes the
-answer path needs a passing benchmark for that exact code: commit, run both
-sets `--repeat 3`, `release_gate.py record` the results. Agentic retrieval
-shipped unmeasured (10/20 HVAC). It cannot see model settings in the prod env.
+**Release gate** (`api/evals/release_gate.py`, `.githooks/pre-push`; per clone
+`git config core.hooksPath .githooks`): a `master` push changing the answer path
+needs both sets `--repeat 3` on that commit, then `release_gate.py record`.
+Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 
 ## Decisions not to relearn
 
@@ -125,25 +124,27 @@ shipped unmeasured (10/20 HVAC). It cannot see model settings in the prod env.
 - More passages from the same search makes answers worse (top_k 40 scored below
   25). A search aimed at a different need helps. That is why workers exist.
 - Retrieval is the model's (2026-09-28), though a model-chosen search once lost
-  to the fixed pipeline (16.2 vs 17.0). gpt-oss-20b repeated searches and never
-  decided; Qwen3-235B judged well at 10s a turn; gpt-oss-120b at low effort
-  takes 1-2s and decides. Seen passages come back as ids, identical searches
-  are not rerun, model calls exceed tool calls so the last turn can decide.
+  to the fixed pipeline (16.2 vs 17.0). gpt-oss-20b never decided; Qwen3-235B
+  took 10s a turn; gpt-oss-120b low takes 1-2s. Seen passages return as ids,
+  identical searches are not rerun, the last model call is kept for deciding.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
 - Rejected after measuring: cross-encoder reranking, contextual retrieval, a
   per-document cap on search results.
-- No "which manual do you mean?" step (2026-10-15). On questions it was not
-  tuned on it asked on 3 of 6 real conflicts (E5, EF, P1 differ by brand) and
-  wrongly on 5 of 18 plain ones. R-410A charging charts agree across brands.
+- Column labels in the row under a table's separator (`|  | 8 | 10 |`) are header,
+  in every piece: HVAC Q7 0/3 to 6/6, set 14.7 to 17.5 at equal ingestion (10-16).
+- Rejected: abbreviations in keyword queries ("Hi" for high, Q11): never in the
+  top 5, lost on both (HVAC 15.7 vs 17.3, SMB 13.3 vs 16.0).
+- No "which manual do you mean?" step (2026-10-15): untuned, it asked on 3 of 6
+  real conflicts and wrongly on 5 of 18 plain ones. Q11/Q18 accept either brand.
 
 ## Known risks
 
+- Today's chunker (since 08-30) scores ~2 below the 08-14 chunks on both sets
+  (14.7 vs 16.7, 15.0 vs 17.0); it writes the breadcrumb twice. Not yet fixed.
 - No database-level row security; every route must scope by workspace.
   `test_every_route_is_scoped.py` guards it.
 - Rate limits (30 questions, 10 uploads per minute per IP) are a first guess.
 - `nltk` has an open advisory with no fix; the affected code is never called.
-- Agentic answers take 10-40s (fixed pipeline: about 10s); each search round
-  is a model call.
-- DeepInfra's gpt-oss-120b refuses calls under load (54 of 173 on 2026-10-15).
-  Searching falls back to gpt-oss-120b-Turbo (`AGENT_FALLBACK_MODEL`, ~4x the
-  price); if both fail the reader is told to try again, never "not found".
+- Agentic answers take 10-40s (fixed pipeline: about 10s).
+- gpt-oss-120b refuses calls under load (54 of 173 on 10-15); searching falls
+  back to -Turbo (`AGENT_FALLBACK_MODEL`, ~4x); both failing says "try again".
