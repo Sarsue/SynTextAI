@@ -34,7 +34,7 @@ from api.agents import coordinator, verifier, writer
 from api.agents.document_worker import WorkerResult, answer_from_document
 from api.agents.models import WORKER_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
-from api.agents.tools import Scope
+from api.agents.tools import Scope, as_pages
 from api.rag.chunk_selector import SmartChunkSelector
 from api.services.answer_composer import Draft
 from api.services.llm_service import MAX_TOKENS_CONTEXT
@@ -188,6 +188,7 @@ class AnswerAgent:
             passages = chunk_selector.select(
                 passages, state.get("message") or "", token_budget=CONTEXT_TOKEN_BUDGET,
             )
+        passages = as_pages(passages)
         self._progress(state).stage("writing")
         draft = await self._compose(state, passages, sink=self._progress(state))
         return {"draft": draft, "context_chunks": passages, "mode": "single"}
@@ -227,6 +228,7 @@ class AnswerAgent:
                 list(state["plan"].found.values()), state.get("message") or "",
                 token_budget=CONTEXT_TOKEN_BUDGET,
             )
+            passages = as_pages(passages)
             draft = await self._compose(state, passages, sink=progress)
             return {"draft": draft, "context_chunks": passages, "mode": "multi_fallback"}
 

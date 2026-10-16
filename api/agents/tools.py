@@ -251,6 +251,41 @@ def document_tools(scope: Scope, progress: Progress = NO_PROGRESS,
     return [search_document, read_page]
 
 
+def as_pages(passages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Search finds chunks; the answer is written from their pages.
+
+    Small-to-big, AWS's "hierarchical chunking" (search ~300-token children,
+    hand the model the ~1,500-token parent). A chunk is the right unit to find
+    a fact by and the wrong one to read it in: the writer was given the 300
+    tokens that matched, and the row, condition or footnote beside them on the
+    same page was not there. The page is already stored, and it is already
+    what a citation points at, so the parent costs nothing to keep.
+
+    A page longer than PAGE_CHARS (~1,500 tokens) keeps its chunk instead, so
+    one dense spec sheet cannot crowd out the rest. Several chunks of one page
+    become that page once, in the place of the first.
+    """
+    out: List[Dict[str, Any]] = []
+    pages: set = set()
+    for p in passages:
+        key = (p.get("file_id"), p.get("page_number"))
+        whole = p.get("page_content")
+        if p.get("page_number") is not None and passage_id(p).startswith("p"):
+            # Already a whole page, from read_page.
+            if key in pages:
+                continue
+            pages.add(key)
+            out.append(p)
+        elif whole and p.get("page_number") is not None and len(whole) <= PAGE_CHARS:
+            if key in pages:
+                continue
+            pages.add(key)
+            out.append({**p, "content": whole, "pid": f"p{p.get('segment_id')}"})
+        else:
+            out.append(p)
+    return out
+
+
 def found_passages(messages: Iterable[BaseMessage]) -> Dict[str, Dict[str, Any]]:
     """Every passage any tool returned during a run, by id, first seen first."""
     out: Dict[str, Dict[str, Any]] = {}

@@ -49,10 +49,11 @@ logger = logging.getLogger(__name__)
 # first few its choices are noise.
 RECITE_CANDIDATES = 3
 
-# Passages are cut to this many characters in the verifier's prompt. A chunk is
-# about 300 tokens, so this is nearly always the whole passage; the cap exists
-# for the page-sized chunks of documents not yet re-ingested.
-PASSAGE_CHARS = 2400
+# Passages are cut to this many characters in the verifier's prompt. The writer
+# is given whole pages up to tools.PAGE_CHARS (agents/tools.py as_pages), so the
+# verifier must read as far, or a claim from the bottom of a page is checked
+# against text that stops before it.
+PASSAGE_CHARS = 6000
 
 # A sentence ends at . ! or ? followed by whitespace or the end of the line,
 # optionally with citation markers after the punctuation. "3.5 psi" does not

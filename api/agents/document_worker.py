@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from api.agents import chat_models
 from api.agents.models import WORKER_MODEL, WORKER_SEARCH_EFFORT, WORKER_SEARCH_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
-from api.agents.tools import Scope, _listing, document_tools, found_passages, passage_id, searches_made
+from api.agents.tools import Scope, _listing, as_pages, document_tools, found_passages, passage_id, searches_made
 from api.rag.chunk_selector import SmartChunkSelector
 from api.services.answer_composer import Draft
 from api.services.llm_service import MAX_TOKENS_CONTEXT
@@ -167,6 +167,7 @@ async def answer_from_document(
         # A decision that this document does not answer stands, and the
         # empty list becomes the refusal the writer leaves out.
         chosen = _selector.select(list(found.values()), question, token_budget=WORKER_TOKEN_BUDGET)
+    chosen = as_pages(chosen)
     draft = await composer.compose(
         asked, formatted_history, chosen, language, comprehension_level, model=WORKER_MODEL,
     )
