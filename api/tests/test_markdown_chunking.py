@@ -230,6 +230,20 @@ def test_column_labels_under_the_separator_travel_with_every_piece():
     assert sum(c.count(labels) for c in pieces) == len(pieces)
 
 
+def test_a_header_the_extractor_invented_is_not_repeated():
+    """Trane mini split p33 as pymupdf4llm extracts it: a table continued from
+    the previous page, its first data row promoted to the header line and the
+    other columns named Col2, Col3. That row is data and appears once."""
+    first = "|F4<br>Cooling system gas flow abnormal|Col2|Col3|"
+    rows = [f"|F{i}<br>{'protection detail ' * 6}|||" for i in range(5, 40)]
+    page = "\n".join([first, "|---|---|---|"] + rows)
+    pieces = _table_chunks(chunk_markdown(page))
+    assert len(pieces) > 1, "the fixture must be big enough to split, or this proves nothing"
+    body = "\n".join(pieces)
+    assert body.count("Cooling system gas flow abnormal") == 1
+    assert "Col2" not in body and "Col3" not in body
+
+
 def test_a_data_row_is_not_mistaken_for_labels():
     """Only rows straight under the separator with an empty key are labels."""
     page = (

@@ -53,6 +53,22 @@ import pymupdf4llm
 # use_layout() is the library's own switch, not a private flag, and it is global
 # so it is set once here rather than per call.
 pymupdf4llm.use_layout(False)
+
+# A merged cell is written once, not once per column it spans. The rag path
+# renders every table with PyMuPDF's Table.to_markdown(clean=False), whose
+# fill_empty=True default "replaces None cells with the values above or left
+# in an effort to approximate spans". Markdown cannot say "this cell spans
+# three columns", so that copies it into all three. Measured 2026-10-16: the
+# Trane mini split error-code pages (HVAC Q1-Q5) stored every code three times,
+# 12% of that manual, and Trane p33 drops from 5,935 to 2,395 characters with
+# the fill off. The cell is still there once, beside empty cells, which is what
+# the page says. pymupdf4llm passes no fill_empty of its own, so the default is
+# the switch; test_pdf_tables_are_not_filled.py fails if that ever changes.
+import functools
+from pymupdf.table import Table as _PdfTable
+
+if not isinstance(_PdfTable.__dict__["to_markdown"], functools.partialmethod):
+    _PdfTable.to_markdown = functools.partialmethod(_PdfTable.to_markdown, fill_empty=False)
 logger = logging.getLogger(__name__)
 
 class PDFProcessor(FileProcessor):

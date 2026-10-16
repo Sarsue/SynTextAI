@@ -668,6 +668,14 @@ def _split_markdown_blocks(text: str) -> List[Dict[str, Any]]:
     return blocks
 
 
+_COL_PLACEHOLDER = re.compile(r"^Col\d+$")
+
+
+def _invented_header(row: str) -> bool:
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    return len(cells) > 1 and all(_COL_PLACEHOLDER.match(c) for c in cells[1:])
+
+
 def _first_cell_empty(row: str) -> bool:
     cells = row.strip().strip("|").split("|")
     return len(cells) > 1 and not cells[0].strip() and any(c.strip() for c in cells[1:])
@@ -725,7 +733,20 @@ def _chunk_table(block: Dict[str, Any], count_tokens, target_chunk_tokens: int) 
     while body_start < len(rows) and _first_cell_empty(rows[body_start]):
         header = header + [rows[body_start]]
         body_start += 1
+    # A header the extractor invented is a data row. pymupdf4llm names the
+    # columns Col2, Col3... when a table has no header of its own, which is
+    # what a table continued from the previous page looks like, and promotes
+    # its first row into the header line. Trane mini split p33 (2026-10-16):
+    # "|F4 Cooling system gas flow abnormal|Col2|Col3|" was repeated at the
+    # top of every piece, so the chunk holding F7 and F8 opened with F4's
+    # meaning. That row goes back into the body, without the made-up names.
     body = rows[body_start:]
+    if _invented_header(rows[0]):
+        cells = [c for c in rows[0].strip().strip("|").split("|")]
+        cells = ["" if _COL_PLACEHOLDER.match(c.strip()) else c for c in cells]
+        separator = len(header) > 1 and set(header[1].replace("|", "").strip()) <= set("-: ")
+        header = header[2:] if separator else header[1:]
+        body = ["|" + "|".join(cells) + "|"] + body
     if not body:
         return ["\n".join(caption + rows)]
 
