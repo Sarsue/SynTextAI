@@ -856,7 +856,6 @@ class AsyncFileRepository(AsyncBaseRepository):
                       f.file_url AS file_url,
                       s.page_number AS page_number,
                       s.meta_data AS meta_data,
-                      s.content AS page_content,
                       fused.hybrid_score AS hybrid_score
                     FROM fused
                     JOIN chunks c ON c.id = fused.chunk_id
@@ -903,7 +902,6 @@ class AsyncFileRepository(AsyncBaseRepository):
                         "file_url": row.file_url,
                         "page_number": row.page_number,
                         "meta_data": row.meta_data if row.meta_data is not None else {},
-                        "page_content": row.page_content,
                         "hybrid_score": float(row.hybrid_score) if row.hybrid_score is not None else 0.0,
                     })
                 return out
