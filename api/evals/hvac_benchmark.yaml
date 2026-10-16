@@ -140,7 +140,11 @@ questions:
     question: what is fault F8 on the mini split
     citations:
       - file: trane_minisplit_hw_inverter.pdf
-        pages: [33]
+        # 54 added 2026-10-15: its troubleshooting section is headed "3.2.22
+        # F8---4-Way Value Reversing abnormal", read from the stored page. Not
+        # 55, which continues that section without ever naming the fault, so
+        # an answer from it alone called F8 "a low coil temperature fault".
+        pages: [33, 54]
     must_include: ["4-way", "reversing"]
     must_not_include: ["IPM"]
     notes: F7 is IPM module temperature protection, the row above.
@@ -238,21 +242,22 @@ questions:
 
   - id: 11
     question: at what pressure does the high pressure switch open
+    # Either brand, Osas's call 2026-10-15 (was must_seek_clarification, and
+    # the "which manual?" step was dropped the same day). Read from the stored
+    # pages, these are the only two manuals that state it:
+    #   Carrier HCH6 p62    open 670 +/- 10 PSIG, close 470 +/- 25 PSIG
+    #   Goodman GSZC7 p34   open 610 +/- 10 PSIG, close 420 +/- 25 PSIG
+    # (GSZC7 p47 and GVXC p19 give 450 psig for a nitrogen relief valve, not
+    # the switch.) No must_not_include: a correct answer gives the close
+    # pressure too. Like Q18, the scorer cannot pair a value with its manual,
+    # so a 610 cited to the Carrier would pass; read failures by hand.
     citations:
       - file: carrier_hch6_heatpump_service.pdf
         pages: [62]
-    must_include: ["670"]
-    must_not_include: ["470"]
-    notes: 470 is the close pressure. Open and close sit adjacent in the table.
-    # Measured 2026-08-15 against the ingested corpus: Four manuals document a high pressure switch.
-    # Answering one of them is a guess with a citation attached, and
-    # declining is wrong too, because the documents DO cover it.
-    must_seek_clarification: true
-    candidates:
-      - carrier_hch6_heatpump_service.pdf
-      - goodman_gszc7_service.pdf
-      - goodman_gvxc_service.pdf
-      - trane_dc_inverter_technical.pdf
+      - file: goodman_gszc7_service.pdf
+        pages: [34]
+    any_citation: true
+    must_include: [["670", "610"]]
 
   - id: 12
     question: PSC fan motor horsepower on the size 24
@@ -288,9 +293,15 @@ questions:
 
   - id: 15
     question: what refrigerant does a 4 in the model number mean
+    # Trane DC inverter p9 added 2026-10-15, read from the stored page: its
+    # nomenclature says "Digit 1 = Refrigerant / 4 = R410a". The question names
+    # no manual and both say R-410A, so a correct answer citing it was failed.
     citations:
       - file: goodman_gszc7_service.pdf
         pages: [7]
+      - file: trane_dc_inverter_technical.pdf
+        pages: [9]
+    any_citation: true
     must_include: ["410"]
 
   - id: 16
@@ -312,10 +323,18 @@ questions:
 
   - id: 18
     question: how do the indoor and outdoor units communicate
+    # Goodman GSZC7 p19 added 2026-10-15, read from the stored page: its
+    # communicating systems talk "digitally ... a two-way communications path",
+    # where a legacy system sends "analog 24 VAC signals". The question names
+    # no manual and the brands differ, so either manual's own answer is right:
+    # 24V for the Trane, digital for the Goodman. "24 V" also matches "24 VAC".
     citations:
       - file: trane_dc_inverter_technical.pdf
         pages: [65]
-    must_include: ["24V"]
+      - file: goodman_gszc7_service.pdf
+        pages: [19]
+    any_citation: true
+    must_include: [["24V", "24 V", "digital"]]
 
   - id: 19
     question: what does a run capacitor actually do

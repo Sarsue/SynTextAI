@@ -668,6 +668,11 @@ def _split_markdown_blocks(text: str) -> List[Dict[str, Any]]:
     return blocks
 
 
+def _first_cell_empty(row: str) -> bool:
+    cells = row.strip().strip("|").split("|")
+    return len(cells) > 1 and not cells[0].strip() and any(c.strip() for c in cells[1:])
+
+
 def _chunk_table(block: Dict[str, Any], count_tokens, target_chunk_tokens: int) -> List[str]:
     """Cut a table on row boundaries, repeating its header in every piece.
 
@@ -709,6 +714,17 @@ def _chunk_table(block: Dict[str, Any], count_tokens, target_chunk_tokens: int) 
     if len(rows) > 1 and set(rows[1].replace("|", "").strip()) <= set("-: "):
         header = rows[:2]
         body_start = 2
+    # Then any rows with nothing in the row-key column: they label the columns
+    # rather than holding data. A two-line header comes out of extraction this
+    # way, the first line naming the group ("REQUIRED SUBCOOLING TEMPERATURE
+    # (°F)") and the row under the separator holding the actual columns
+    # ("|  | 8 | 10 | 12 |"). Measured 2026-10-15 on Goodman GVXC p103 and
+    # GSZC7 p55: every piece after the first read "| 335 | 96 | 94 | 92 |"
+    # under a header with no column numbers in it, and the answers took the
+    # first number, 96 (the 8-degree column), for 335 psig at 10 degrees.
+    while body_start < len(rows) and _first_cell_empty(rows[body_start]):
+        header = header + [rows[body_start]]
+        body_start += 1
     body = rows[body_start:]
     if not body:
         return ["\n".join(caption + rows)]

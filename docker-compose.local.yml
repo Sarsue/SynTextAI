@@ -156,6 +156,11 @@ services:
       # The floor on how late a job can be, not the normal wait: the worker
       # now wakes as soon as work is announced on REDIS_URL.
       - POLL_INTERVAL=10
+      # The answer cache is off locally: the benchmarks run here, and an
+      # answer replayed from the cache is not a measurement. With it on, a
+      # --repeat 3 run served 20 of its 60 HVAC answers from the previous pass
+      # (2026-10-15). Remove this to try the cache by hand.
+      - QUERY_CACHE_TTL=0
       - REDIS_URL=redis://redis:6379/0
       # PostgreSQL SSL cert path
       - DATABASE_SSLROOTCERT=/app/api/config/ca-certificate.crt

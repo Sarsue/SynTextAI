@@ -56,6 +56,9 @@ STAMPS = REPO / "api" / "evals" / "results" / "gate"
 # Everything an answer passes through: ingestion, search, the agents, the
 # composer and verifier, every model call, the worker that runs them.
 WATCHED = [
+    # Chunking (core/utils.py) decides what a search can find at all. It was
+    # missing until 2026-10-15, so a chunker change passed this gate unmeasured.
+    "api/core",
     "api/agents",
     "api/rag",
     "api/services",

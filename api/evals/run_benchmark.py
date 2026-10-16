@@ -33,6 +33,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import unicodedata
@@ -404,6 +405,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default=os.getenv("BENCH_BASE_URL", "http://127.0.0.1:3000"))
     ap.add_argument("--token", default=os.getenv("BENCH_TOKEN"), help="Firebase ID token")
+    ap.add_argument(
+        "--token-command", default=os.getenv("BENCH_TOKEN_COMMAND"),
+        help=(
+            "A command that prints a fresh ID token, run before every pass. A "
+            "token lasts an hour and a --repeat 3 of the citation set takes "
+            "longer: on 2026-10-15 its third pass expired at question 10 and "
+            "scored 1/31, every later answer a 401."
+        ),
+    )
     ap.add_argument("--workspace", type=int, required=True)
     ap.add_argument("--corpus", type=Path, help="directory of PDFs to upload first")
     ap.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
@@ -420,8 +430,14 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    def fresh_token() -> Optional[str]:
+        out = subprocess.run(args.token_command, shell=True, capture_output=True, text=True)
+        return out.stdout.strip() or None
+
+    if args.token_command:
+        args.token = fresh_token()
     if not args.token:
-        print("need --token or BENCH_TOKEN (a Firebase ID token)", file=sys.stderr)
+        print("need --token, BENCH_TOKEN or --token-command (a Firebase ID token)", file=sys.stderr)
         return 2
 
     spec = yaml.safe_load(args.spec.read_text())
@@ -445,6 +461,10 @@ def main() -> int:
     for run_index in range(1, args.repeat + 1):
         if args.repeat > 1:
             print(f"\n--- run {run_index} of {args.repeat} ---")
+        if args.token_command and run_index > 1:
+            token = fresh_token()
+            if token:
+                client.headers = {"Authorization": f"Bearer {token}"}
 
         # A Firebase ID token lasts an hour, and a --repeat 3 run outlives one.
         # Expiry used to surface as every question failing to cite, which reads
@@ -480,6 +500,20 @@ def main() -> int:
         for q in questions:
             try:
                 answer = client.ask(q["question"])
+            except requests.HTTPError as e:
+                # A token can also run out inside a pass: one pass of the
+                # citation set took over an hour on 2026-10-16. With a way to
+                # mint a new one, a 401 is retried once instead of scored.
+                code = e.response.status_code if e.response is not None else None
+                token = fresh_token() if code == 401 and args.token_command else None
+                if token:
+                    client.headers = {"Authorization": f"Bearer {token}"}
+                    try:
+                        answer = client.ask(q["question"])
+                    except Exception as e2:
+                        answer = f"__ERROR__ {e2}"
+                else:
+                    answer = f"__ERROR__ {e}"
             except Exception as e:  # a transport failure is a failed question
                 answer = f"__ERROR__ {e}"
             r = score(q, answer)

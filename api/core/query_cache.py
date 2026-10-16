@@ -79,6 +79,13 @@ logger = logging.getLogger(__name__)
 # Short on purpose. This exists to absorb the same question being asked twice
 # in the same sitting, not to serve yesterday's answer.
 TTL_SECONDS = int(os.getenv("QUERY_CACHE_TTL", "300"))
+# 0 turns the cache off. The local stack runs the benchmarks with it off,
+# because a cached answer is a replay, not a measurement: on 2026-10-15 the
+# HVAC "three passes" recorded for the release gate were 20 replays out of 60
+# answers (a pass takes about six minutes, so most of the next pass landed
+# inside the five-minute window), and its spread was partly the same answers
+# counted twice.
+ENABLED = TTL_SECONDS > 0
 
 _KEY_PREFIX = "syntext:answer:"
 _VERSION_PREFIX = "syntext:docsver:"
@@ -182,7 +189,7 @@ async def get(
     file_id: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """A previous answer to this exact question, or None."""
-    if workspace_id is None or not is_enabled():
+    if workspace_id is None or not ENABLED or not is_enabled():
         return None
     client = await _get_client()
     if client is None:
@@ -224,7 +231,7 @@ async def put(
     An error is never cached: those are usually a service being briefly down,
     and holding one for five minutes turns a blip into an outage.
     """
-    if workspace_id is None or not is_enabled():
+    if workspace_id is None or not ENABLED or not is_enabled():
         return
     if not result or not result.get("response") or result.get("error"):
         return

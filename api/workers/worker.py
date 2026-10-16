@@ -382,6 +382,14 @@ def _run_record(result: Dict[str, Any]) -> Dict[str, Any]:
     keep["cited_file_ids"] = sorted(
         {c.get("file_id") for c in chunks if isinstance(c, dict) and c.get("file_id")}
     )
+    # Which pages, in the order the answer was given them, as "file:page".
+    # Without it "the coordinator chose the wrong passage" and "the writer
+    # misread the right one" look the same in the record (2026-10-15, HVAC
+    # Q3: an answer from page 55 when the code table is on page 33).
+    keep["pages"] = [
+        f"{c.get('file_id')}:{c.get('page_number')}"
+        for c in chunks if isinstance(c, dict) and c.get("file_id")
+    ]
     return keep
 
 

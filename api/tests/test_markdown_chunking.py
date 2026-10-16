@@ -205,6 +205,40 @@ def test_a_table_still_keeps_its_rows_whole():
     assert "Required Liquid Line Temperature" in body, "the caption was lost"
 
 
+def test_column_labels_under_the_separator_travel_with_every_piece():
+    """The Goodman charging charts, as extraction stores them (GVXC p103).
+
+    The header line names only the group; the column numbers are the first row
+    under the separator, with an empty row-key cell. Every piece after the first
+    used to read "| 335 | 96 | 94 | 92 |" with no column numbers anywhere, and
+    the answer to 335 psig at 10 degrees came back 96, the 8-degree column.
+    """
+    labels = "|  | 8 | 10 | 12 | 14 | 16 | 18 |"
+    rows = [f"| {189 + 7 * i} | {58 + 2 * i} | {56 + 2 * i} | {54 + 2 * i} | "
+            f"{52 + 2 * i} | {50 + 2 * i} | {48 + 2 * i} |" for i in range(37)]
+    page = "\n".join([
+        "## Required Liquid Line Temperature", "",
+        "| LIQUID PRESSURE AT SERVICE VALVE (PSIG) | REQUIRED SUBCOOLING TEMPERATURE (°F) |||||||",
+        "|---|---|---|---|---|---|---|---|",
+        labels,
+    ] + rows)
+    pieces = _table_chunks(chunk_markdown(page))
+    assert len(pieces) > 1, "the fixture must be big enough to split, or this proves nothing"
+    for content in pieces:
+        assert labels in content, "a piece of the table lost its column labels"
+    # Labels, not data: they are not counted as a row of their own anywhere.
+    assert sum(c.count(labels) for c in pieces) == len(pieces)
+
+
+def test_a_data_row_is_not_mistaken_for_labels():
+    """Only rows straight under the separator with an empty key are labels."""
+    page = (
+        "| Code | Meaning |\n|---|---|\n| E1 | Room sensor |\n|  | continued note |\n"
+    )
+    content = _table_chunks(chunk_markdown(page))[0]
+    assert content.index("| E1 | Room sensor |") < content.index("|  | continued note |")
+
+
 # ---------------------------------------------------------------------------
 # A swallowed paragraph, stored once rather than once per column
 # ---------------------------------------------------------------------------
