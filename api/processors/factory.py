@@ -7,9 +7,7 @@ from typing import Optional, Dict, Any, Type
 
 # Use absolute imports instead of relative imports
 from api.processors.base_processor import FileProcessor
-from api.processors.pdf_processor import PDFProcessor
-from api.processors.docx_processor import DocxProcessor
-from api.processors.text_processor import TextProcessor
+from api.processors.docling_processor import DoclingProcessor
 from api.repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)
@@ -48,31 +46,10 @@ class FileProcessingFactory:
             return None
         
         # Map file extensions to processor types
-        processor_map = {
-            # PDF files
-            'pdf': PDFProcessor,
-            
-            # Video files
-            'mp4': None,  # TODO: Implement VideoProcessor
-            'mov': None,
-            'avi': None,
-            'mkv': None,
-            'webm': None,
-            
-            # Audio files
-            'mp3': None,  # TODO: Implement AudioProcessor
-            'wav': None,
-            'm4a': None,
-            
-            # Text files
-            'txt': TextProcessor,
-            'md': TextProcessor,
-            
-            # Document files
-            'docx': DocxProcessor,
-            'doc': None,  # legacy binary .doc format, not implemented (python-docx only reads .docx)
-        }
-        
+        # Every format we accept is read by Docling (docling_processor.py).
+        # Anything else has no reader and is refused at upload.
+        processor_map = {ext: DoclingProcessor for ext in ("pdf", "docx", "md", "txt")}
+
         processor_class = processor_map.get(ext)
         
         if processor_class:

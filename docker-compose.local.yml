@@ -151,7 +151,7 @@ services:
       - MAX_RETRIEVALS=${MAX_RETRIEVALS:-1}
       - RETRIEVAL_TOP_K=${RETRIEVAL_TOP_K:-25}
       - QUERY_CONCURRENCY=4
-      - INGEST_CONCURRENCY=2
+      - INGEST_CONCURRENCY=1  # Docling peaks at 2.7GB per ingest
       - MAX_RUNS_PER_USER=3
       # The floor on how late a job can be, not the normal wait: the worker
       # now wakes as soon as work is announced on REDIS_URL.
@@ -167,14 +167,6 @@ services:
       # Worker-specific connection pool settings (smaller to avoid exhausting DB connections)
       - DB_POOL_SIZE=3
       - DB_MAX_OVERFLOW=2
-      # Measured 2026-08-13: a vision page takes ~166s regardless of image size
-      # (150 dpi and 80 dpi are within noise of each other) and regardless of
-      # output length (490-700 tokens). It is a fixed per-request cost at the
-      # far end, so throughput comes from concurrency and nothing else. Being
-      # raised here to find the endpoint's ceiling; failures are now cheap,
-      # since a refused page falls back to its text layer and every page that
-      # succeeds is banked in page_reads.
-      - VISION_CONCURRENCY=6
     volumes:
       - ./api:/app/api
       - ./.env.dev:/app/.env
@@ -189,7 +181,8 @@ services:
       resources:
         limits:
           cpus: '1'
-          memory: 2G
+          # Docling peaks at 2.7GB on a wiring page with ACCURATE tables.
+          memory: 4G
         reservations:
           memory: 1G
     restart: unless-stopped

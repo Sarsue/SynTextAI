@@ -17,7 +17,7 @@ import pytest
 import pytest_asyncio
 
 from api.processors import base_processor
-from api.processors.text_processor import TextProcessor
+from api.processors.docling_processor import DoclingProcessor
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -104,7 +104,7 @@ async def test_a_crash_partway_keeps_the_pages_it_reached(store, tenant, doc, fa
     batch. The first batch must still be on disk. Before this change the answer
     was zero rows, because nothing was written until the very end.
     """
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
     fake_embeddings["fail_after_calls"] = 1
 
     with pytest.raises(ValueError):
@@ -122,7 +122,7 @@ async def test_a_crash_partway_keeps_the_pages_it_reached(store, tenant, doc, fa
 
 async def test_the_retry_starts_where_it_stopped(store, tenant, doc, fake_embeddings):
     """A resumed run must not redo, and must not duplicate, the stored pages."""
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
     page_data = pages(5, "content")
 
     fake_embeddings["fail_after_calls"] = 1
@@ -163,7 +163,7 @@ async def test_a_document_is_searchable_before_it_is_finished(store, tenant, doc
     chunk can be found the moment its transaction commits. What must not happen
     is the file calling itself processed while pages are still missing.
     """
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
     fake_embeddings["fail_after_calls"] = 1
 
     with pytest.raises(ValueError):
@@ -191,12 +191,17 @@ async def test_a_document_that_chunks_to_nothing_fails_loudly(
     chunks came back from the loop".
 
     The failure is forced where it actually happens. There is real text here,
-    and the chunker drops it, which is the shape that shipped silently twice.
+    and the reader returns nothing for it, which is the shape that shipped
+    silently twice.
     Extracting no text at all is a different branch, and the orchestration
     marks that one failed in `handle_processing_error`.
     """
-    monkeypatch.setattr(base_processor, "chunk_text", lambda text: [])
-    processor = TextProcessor(store)
+    from api.processors import docling_processor
+    monkeypatch.setattr(
+        docling_processor, "read_document",
+        lambda data, filename: {"units": [], "pictures": {}, "paged": False},
+    )
+    processor = DoclingProcessor(store)
 
     result = await processor.process(
         file_data=b"Real text that a broken chunker throws away. " * 20,

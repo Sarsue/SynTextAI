@@ -29,37 +29,19 @@ langgraph>=1.2.0
 # and their model client. See api/agents/chat_models.py.
 langchain>=1.4,<2
 langchain-openai>=1.6,<2
-tiktoken>=0.6.0
 tenacity>=8.3.0
 
-# LlamaIndex utilities used by chunking
-llama-index-core>=0.10.0
+# Document reading: every upload (PDF, DOCX, Markdown, text) is read and
+# chunked by Docling (api/processors/docling_processor.py). It brings its own
+# models (page layout, TableFormer for tables) and runs them on CPU.
+# torch comes from the CPU-only index (see Dockerfile): the default wheel
+# carries ~2GB of CUDA libraries for a GPU the droplet does not have.
+docling==2.149.0
+docling-core==2.106.0
 
-# NLP utils (hard dependency of llama-index-core; no direct import in our code, pinned for version/security control)
-#
-# PYSEC-2026-3740 (Dependabot, moderate) is open against 3.10.3 with no fixed
-# release as of 2026-09-23. It is a path check that some model-artifact
-# loaders skip when given a caller-controlled path. Nothing here calls those
-# loaders or passes a user-supplied path to NLTK, so it is not reachable.
-# Upgrade when a fixed version ships.
-nltk>=3.8.1
-
-# PDF / OCR
-#
-# These two are pinned together and must stay that way. pymupdf4llm compares its
-# own version against PyMuPDF's at import and raises ImportError on a mismatch,
-# so a floating range on either one can produce a build that cannot import the
-# PDF processor at all. That failure lands in the ingestion worker, where it
-# would look like every upload silently failing rather than like a bad pin.
+# Writing drafts out (api/services/document_export.py), not reading uploads:
+# PyMuPDF's Story lays out the PDF, python-docx writes the Word file.
 PyMuPDF==1.28.2
-# Structure-aware extraction: a page becomes markdown with its tables intact,
-# instead of the flat string get_text() returns. Same authors as PyMuPDF and
-# released in lockstep with it, so this is not a second PDF stack.
-pymupdf4llm==1.28.2
-pytesseract>=0.3.10
-Pillow>=10.0.0
-
-# DOCX
 python-docx>=1.1.0
 
 # Redis client (imported in routes)

@@ -24,7 +24,7 @@ import pytest
 import pytest_asyncio
 
 from api.processors import base_processor
-from api.processors.text_processor import TextProcessor
+from api.processors.docling_processor import DoclingProcessor
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -88,7 +88,7 @@ async def test_the_same_text_is_embedded_once_per_organization(
     store, tenant, two_files, counting_embedder
 ):
     """The saving: upload a document, upload it again, pay once."""
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
     body = "The refund window is thirty days from delivery. "
 
     first = await processor.embed_and_store_pages(
@@ -120,7 +120,7 @@ async def test_the_same_text_is_embedded_once_per_organization(
 
 async def test_a_reused_vector_is_the_same_vector(store, tenant, two_files, counting_embedder):
     """A cache that returns a different vector is worse than no cache."""
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
     body = "Torque the retaining bolts to forty newton metres. "
 
     for key in ("first", "second"):
@@ -156,7 +156,7 @@ async def test_another_organization_gets_no_reuse(store, tenant, two_files, coun
     tenants is something somebody has to keep proving safe, and the saving is
     almost entirely a customer re-uploading their own document.
     """
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
     body = "Standard terms and conditions apply to all orders. "
 
     await processor.embed_and_store_pages(
@@ -208,7 +208,7 @@ async def test_a_broken_lookup_does_not_fail_the_upload(
         raise RuntimeError("the lookup blew up")
 
     monkeypatch.setattr(store.file_repo, "embeddings_for_hashes", broken)
-    processor = TextProcessor(store)
+    processor = DoclingProcessor(store)
 
     result = await processor.embed_and_store_pages(
         pages(2, "Content that still has to land. "),

@@ -80,7 +80,9 @@ services:
       # block another tenant's chat. Ingests stay capped for memory; a file
       # over HEAVY_FILE_BYTES additionally takes an exclusive slot.
       - QUERY_CONCURRENCY=4
-      - INGEST_CONCURRENCY=2
+      # One at a time: Docling holds its models in the process and peaks at
+      # 2.7GB on a manual with ACCURATE tables, so two ingests would need 6GB.
+      - INGEST_CONCURRENCY=1
       - MAX_RUNS_PER_USER=3
       # Still 10, and still meaningful. The worker now wakes the instant work
       # is announced, so this only covers an announcement that went out while
@@ -98,7 +100,8 @@ services:
       resources:
         limits:
           cpus: '1'
-          memory: 2G
+          # Docling peaks at 2.7GB on a wiring page with ACCURATE tables.
+          memory: 4G
     restart: unless-stopped
     logging:
       driver: "json-file"

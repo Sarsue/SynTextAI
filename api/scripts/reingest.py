@@ -15,9 +15,8 @@ WHAT IT DOES
 For each file: delete its stored pages (segments; their chunks go with them)
 and queue the same `ingest_file` run an upload queues, with the payload of the
 file's last ingest run. The worker then reads it exactly as a fresh upload
-would. Vision reads are cached in `page_reads`, which this does not touch, so
-a page already read by the vision model is not paid for again; only embeddings
-are, at a fraction of a cent per document.
+would. Docling reads locally, so the only cost is embeddings, at a fraction of
+a cent per document (and none for text this organization has embedded before).
 
 While the run is queued and running, the document answers nothing. Use it on a
 quiet workspace, not under a customer's feet.

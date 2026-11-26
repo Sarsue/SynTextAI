@@ -14,8 +14,7 @@ it. Small businesses with document-heavy work; taking payments since 2026-08-03.
 
 FastAPI, async SQLAlchemy, PostgreSQL + pgvector, Alembic. LangGraph and
 LangChain agents. React + TypeScript (Vite), Firebase Auth, Stripe. Models on
-DeepInfra (OpenAI-compatible): gpt-oss-20b and -120b, Qwen3-Embedding-0.6B.
-Google Cloud Storage. A DigitalOcean droplet: nginx, Docker Compose, Redis.
+DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads. GCS. A DigitalOcean droplet: nginx, Docker Compose, Redis.
 
 ## How an answer is made
 
@@ -66,8 +65,8 @@ against 15-16/27) but costs about 50 times more, so it is not used.
 ## Where things live
 
 `api/agents/` the answer graph; `api/services/llm_service.py` every model call
-and the cost ledger; `api/processors/` ingestion (PDF with vision for figure
-pages, DOCX, text); `api/workers/worker.py` the ingest and answer job worker;
+and the cost ledger; `api/processors/docling_processor.py` ingestion
+(Docling + HybridChunker for PDF, DOCX, Markdown, text); `api/workers/worker.py` the ingest and answer job worker;
 `api/routes/` the HTTP API, with `mcp.py` and `oauth.py` for the Claude
 connector; `api/evals/` measurement; `frontend/src/` the web app.
 
@@ -130,9 +129,10 @@ Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
 - Rejected after measuring: cross-encoder reranking, contextual retrieval, a
   per-document cap on search results.
-- Tables (10-16): labels in the row under the separator are header; a merged
-  cell is written once (`fill_empty` off); an invented `Col2` header is data.
-  HVAC Q7 and Trane Q4/Q5 went from failing to 3/3; the set 14.7 to 18.7.
+- Ingestion is Docling's, not ours (Osas, 2026-11-23). TableFormer FAST
+  measured HVAC 12, 12, 12 of 20 (was 19, 18, 19) and scrambled the Trane and
+  Carrier tables (Q5-8), so tables are ACCURATE (2.7GB peak, 4GB worker). Still
+  lost: vector-drawn diagrams (Q2 p96, Q13/14/16 p7). SmolVLM: 4 min a page.
 - Rejected 10-16: abbreviations in keyword queries (lost on both sets), and
   writing from whole pages (HVAC 18.3 to 15.7, 1.55x the cost and time).
 - No "which manual do you mean?" step (2026-10-15): untuned, it asked on 3 of 6

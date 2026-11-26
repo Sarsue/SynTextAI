@@ -15,7 +15,6 @@ import hashlib
 import logging
 from typing import Dict, List, Any, Optional, Tuple
 
-from api.core.utils import chunk_text, chunk_markdown
 from api.services.llm_service import get_text_embeddings_in_batches
 
 logger = logging.getLogger(__name__)
@@ -74,9 +73,15 @@ class FileProcessor(ABC):
         Returns {stored_chunks, stored_pages, skipped_pages, reused_embeddings,
         deduplicated_in_batch, total_pages}.
         """
-        total_pages = len(page_data)
+        # Units arrive as chunks, several per page. Batches are cut on page
+        # boundaries so a page is always wholly in one transaction, which is
+        # what lets a resumed run skip it by page number.
+        pages: Dict[Any, List[Dict]] = {}
+        for unit in page_data:
+            pages.setdefault(unit.get("page_num"), []).append(unit)
+        total_pages = len(pages)
         already = await self.store.file_repo.stored_page_numbers(int(file_id))
-        pending = [p for p in page_data if p.get("page_num") not in already]
+        pending = [n for n in pages if n not in already]
 
         if already:
             logger.info(
@@ -90,53 +95,33 @@ class FileProcessor(ABC):
         deduplicated_in_batch = 0
 
         for batch_start in range(0, len(pending), BATCH_SIZE):
-            batch = pending[batch_start:batch_start + BATCH_SIZE]
+            batch = [u for n in pending[batch_start:batch_start + BATCH_SIZE] for u in pages[n]]
             batch_chunks: List[Dict[str, Any]] = []
 
             logger.info(
-                f"Processing pages {batch_start + 1}-{batch_start + len(batch)} "
+                f"Processing pages {batch_start + 1}-{batch_start + BATCH_SIZE} "
                 f"of {len(pending)} pending ({total_pages} total)"
             )
 
-            for page_item in batch:
-                try:
-                    page_content = page_item.get("text")
-                    page_num = page_item.get("page_num")
-                    if not page_content:
-                        continue
-
-                    # A page the vision model read is markdown, and markdown is
-                    # chunked on its own structure. The general splitter counts
-                    # to 400 and cuts wherever it lands, which on a table means
-                    # mid-row and away from the header: measured 2026-08-13, it
-                    # turned a reconstructed charging chart into three chunks of
-                    # which all three were unanswerable. See chunk_markdown.
-                    chunker = chunk_markdown if page_item.get("is_markdown") else chunk_text
-                    for chunk in chunker(page_content):
-                        content = chunk.get("content") or ""
-                        if not content.strip():
-                            continue
-                        unit = {
-                            "text": content,
-                            # The whole page, carried alongside each of its
-                            # chunks. Storage groups by page to build the
-                            # citation unit, and joining the chunks back
-                            # together would duplicate their overlap.
-                            "page_text": page_content,
-                            "page_num": page_num,
-                            "source_type": file_type,
-                        }
-                        # Anything the extractor wants to say about how this
-                        # page was read, on its way to the segment's meta_data.
-                        # Today that is only the vision model's verification
-                        # flags; a processor with nothing to say sets nothing.
-                        if page_item.get("flags"):
-                            unit["flags"] = page_item["flags"]
-                        batch_chunks.append(unit)
-                except Exception as e:
-                    logger.error(
-                        f"Error processing page {page_item.get('page_num', 'unknown')}: {e}"
-                    )
+            # Each unit is already a chunk, cut by Docling's HybridChunker
+            # (docling_processor.py); this loop only carries it to storage.
+            for unit in batch:
+                content = unit.get("text") or ""
+                if not content.strip():
+                    continue
+                chunk = {
+                    "text": content,
+                    # The whole page, carried alongside each of its chunks.
+                    # Storage groups by page to build the citation unit.
+                    "page_text": unit.get("page_text") or content,
+                    "page_num": unit.get("page_num"),
+                    "source_type": file_type,
+                }
+                # Anything the reader wants to say about the page, on its way
+                # to the segment's meta_data. Today: the stored figure's URL.
+                if unit.get("flags"):
+                    chunk["flags"] = unit["flags"]
+                batch_chunks.append(chunk)
 
             if not batch_chunks:
                 continue
@@ -292,29 +277,6 @@ class FileProcessor(ABC):
         """
         pass
     
-    @abstractmethod
-    async def extract_content(self, **kwargs) -> Dict[str, Any]:
-        """
-        Extract raw content from the file.
-        
-        Returns:
-            Dict containing extracted content
-        """
-        pass
-        
-    @abstractmethod
-    async def generate_embeddings(self, content: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Generate embeddings for the extracted content.
-
-        Args:
-            content: Extracted content
-
-        Returns:
-            Dict containing content with embeddings
-        """
-        pass
-
     def _log_error(self, message: str, error: Exception, exc_info: bool = True) -> None:
         """Utility method for consistent error logging."""
         logger.error(f"{message}: {error}", exc_info=exc_info)

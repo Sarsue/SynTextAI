@@ -7,7 +7,7 @@ import asyncio
 import time
 from api.core.timing import emit, stage
 from api.core.seats import sync_seats_to_stripe
-from api.core.utils import download_from_gcs, chunk_text, delete_from_gcs, delete_workspace_objects
+from api.core.utils import download_from_gcs, delete_from_gcs, delete_workspace_objects
 from api.repositories.repository_manager import RepositoryManager
 from api.services.llm_service import cost_ledger, cost_summary, get_text_embeddings_in_batches, get_text_embedding
 from api.services.answer_composer import AnswerComposer

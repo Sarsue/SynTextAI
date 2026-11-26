@@ -93,7 +93,6 @@ RUN --mount=type=cache,target=/var/cache/apt \
     libssl-dev \
     libffi-dev \
     tesseract-ocr \
-    libtesseract-dev \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
@@ -107,9 +106,24 @@ ENV PYTHONPATH /app
 COPY api/requirements.txt ./
 
 # Install Python dependencies with retry logic
+# torch from the CPU-only index: the default wheel adds ~2GB of CUDA
+# libraries for a GPU the droplet does not have. Docling needs torch.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements.txt \
+        --extra-index-url https://download.pytorch.org/whl/cpu
+
+# Docling's models (page layout, table structure) and the embedding model's tokenizer, baked into the image so
+# the worker never downloads anything at ingest time and runs offline.
+ENV DOCLING_ARTIFACTS_PATH=/opt/docling-models \
+    HF_HOME=/opt/hf
+RUN docling-tools models download -o /opt/docling-models layout tableformer && \
+    python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('Qwen/Qwen3-Embedding-0.6B')"
+# Two malloc arenas instead of one per thread: Docling's threaded pipeline
+# otherwise keeps freed memory and grows ~300MB over a manual (measured
+# 2026-11-23, 1.6GB vs 1.3GB after 30 pages of Goodman GVXC).
+ENV HF_HUB_OFFLINE=1 \
+    MALLOC_ARENA_MAX=2
 
 # Copy the rest of the backend files
 COPY api/ ./api/

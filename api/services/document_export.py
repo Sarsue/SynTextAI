@@ -381,9 +381,7 @@ def markdown_to_pdf(
 ) -> bytes:
     """One draft as PDF bytes.
 
-    MuPDF's Story lays out the same small HTML subset and paginates it, so no
-    new dependency is needed: PyMuPDF is already here because PDFProcessor reads
-    PDFs on the way in. A page is US Letter with one inch margins, which is what
+    MuPDF's Story lays out the same small HTML subset and paginates it. A page is US Letter with one inch margins, which is what
     the customer's printer expects.
 
     The loop is Story's own contract: place() reports whether content is left

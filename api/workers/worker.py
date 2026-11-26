@@ -93,11 +93,9 @@ logger = logging.getLogger('syntextai-worker')
 #            file at or above HEAVY_FILE_BYTES additionally takes an exclusive
 #            slot so two big documents never overlap.
 #
-# On the original "sequential processing prevents OOM" rationale: PDFProcessor
-# already batches 50 pages at a time, so peak memory per job is bounded by the
-# batch rather than by total document size. That makes the global limit of 1
-# stricter than it needed to be. The heavy slot here is the belt-and-braces
-# guard, not the primary protection.
+# Memory: Docling reads a whole document in one conversion and holds its
+# models (layout, tables, figure descriptions) in the process, so an ingest is
+# the memory-heavy job. Storing is still batched 50 pages at a time.
 #
 # The worker container is capped at 2GB. Watch actual RSS against the TIMING
 # logs before raising INGEST_CONCURRENCY further.

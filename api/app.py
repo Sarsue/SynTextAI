@@ -19,7 +19,10 @@ from .core.utils import decode_firebase_token
 load_dotenv()
 
 # Initialize FastAPI
-app = FastAPI(max_request_body_size= 2 * 1024 * 1024 * 1024)
+# FastAPI() used to swallow unknown keyword arguments, so the
+# max_request_body_size=2GB that sat here never limited anything. 0.162
+# rejects it at startup; it is gone rather than kept as a pretend limit.
+app = FastAPI()
 
 # Rate limiting (see core/rate_limit.py for the shared Limiter instance and
 # budget rationale). Endpoints opt in individually via @limiter.limit(...).
