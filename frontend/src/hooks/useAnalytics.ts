@@ -15,18 +15,10 @@ export const useAnalytics = () => {
     }
     
     try {
-      // Don't await to make it non-blocking
-      const result = posthog.capture(event, {
+      posthog.capture(event, {
         ...properties,
         timestamp: new Date().toISOString(),
       });
-      
-      // Handle both Promise and non-Promise return types
-      if (result instanceof Promise) {
-        result.catch((error: Error) => {
-          console.error('[Analytics] Capture failed:', error);
-        });
-      }
     } catch (error) {
       console.error('[Analytics] Capture error:', error);
     }

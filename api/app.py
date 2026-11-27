@@ -69,31 +69,12 @@ async def add_coop_coep_headers(request: Request, call_next):
 #   docs.google.com       the picker renders in an iframe from here
 _CSP_POLICY = "; ".join([
     "default-src 'self'",
-    # PostHog is listed here as well as in connect-src: posthog-js is bundled,
-    # but it lazily fetches config.js, surveys.js and the session recorder from
-    # the assets host.
-    #
-    # THE REGIONAL HOSTS ARE NOT OPTIONAL, and app.posthog.com is not one of
-    # them. It is the dashboard origin. analytics.ts used to name it as the
-    # api_host, and posthog-js quietly resolved that to us-assets.i.posthog.com
-    # for its config and us.i.posthog.com for events. Only app.posthog.com was
-    # allowed here, so from the day this policy stopped being Report-Only every
-    # event was blocked by the browser: homepage_get_started_click,
-    # homepage_pricing_click, all of it, silently, with the product looking
-    # perfectly healthy and the dashboard simply empty.
-    #
-    # analytics.ts now names us.i.posthog.com directly and app.posthog.com is
-    # only its ui_host, which builds links and loads nothing, so it is gone from
-    # both directives. Verified by loading the homepage and firing an event: the
-    # only origins contacted are the two below, both 200.
-    "script-src 'self' https://accounts.google.com "
-    "https://apis.google.com https://us-assets.i.posthog.com",
+    "script-src 'self' https://accounts.google.com https://apis.google.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: https://storage.googleapis.com https://*.googleusercontent.com "
     "https://ssl.gstatic.com https://www.gstatic.com",
-    "connect-src 'self' https://us.i.posthog.com "
-    "https://us-assets.i.posthog.com https://identitytoolkit.googleapis.com "
+    "connect-src 'self' https://identitytoolkit.googleapis.com "
     "https://securetoken.googleapis.com https://storage.googleapis.com wss: "
     "https://accounts.google.com https://www.googleapis.com",
     # 'self' IS NOT OPTIONAL AND ITS ABSENCE BROKE SIGN-IN FOR 13 DAYS.
@@ -199,10 +180,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Add PostHog middleware for analytics
-@app.middleware("http")
-async def apply_posthog_middleware(request: Request, call_next):
-    return await posthog_middleware(request, call_next)
 
 # Set up logging
 logging.basicConfig(level=logging.DEBUG)
@@ -346,7 +323,6 @@ from .routes.files import files_router
 from .routes.histories import histories_router
 from .routes.messages import messages_router
 from .routes.users import users_router
-from .routes.analytics import router as analytics_router, posthog_middleware
 from .routes.internal import router as internal_router  # ⬅️ Add internal router
 from .routes.search import search_router
 from .routes.workspaces import workspaces_router
@@ -362,7 +338,6 @@ app.include_router(files_router)
 app.include_router(histories_router)
 app.include_router(messages_router)
 app.include_router(users_router)
-app.include_router(analytics_router)
 app.include_router(internal_router, prefix="/api/v1/internal")  # ⬅️ Include internal router
 # Finding a passage, as opposed to being told an answer. Carries its own
 # prefix, like files/histories/messages, so nothing is added here.

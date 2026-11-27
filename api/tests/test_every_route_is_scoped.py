@@ -99,8 +99,6 @@ EXEMPT = {
     # Billing acts on the caller's own organization, resolved from the session.
 
     # Analytics carries no document or conversation content.
-    ("analytics.py", "receive_analytics"): "event ingestion, no tenant data returned",
-    ("analytics.py", "analytics_dashboard"): "aggregate only, no tenant data returned",
 }
 
 
