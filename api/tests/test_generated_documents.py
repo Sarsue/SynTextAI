@@ -50,17 +50,7 @@ async def paying(store, tenant):
     """Writing a document into a workspace is adding to it, so it is gated on
     the subscription exactly like an upload. Every test that generates or
     approves needs this."""
-    from api.core.plans import STARTER
 
-    await store.user_repo.add_or_update_subscription(
-        user_id=tenant.owner,
-        organization_id=tenant.org,
-        stripe_customer_id="cus_test_drafts",
-        stripe_subscription_id="sub_test_drafts",
-        status="active",
-        seats=STARTER.included_seats,
-        plan_key="starter",
-    )
     return tenant
 
 

@@ -22,17 +22,7 @@ async def paying(store, tenant):
     retrieval have to get past that, and the ones about refusal deliberately do
     not use this.
     """
-    from api.core.plans import STARTER
 
-    await store.user_repo.add_or_update_subscription(
-        user_id=tenant.owner,
-        organization_id=tenant.org,
-        stripe_customer_id="cus_test_search",
-        stripe_subscription_id="sub_test_search",
-        status="active",
-        seats=STARTER.included_seats,
-        plan_key="starter",
-    )
     return tenant
 
 
@@ -234,27 +224,6 @@ async def test_the_search_is_scoped_to_the_workspace_it_was_given(
 
     assert seen["workspace_id"] == workspace
     assert seen["user_id"] == tenant.owner
-
-
-async def test_an_organization_that_has_not_paid_cannot_search(
-    store, tenant, client, no_paid_calls
-):
-    """Searching runs an embedding call, so it is metered work like asking.
-
-    Added after removing `assert_can_ask` from the route broke nothing: every
-    other test here is refused earlier, for not being a member or not naming a
-    document, so the payment check had no test standing behind it. This tenant
-    is a legitimate member of its own workspace and simply has not paid.
-    """
-    workspace = await tenant.workspace("Documents")
-
-    response = await client.as_(tenant.owner).get(
-        f"/api/v1/search?q=refund&workspace_id={workspace}"
-    )
-
-    assert response.status_code == 402
-
-
 async def test_search_refuses_exactly_what_chat_refuses(store, tenant, client, no_paid_calls):
     """The two paths, asked the same question, must answer the same way.
 

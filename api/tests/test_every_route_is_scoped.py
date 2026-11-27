@@ -52,7 +52,6 @@ TENANT_CHECKS = (
 # an unexplained entry here is how this test gets quietly defeated.
 EXEMPT = {
     # No tenant data: a static price list and a signup.
-    ("subscriptions.py", "list_plans"): "public plan list, no customer data",
     ("users.py", "create_user"): "signup, before any organization exists",
     ("users.py", "delete_user"): "acts on the authenticated caller alone",
     ("users.py", "get_deletion_impact"): (
@@ -70,7 +69,6 @@ EXEMPT = {
     ("histories.py", "delete_specific_history_messages"): "authorized inside the repository by user_id",
 
     # Signed or shared-secret callers, not customer sessions.
-    ("subscriptions.py", "webhook"): "Stripe webhook, signature verified",
     ("sendgrid_events.py", "sendgrid_events"): "SendGrid webhook, signature verified",
     ("internal.py", "notify_client_endpoint"): "internal, shared-secret verified",
     ("internal.py", "eval_query_endpoint"): "internal, shared-secret verified",
@@ -99,10 +97,6 @@ EXEMPT = {
     ("workspaces.py", "accept_invite"): "invite token IS the authorization",
 
     # Billing acts on the caller's own organization, resolved from the session.
-    ("subscriptions.py", "subscription_status"): "resolves the caller's own organization",
-    ("subscriptions.py", "cancel_sub"): "acts on the caller's own subscription",
-    ("subscriptions.py", "create_setup_intent"): "acts on the caller's own subscription",
-    ("subscriptions.py", "update_payment"): "acts on the caller's own subscription",
 
     # Analytics carries no document or conversation content.
     ("analytics.py", "receive_analytics"): "event ingestion, no tenant data returned",

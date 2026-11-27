@@ -86,7 +86,7 @@ _CSP_POLICY = "; ".join([
     # only its ui_host, which builds links and loads nothing, so it is gone from
     # both directives. Verified by loading the homepage and firing an event: the
     # only origins contacted are the two below, both 200.
-    "script-src 'self' https://js.stripe.com https://accounts.google.com "
+    "script-src 'self' https://accounts.google.com "
     "https://apis.google.com https://us-assets.i.posthog.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
@@ -94,7 +94,7 @@ _CSP_POLICY = "; ".join([
     "https://ssl.gstatic.com https://www.gstatic.com",
     "connect-src 'self' https://us.i.posthog.com "
     "https://us-assets.i.posthog.com https://identitytoolkit.googleapis.com "
-    "https://securetoken.googleapis.com https://storage.googleapis.com wss: https://js.stripe.com "
+    "https://securetoken.googleapis.com https://storage.googleapis.com wss: "
     "https://accounts.google.com https://www.googleapis.com",
     # 'self' IS NOT OPTIONAL AND ITS ABSENCE BROKE SIGN-IN FOR 13 DAYS.
     #
@@ -120,7 +120,7 @@ _CSP_POLICY = "; ".join([
     # Cited documents open in an iframe pointed at their GCS URL, so leaving
     # storage.googleapis.com out here would break every citation. docs.google.com
     # is the Drive picker, which is also an iframe.
-    "frame-src 'self' https://js.stripe.com https://storage.googleapis.com "
+    "frame-src 'self' https://storage.googleapis.com "
     "https://docs.google.com https://accounts.google.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -345,7 +345,6 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 from .routes.files import files_router
 from .routes.histories import histories_router
 from .routes.messages import messages_router
-from .routes.subscriptions import subscriptions_router
 from .routes.users import users_router
 from .routes.analytics import router as analytics_router, posthog_middleware
 from .routes.internal import router as internal_router  # ⬅️ Add internal router
@@ -362,7 +361,6 @@ from .routes.oauth import discovery_router, oauth_router
 app.include_router(files_router)
 app.include_router(histories_router)
 app.include_router(messages_router)
-app.include_router(subscriptions_router)
 app.include_router(users_router)
 app.include_router(analytics_router)
 app.include_router(internal_router, prefix="/api/v1/internal")  # ⬅️ Include internal router

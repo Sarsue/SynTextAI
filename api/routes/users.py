@@ -9,8 +9,6 @@ from api.workflows.tasks import delete_user_task
 from api.repositories.repository_manager import RepositoryManager
 import logging
 
-from api.core.limits import resolve_entitlement
-from api.core.seats import sync_seats_to_stripe
 
 
 async def _record_joins(store, joined, user_id: int, email: str) -> None:
@@ -29,24 +27,6 @@ async def _record_joins(store, joined, user_id: int, email: str) -> None:
             subject_email=email,
         )
 
-
-async def _bill_for_joins(store: RepositoryManager, joined: list) -> None:
-    """Charge for seats taken by invites this sign-in accepted.
-
-    Seats were synced only by the explicit accept route, which is the path
-    almost nobody takes: signing in accepts every invite waiting for the
-    address, so by the time the link is revisited the token is spent and that
-    route never runs. The result was a member who joined the ordinary way
-    costing nothing, forever. Found with two members on a subscription whose
-    quantity was one.
-
-    Never raises. The person has already joined; a Stripe hiccup must not turn
-    that into a failed sign-in, and the next sync or the webhook corrects drift.
-    """
-    for organization_id in joined or []:
-        await sync_seats_to_stripe(
-            store, organization_id, reason="invite accepted at sign in"
-        )
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s: %(message)s')
@@ -203,7 +183,6 @@ async def create_user(
         )
         if joined:
             logger.info(f"POST /users: {email} joined organization(s) {joined} by invitation")
-            await _bill_for_joins(store, joined)
             await _record_joins(store, joined, existing_user_id, email)
 
         organization_id = None
@@ -248,7 +227,6 @@ async def create_user(
         joined = await store.workspace_repo.accept_pending_invites_for_email(new_user_id, email)
         if joined:
             logger.info(f"POST /users: {email} joined organization(s) {joined} by invitation")
-            await _bill_for_joins(store, joined)
             await _record_joins(store, joined, new_user_id, email)
 
         # An organization is started only by somebody who came to start one.
@@ -314,35 +292,6 @@ async def delete_user(
         user_info = user_data["user_info"]
         user_gc_id = user_info['user_id']
 
-        # A paying company has to be cancelled before its owner can leave.
-        #
-        # Deleting an account cancels the Stripe subscription, deletes the
-        # customer and deletes every organization the person solely owns. None
-        # of that refunds the invoice already charged, so an account deleted
-        # minutes after paying took the whole month with it, silently, with the
-        # cancel button sitting unused on the same screen. That is exactly how
-        # $99 was lost the first time this ran against live Stripe.
-        #
-        # Refusing is the only option here that moves no money on its own. It
-        # also makes the order deliberate: cancel, see what that did, then
-        # delete. Somebody who wants both still gets both, one screen apart.
-        for membership in await store.org_repo.get_memberships(user_id):
-            if membership["role"] != "owner":
-                continue
-            status_str = (
-                await store.org_repo.get_subscription_status(membership["organization_id"])
-                or "none"
-            ).lower()
-            if status_str in {"active", "trialing", "past_due"}:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        f"{membership['name']} still has a subscription. Cancel it first, "
-                        "then delete your account. Deleting now would end the plan without "
-                        "refunding the period you have already paid for."
-                    ),
-                )
-
         # Trigger Celery task to delete user and associated files
         background_tasks.add_task(delete_user_task, user_id, user_gc_id)
         return {"message": "User deletion in progress", "email": user_info['email']}
@@ -379,11 +328,10 @@ async def get_user_quota(
         # unsubscribed one cannot reach the app at all. The limits reported
         # before described a free tier that no longer exists, so a paying
         # customer was shown "0 / 5 documents" against nothing.
-        entitlement = await resolve_entitlement(store, user_id)
-
+        # Self-hosted: everyone is fully entitled, nothing is metered.
         return {
-            "entitled": entitlement["entitled"],
-            "plan": entitlement["status"],
+            "entitled": True,
+            "plan": "self-hosted",
             "files_used": files_used,
             "files_limit": None,
             "storage_used_bytes": storage_used_bytes,

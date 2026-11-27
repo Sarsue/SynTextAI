@@ -19,17 +19,7 @@ MCP = "/api/v1/mcp"
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def paying(store, tenant):
-    from api.core.plans import STARTER
 
-    await store.user_repo.add_or_update_subscription(
-        user_id=tenant.owner,
-        organization_id=tenant.org,
-        stripe_customer_id="cus_test_mcp",
-        stripe_subscription_id="sub_test_mcp",
-        status="active",
-        seats=STARTER.included_seats,
-        plan_key="starter",
-    )
     return tenant
 
 

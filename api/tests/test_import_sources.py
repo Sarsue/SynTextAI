@@ -51,17 +51,7 @@ def fake_drive(monkeypatch):
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def paying(store, tenant):
-    from api.core.plans import STARTER
 
-    await store.user_repo.add_or_update_subscription(
-        user_id=tenant.owner,
-        organization_id=tenant.org,
-        stripe_customer_id="cus_test_import",
-        stripe_subscription_id="sub_test_import",
-        status="active",
-        seats=STARTER.included_seats,
-        plan_key="starter",
-    )
     return tenant
 
 
@@ -100,19 +90,6 @@ async def test_an_outsider_cannot_import_into_another_companys_workspace(
 
     assert response.status_code == 403
     assert fake_drive.items_seen == []
-
-
-async def test_an_unpaid_company_cannot_import(store, tenant, client, fake_drive):
-    """Uploading is gated on the subscription, so importing is too."""
-    workspace = await tenant.workspace("Docs")
-
-    response = await client.as_(tenant.owner).post(
-        f"/api/v1/files/import?workspace_id={workspace}", json=_body()
-    )
-
-    assert response.status_code == 402
-
-
 async def test_an_imported_document_becomes_an_ordinary_file(
     store, tenant, client, paying, fake_drive
 ):

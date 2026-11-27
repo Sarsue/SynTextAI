@@ -22,17 +22,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 @pytest_asyncio.fixture(loop_scope="session")
 async def paying(store, tenant):
     """Searching is gated on a subscription, keys included."""
-    from api.core.plans import STARTER
 
-    await store.user_repo.add_or_update_subscription(
-        user_id=tenant.owner,
-        organization_id=tenant.org,
-        stripe_customer_id="cus_test_keys",
-        stripe_subscription_id="sub_test_keys",
-        status="active",
-        seats=STARTER.included_seats,
-        plan_key="starter",
-    )
     return tenant
 
 

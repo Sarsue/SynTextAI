@@ -12,8 +12,6 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Requ
 from pydantic import BaseModel, EmailStr
 
 from ..core.utils import get_user_id
-from ..core.limits import resolve_entitlement
-from ..core.seats import seat_summary, sync_seats_to_stripe
 from ..core.websocket_manager import websocket_manager
 from ..core.permissions import (
     Capability,
@@ -71,13 +69,12 @@ async def list_my_organizations(
     items = []
     for m in memberships:
         org_id = m["organization_id"]
-        org_status = await store.org_repo.get_subscription_status(org_id)
         items.append(
             OrganizationSummary(
                 organization_id=org_id,
                 name=m["name"],
                 role=m["role"],
-                entitled=(org_status or "none").lower() in {"active", "trialing"},
+                entitled=True,  # Self-hosted: no billing, always entitled.
                 member_count=await store.org_repo.count_members(org_id),
             )
         )
@@ -150,8 +147,6 @@ async def organization_context(
             detail="You are not a member of this organization.",
         )
 
-    org_status = await store.org_repo.get_subscription_status(organization_id)
-    entitled = (org_status or "none").lower() in {"active", "trialing"}
     caps = capabilities_for(role)
 
     memberships = await store.org_repo.get_memberships(user_id)
@@ -163,8 +158,8 @@ async def organization_context(
         "organization_id": organization_id,
         "name": name,
         "role": role,
-        "subscription_status": org_status,
-        "entitled": entitled,
+        "subscription_status": "self-hosted",
+        "entitled": True,
         # Derived from the capability table rather than re-deriving the role
         # rules here, so the UI hides exactly what the backend would refuse.
         "can_manage_billing": Capability.MANAGE_BILLING in caps,
@@ -175,7 +170,7 @@ async def organization_context(
         # Everything this role may do, so a new capability needs no new field.
         "capabilities": sorted(c.value for c in caps),
         "seats_used": await store.org_repo.count_members(organization_id),
-        "seat_limit": await store.org_repo.get_seat_limit(organization_id),
+        "seat_limit": None,  # Self-hosted: unlimited members, no plan.
     }
 
 
@@ -391,10 +386,6 @@ async def invite_to_organization(
     )
     inviter_name = user_data["user_info"].get("name") or user_data["user_info"].get("email", "Your team")
 
-    # Seats are charged per member, so tell the inviter what this one costs
-    # rather than letting it surface on the next invoice.
-    seats = await seat_summary(store, organization_id)
-
     try:
         invite_url = send_workspace_invite(
             to_email=body.email,
@@ -413,7 +404,6 @@ async def invite_to_organization(
             "message": f"Invite sent to {body.email}",
             "email_sent": True,
             "invite_url": invite_url,
-            "next_seat_cents": seats.get("next_seat_cents", 0),
         }
     except EmailNotConfigured as e:
         logger.warning(f"Invite created for {body.email} but email is not configured: {e}")
@@ -436,7 +426,6 @@ async def invite_to_organization(
         "message": f"Invite created for {body.email}, but the email could not be sent. Share this link with them.",
         "email_sent": False,
         "invite_url": f"{app_url()}/#/invite/{token}",
-        "next_seat_cents": seats.get("next_seat_cents", 0),
     }
 
 
@@ -661,9 +650,6 @@ async def remove_organization_member(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Could not remove this member. An organization must keep at least one owner.",
         )
-
-    # Their seat stops being charged immediately rather than at renewal.
-    await sync_seats_to_stripe(store, organization_id, reason="member removed from organization")
 
     # Tell them they are out.
     #

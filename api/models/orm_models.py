@@ -26,7 +26,6 @@ class User(Base):
     username = Column(String, nullable=False)
     
     # Relationships
-    subscriptions = relationship("Subscription", back_populates="user", cascade="all, delete-orphan")
     chat_histories = relationship("ChatHistory", back_populates="user", cascade="all, delete-orphan")
     # No delete cascade, and passive_deletes so Postgres' ON DELETE SET NULL is
     # what happens. With the ORM cascade in place SQLAlchemy deleted the File
@@ -39,18 +38,16 @@ class User(Base):
 
 
 class Organization(Base):
-    """The tenant: the billing entity and the security boundary.
+    """The tenant: the security boundary.
 
-    Everything a company owns hangs off this. Subscriptions attach here rather
-    than to a person, so an invited colleague is a member of the organization
-    instead of reading as a separate customer.
+    Everything a company owns hangs off this. An invited colleague is a member
+    of the organization rather than a separate account, so one install serves a
+    whole team.
     """
     __tablename__ = "organizations"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String, nullable=False)
-    # Uses the product without paying: demo and evaluation accounts. Entitled
-    # without a subscription, and never charged for seats.
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=datetime.utcnow)
 
@@ -66,12 +63,6 @@ class Organization(Base):
     )
     workspaces = relationship(
         "Workspace",
-        back_populates="organization",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-    )
-    subscriptions = relationship(
-        "Subscription",
         back_populates="organization",
         cascade="all, delete-orphan",
         passive_deletes=True,
@@ -198,48 +189,6 @@ class WorkspaceInvite(Base):
     expires_at = Column(DateTime, nullable=False)
 
     workspace = relationship("Workspace", back_populates="invites")
-
-class Subscription(Base):
-    __tablename__ = "subscriptions"
-    
-    id = Column(Integer, primary_key=True)
-    stripe_customer_id = Column(String, nullable=False)
-    stripe_subscription_id = Column(String, nullable=True)
-    status = Column(String, nullable=False)
-    current_period_end = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    trial_end = Column(DateTime, nullable=True)
-    
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
-    # The organization is what actually pays. user_id is retained so existing
-    # Stripe-customer lookups keep working during the transition.
-    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)
-    # Seat allowance included in the plan before overage applies.
-    seats = Column(Integer, nullable=True)
-    # Which plan: seat pricing differs per plan, so "what would one more member
-    # cost?" is unanswerable without it.
-    plan_key = Column(String, nullable=True)
-
-    user = relationship("User", back_populates="subscriptions")
-    organization = relationship("Organization", back_populates="subscriptions")
-    
-    # Link to CardDetails
-    card_details = relationship("CardDetails", back_populates="subscription", cascade="all, delete-orphan")
-
-class CardDetails(Base):
-    __tablename__ = "card_details"
-    
-    id = Column(Integer, primary_key=True)
-    subscription_id = Column(Integer, ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False)  # Link to the Subscription table
-    card_last4 = Column(String(4), nullable=False)  # Last 4 digits of the card
-    card_type = Column(String(50), nullable=False)  # Card type (e.g., Visa, Mastercard)
-    exp_month = Column(Integer, nullable=False)  # Expiration month
-    exp_year = Column(Integer, nullable=False)  # Expiration year
-    created_at = Column(DateTime, default=datetime.utcnow)
-    
-    # Relationship
-    subscription = relationship("Subscription", back_populates="card_details")
 
 class File(Base):
     __tablename__ = "files"

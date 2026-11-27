@@ -15,7 +15,6 @@ from ..core.permissions import (
     assert_workspace_capability,
     is_admin,
 )
-from ..core.seats import sync_seats_to_stripe
 from ..core.utils import delete_workspace_objects
 from ..core.auth import authenticate_user, get_store
 
@@ -436,12 +435,6 @@ async def remove_member(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Owner cannot remove themselves")
 
     await store.workspace_repo.remove_member(workspace_id, target_user_id)
-
-    # Seat removal must be immediate, not deferred to renewal: a customer who
-    # removes someone should stop paying for them straight away.
-    organization_id = await store.org_repo.get_organization_for_workspace(workspace_id)
-    if organization_id is not None:
-        await sync_seats_to_stripe(store, organization_id, reason="member removed")
     return None
 
 
@@ -528,14 +521,6 @@ async def accept_invite(
             subject_user_id=user_id,
             subject_email=account_email,
         )
-
-    # Headcount just changed, so the Stripe quantity has to follow it. Seats
-    # beyond the plan's included allowance are charged, which is the whole
-    # point of seat pricing. This never raises: the person has already joined,
-    # and undoing that because Stripe was briefly unreachable would be worse
-    # than a quantity that the next sync corrects.
-    if organization_id is not None:
-        await sync_seats_to_stripe(store, organization_id, reason="invite accepted")
 
     return {
         "workspace_id": workspace_id,

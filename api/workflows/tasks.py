@@ -6,12 +6,10 @@ import os
 import asyncio
 import time
 from api.core.timing import emit, stage
-from api.core.seats import sync_seats_to_stripe
 from api.core.utils import download_from_gcs, delete_from_gcs, delete_workspace_objects
 from api.repositories.repository_manager import RepositoryManager
 from api.services.llm_service import cost_ledger, cost_summary, get_text_embeddings_in_batches, get_text_embedding
 from api.services.answer_composer import AnswerComposer
-import stripe
 from api.core.websocket_manager import websocket_manager
 from dotenv import load_dotenv
 from fastapi import HTTPException
@@ -42,9 +40,6 @@ LANGUAGE_CODE_MAP = {
     "korean": "ko",
     "chinese": "zh",
 }
-
-# Initialize Stripe
-stripe.api_key = os.getenv('STRIPE_SECRET')
 
 # The store, and the agent graph that answers questions
 DATABASE_URL = get_database_url()
@@ -348,65 +343,24 @@ async def run_query_pipeline(
         }
 
 async def delete_user_task(user_id, user_gc_id: str = None):
-    """Deletes a user's account, subscription, and associated files.
+    """Delete a user's account and everything they solely own.
 
     user_id arrives as an int from the route and as a str from anything that
-    read it out of a payload. The subscription lookup compares against an
-    integer column, so a str silently matched nothing and returned None,
-    skipping the whole Stripe branch: the account vanished while the
-    subscription kept billing. Normalised once, here.
+    read it out of a payload, so it is normalised to int once, here.
     """
     try:
         user_id = int(user_id)
-        # get_subscription returns (subscription, card_details), not a dict.
-        # This used to call user_sub.get("status") straight on the tuple, which
-        # raises AttributeError on the very first line of the task. The outer
-        # except swallowed it, so deleting an account cancelled nothing, removed
-        # no documents, and left the user row in place: the customer kept being
-        # billed for an account they had been told was deleted.
-        subscription_data = await store.user_repo.get_subscription(user_id)
-        subscription = subscription_data[0] if subscription_data else None
-
-        if subscription:
-            # Cancel whatever the status is. Gating on 'active' left a past_due
-            # or unpaid subscription running, which is the one case where the
-            # customer is most likely to be leaving because of billing.
-            stripe_sub_id = subscription.get("stripe_subscription_id")
-            stripe_customer_id = subscription.get("stripe_customer_id")
-            if stripe_sub_id:
-                try:
-                    await asyncio.to_thread(stripe.Subscription.cancel, stripe_sub_id)
-                    logger.info(f"Subscription {stripe_sub_id} canceled.")
-                except Exception as e:
-                    # Already cancelled, or gone. Not a reason to abandon the
-                    # rest of the deletion.
-                    logger.warning(f"Could not cancel subscription {stripe_sub_id}: {e}")
-            if stripe_customer_id:
-                try:
-                    payment_methods = await stripe.PaymentMethod.list_async(customer=stripe_customer_id, type="card")
-                    for method in payment_methods.auto_paging_iter():
-                        await stripe.PaymentMethod.detach_async(method.id)
-                        logger.info(f"Payment method {method.id} detached.")
-                    await stripe.Customer.delete_async(stripe_customer_id)
-                    logger.info(f"Stripe customer {stripe_customer_id} deleted.")
-                except Exception as e:
-                    logger.warning(f"Could not delete Stripe customer {stripe_customer_id}: {e}")
 
         # Which organizations disappear with this person: every one they own.
         # Everything in those goes; everything in a company they were merely a
         # member of stays, whoever uploaded it.
         #
-        # Owned organizations go even when other people are still in them, which
-        # was not true before. The owner holds the card and the Stripe customer
-        # and this task cancels both, so an organization left behind has no
-        # payer, and an unsubscribed organization cannot be used at all. Keeping
-        # it would leave those members a company they can neither use nor pay
-        # for, with no way to become its owner: set_member_role refuses to grant
-        # "owner" on purpose.
-        #
-        # Handing ownership to somebody staying was the other option and is
-        # worse. It gives a person a company nobody can pay for, silently, and
-        # billing access they never asked for.
+        # Owned organizations go even when other people are still in them. An
+        # organization left behind would have no owner, and set_member_role
+        # refuses to grant "owner" on purpose, so its members could neither
+        # manage it nor hand it on. Handing ownership to somebody staying was
+        # the other option and is worse: it gives a person a company and admin
+        # access they never asked for.
         #
         # This destroys other people's documents, which is why
         # GET /users/deletion-impact exists and why the dialog names the numbers
@@ -461,14 +415,6 @@ async def delete_user_task(user_id, user_gc_id: str = None):
 
         success = await store.user_repo.delete_user_account(user_id)
 
-        # Shrink the seat count of every organization they were a member of.
-        #
-        # Must run after the user row is gone, since the quantity is derived
-        # from a live count of members. Removing a member through the UI already
-        # did this; deleting the account did not, so the organization kept
-        # paying for somebody who no longer existed.
-        for org_id in surviving_orgs:
-            await sync_seats_to_stripe(store, org_id, reason="member account deleted")
         if success:
             logger.info(f"User account {user_id} deleted successfully")
         else:
