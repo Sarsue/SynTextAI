@@ -129,10 +129,11 @@ Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
 - Rejected after measuring: cross-encoder reranking, contextual retrieval, a
   per-document cap on search results.
-- Ingestion is Docling's, not ours (Osas, 2026-11-23). TableFormer FAST
-  measured HVAC 12, 12, 12 of 20 (was 19, 18, 19) and scrambled the Trane and
-  Carrier tables (Q5-8), so tables are ACCURATE (2.7GB peak, 4GB worker). Still
-  lost: vector-drawn diagrams (Q2 p96, Q13/14/16 p7). SmolVLM: 4 min a page.
+- Ingestion is Docling's, not ours (Osas, 2026-11-23). TableFormer ACCURATE
+  (2.7GB peak, 4GB worker) scores HVAC 14-15 of 20, up from FAST's 12; FAST
+  scrambled the Trane and Carrier tables (Q5-8). SMB 13-14 of 27, unchanged (no
+  tables). The old reader's 19 used hosted vision; the ~4 gap is vector diagrams
+  Docling cannot read (Q2 p96, Q13/14/16 p7), only via picture description.
 - Rejected 10-16: abbreviations in keyword queries (lost on both sets), and
   writing from whole pages (HVAC 18.3 to 15.7, 1.55x the cost and time).
 - No "which manual do you mean?" step (2026-10-15): untuned, it asked on 3 of 6
@@ -144,7 +145,6 @@ Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 - No database-level row security; every route must scope by workspace.
   `test_every_route_is_scoped.py` guards it.
 - Rate limits (30 questions, 10 uploads per minute per IP) are a first guess.
-- `nltk` has an open advisory with no fix; the affected code is never called.
 - Agentic answers take 10-40s (fixed pipeline: about 10s).
 - gpt-oss-120b refuses calls under load (54 of 173 on 10-15); searching falls
   back to -Turbo (`AGENT_FALLBACK_MODEL`, ~4x); both failing says "try again".
