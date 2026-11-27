@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Paperclip, X } from 'lucide-react';
 
 import { useUserContext } from '../UserContext';
-import DriveImport from './DriveImport';
 import { useToast } from '../contexts/ToastContext';
 import './InputArea.css';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -291,14 +290,6 @@ const InputArea: React.FC<InputAreaProps> = ({
                                 disabled={isSending}
                                 aria-label="File upload"
                                 style={{ display: 'none' }}
-                            />
-                            {/* Beside the paperclip, because both answer the
-                                same question: how do I get a document in.
-                                Same permission gate, for the same reason. */}
-                            <DriveImport
-                                compact
-                                workspaceId={workspaceId}
-                                onImported={onContentAdded}
                             />
                         </>
                     )}
