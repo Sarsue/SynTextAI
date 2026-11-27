@@ -2,7 +2,6 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getAuth, signOut } from 'firebase/auth';
 import { X } from 'lucide-react';
-import PaymentView from './PaymentView';
 import DarkModeToggle from './DarkModeToggle';
 import './SettingsPage.css'; // Import the CSS file
 import { User } from 'firebase/auth';
@@ -10,18 +9,16 @@ import { useUserContext } from '../UserContext';
 import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
 import TeamPanel from './TeamPanel';
-import { Stripe } from '@stripe/stripe-js';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ConfirmDialog from './ConfirmDialog';
 import { useToast } from '../contexts/ToastContext';
 
 interface SettingsPageProps {
-    stripePromise: Promise<Stripe | null>;
     user: User | null; // Adjust the user prop type
 }
 
-const SettingsPage: React.FC<SettingsPageProps> = ({ stripePromise, user }) => {
+const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
     const navigate = useNavigate();
     const { darkMode, setDarkMode, setUser, orgContext, activeOrganizationId, setActiveOrganization, clearActiveOrganization } = useUserContext();
 
@@ -35,15 +32,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ stripePromise, user }) => {
        enforces, so a hidden row is never the only thing standing between
        somebody and a panel they may not open. */
     const SECTIONS = [
-        /* Named for what is behind it. An owner gets the payment form; somebody
-           on a colleague's plan gets an explanation of what they are covered by,
-           and no form. Labelling both "Plan" put a rail item and a panel heading
-           side by side saying different words about the same section. */
-        {
-            id: 'plan',
-            label: orgContext && !orgContext.can_manage_billing ? 'Plan' : 'Payment',
-            when: true,
-        },
         { id: 'organization', label: 'Organization', when: !!orgContext?.can_rename_organization },
         { id: 'team', label: 'Team', when: !!orgContext?.can_manage_members },
         { id: 'usage', label: 'Usage', when: !!orgContext?.can_manage_members },
@@ -58,15 +46,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ stripePromise, user }) => {
        section this person cannot see, and /settings with nothing after it. */
     const active = visibleSections.some((s) => s.id === section)
         ? (section as string)
-        : (visibleSections[0]?.id ?? 'plan');
+        : (visibleSections[0]?.id ?? 'theme');
     const { addToast } = useToast();
     const [orgName, setOrgName] = React.useState('');
     const [isRenaming, setIsRenaming] = React.useState(false);
     const [confirmingDelete, setConfirmingDelete] = React.useState(false);
 
-    // /chat is gated on the organization being entitled, so closing settings is
-    // only meaningful once it is.
-    const canLeaveSettings = Boolean(orgContext?.entitled);
+    // Self-hosted: nothing gates /chat, so settings can always be closed.
+    const canLeaveSettings = true;
 
     // How many other organizations this person could switch to. Fetched only
     // when they are stuck, so the way out is offered only when there is one.
@@ -301,48 +288,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ stripePromise, user }) => {
                                 </p>
                             )}
                         </div>
-                    )}
-
-                    {active === 'plan' && (
-                        <>
-                            {/* Payment, owners only.
-
-                                An invited member has no subscription of their own: their
-                                access is paid for by whoever owns the workspace. Showing
-                                them a payment form pushed them into starting a second,
-                                duplicate trial for an organization that already pays. If
-                                the owner's plan lapses they are told who to talk to, and
-                                are never asked to fix somebody else's billing. */}
-                            {orgContext && !orgContext.can_manage_billing ? (
-                                <div className="settings-section">
-                                    <h2 className="section-title">Plan</h2>
-                                    <div className="section-content">
-                                        {orgContext.entitled ? (
-                                            <p className="text-sm text-muted-foreground">
-                                                Your access is included in your team's plan. The workspace
-                                                owner manages billing, so there's nothing for you to set up.
-                                            </p>
-                                        ) : (
-                                            <p className="text-sm text-muted-foreground">
-                                                Your team's plan needs attention, so some features are
-                                                unavailable. Contact your workspace owner to restore access.
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="settings-section">
-                                    <h2 className="section-title">Payment</h2>
-                                    <div className="section-content">
-                                        <PaymentView
-                                            stripePromise={stripePromise}
-                                            user={user}
-                                            darkMode={darkMode}
-                                        />
-                                    </div>
-                                </div>
-                            )}
-                        </>
                     )}
 
                     {active === 'organization' && (

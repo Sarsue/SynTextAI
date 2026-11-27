@@ -1,30 +1,27 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { useStripe, useElements, CardElement } from '@stripe/react-stripe-js';
 import { useUserContext } from './UserContext';
 import { useToast } from './contexts/ToastContext';
 import { Button } from '@/components/ui/button';
-import { PlanChoices, usePlans } from './components/PlanPicker';
-import { subscribeWithCard } from './services/subscribe';
 import posthog from './services/analytics';
-import './components/PaymentView.css';
 
 /**
  * Starting a company account.
  *
  * Deliberately its own route rather than a mode on the sign-in page. The two
  * are different acts: signing in enters a company you already belong to,
- * signing up creates one you own and pay for. Sharing a screen meant sharing a
- * signed-in state too, and that state was "you are already in, here is a sign
- * out button" — so somebody who had been invited into a company could not
- * reach sign up at all without first signing out, which is not something a
- * person thinks to do in order to buy something.
+ * signing up creates one you own. Sharing a screen meant sharing a signed-in
+ * state too, so somebody who had been invited into a company could not reach
+ * sign up at all without first signing out.
  *
  * Both cases land here:
  *
- *   signed out  authenticate with Google, then start the organization
- *   signed in   start the organization on the account already in hand
+ *   signed out  authenticate with Google, then name the organization
+ *   signed in   name the organization on the account already in hand
+ *
+ * Self-hosted, so there is no plan and no card: naming the company is the last
+ * step before the app.
  */
 /** The company this account owns, once we have asked. */
 interface OwnedCompany {
@@ -36,30 +33,16 @@ const SignUp: React.FC = () => {
     const navigate = useNavigate();
     const { user, darkMode, setActiveOrganization, fetchSubscriptionStatus } = useUserContext();
     const { addToast } = useToast();
-    const stripe = useStripe();
-    const elements = useElements();
     const [isWorking, setIsWorking] = useState(false);
     const [companyName, setCompanyName] = useState('');
-    const [selectedPlan, setSelectedPlan] = useState<string>('starter');
-    const plans = usePlans(setSelectedPlan);
-
-    // The company, once it exists. A card can be declined after the
-    // organization has already been created, and an account owns exactly one
-    // company: posting the name again on the retry returns the existing one
-    // unchanged, so an edited name would be quietly ignored. Remember the id,
-    // skip straight to payment on the retry, and stop pretending the field is
-    // still live.
-    const [createdOrgId, setCreatedOrgId] = useState<number | null>(null);
 
     // Does this account already own a company?
     //
     // undefined while we have not asked, null once we know it does not. A
     // signed-in visitor was offered "Create my company account" regardless, and
-    // pressing it returned the company they already had — the backend is
+    // pressing it returned the company they already had -- the backend is
     // idempotent and the database refuses a second one, so nothing broke, but
-    // the button described an act it was never going to perform. Somebody who
-    // reached this screen by accident had no way to tell that from a screen
-    // that would take their money.
+    // the button described an act it was never going to perform.
     const [owned, setOwned] = useState<OwnedCompany | null | undefined>(undefined);
 
     useEffect(() => {
@@ -98,8 +81,7 @@ const SignUp: React.FC = () => {
                 Authorization: `Bearer ${idToken}`,
             },
             // The company's name, chosen rather than derived. Everything else
-            // this endpoint needs is in the token; the body used to carry the
-            // uid and email, which it read from the token anyway and ignored.
+            // this endpoint needs is in the token.
             body: JSON.stringify({ company_name: name }),
         });
         if (!response.ok) {
@@ -109,14 +91,9 @@ const SignUp: React.FC = () => {
         return await response.json();
     }, []);
 
-    /** Name the company, pay for it, go in. One submit. */
-    const createAndSubscribe = useCallback(async (e: React.FormEvent) => {
+    /** Name the company, go in. One submit. */
+    const createAndEnter = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
-        const card = elements?.getElement(CardElement);
-        if (!stripe || !card) {
-            addToast('Payment system is unavailable. Please refresh the page.', 'error');
-            return;
-        }
         const name = companyName.trim();
         if (!name) {
             addToast('What is your company called?', 'error');
@@ -125,53 +102,25 @@ const SignUp: React.FC = () => {
 
         setIsWorking(true);
         try {
-            // Create first, pay second, and both before leaving the screen.
-            // A subscription belongs to an organization, so there is nothing to
-            // charge until one exists. This used to be two screens with a
-            // redirect between them, and the company arrived already named
-            // after the email prefix.
-            let organizationId = createdOrgId;
-            if (!organizationId) {
-                const created = await startOrganization(name);
-                organizationId = created?.organization_id ?? null;
-                if (!organizationId) throw new Error('Could not create your company account.');
-                setCreatedOrgId(organizationId);
-            }
+            const created = await startOrganization(name);
+            const organizationId = created?.organization_id ?? null;
+            if (!organizationId) throw new Error('Could not create your company account.');
             await setActiveOrganization(organizationId);
 
-            const { subscriptionStatus, requiredAction } = await subscribeWithCard({
-                stripe,
-                card,
-                email: user?.email || '',
-                name: user?.displayName,
-                plan: selectedPlan,
-                organizationId,
-                getToken: async () => (await getAuth().currentUser?.getIdToken()) || '',
-            });
+            posthog.capture('signup_completed', { userId: user?.uid });
 
-            posthog.capture('signup_completed', {
-                userId: user?.uid,
-                plan: selectedPlan,
-                subscriptionStatus,
-                requiredAction,
-            });
-
-            // Entitlement lives on the organization and /chat is gated on it,
-            // so resolve it before navigating or the guard sends them back.
+            // Resolve the organization before navigating so the /chat guard,
+            // which reads the active organization, does not bounce them back.
             await fetchSubscriptionStatus();
             navigate('/chat', { replace: true });
         } catch (err) {
-            // Deliberately stays on this screen with the company created. The
-            // organization is theirs either way, and settings can take the card
-            // later; throwing it away because a card failed would mean typing
-            // the name again.
             addToast(err instanceof Error ? err.message : 'Something went wrong', 'error');
         } finally {
             setIsWorking(false);
         }
     }, [
-        stripe, elements, companyName, selectedPlan, user, createdOrgId,
-        startOrganization, setActiveOrganization, fetchSubscriptionStatus, navigate, addToast,
+        companyName, user, startOrganization, setActiveOrganization,
+        fetchSubscriptionStatus, navigate, addToast,
     ]);
 
     const signUpWithGoogle = useCallback(async () => {
@@ -179,8 +128,7 @@ const SignUp: React.FC = () => {
         try {
             // Note what is NOT set here: auth_intent. It used to be 'signup',
             // which made the sign-in listener create the organization the moment
-            // Firebase reported the account, named after the email prefix,
-            // before anybody had been asked what the company is called. The
+            // Firebase reported the account, named after the email prefix. The
             // listener now registers the user and stops, and the form below
             // creates the organization with the name they chose.
             await signInWithPopup(getAuth(), new GoogleAuthProvider());
@@ -193,12 +141,12 @@ const SignUp: React.FC = () => {
 
     return (
         <div className={`auth-page ${darkMode ? 'dark-mode' : ''}`}>
-            <div className={`auth-card ${user && !owned ? 'auth-card-wide' : ''}`}>
+            <div className="auth-card">
                 <h1 className="auth-title">Syntext</h1>
                 <p className="auth-sub">
                     {owned
                         ? 'You already have a company account.'
-                        : 'Name your company, pick a plan, and you are in.'}
+                        : 'Name your company and you are in.'}
                 </p>
 
                 {user && owned === undefined ? (
@@ -235,10 +183,7 @@ const SignUp: React.FC = () => {
                         </p>
                     </>
                 ) : user ? (
-                    // Naming the company and paying for it, on one screen.
-                    // These were two steps with a redirect between them, and the
-                    // company was named for the customer before they were asked.
-                    <form onSubmit={createAndSubscribe}>
+                    <form onSubmit={createAndEnter}>
                         <p className="auth-hint">
                             Signed in as {user.email}. This creates a company account you own,
                             separate from any you have been invited to.
@@ -255,37 +200,16 @@ const SignUp: React.FC = () => {
                                 maxLength={100}
                                 autoFocus
                                 required
-                                disabled={createdOrgId !== null}
                             />
                         </label>
                         <p className="auth-hint auth-hint-quiet">
-                            {createdOrgId !== null
-                                ? 'Your company is created. Add a card to finish, or rename it later in settings.'
-                                : 'This is what your team sees, and what your invites say. You can change it later.'}
+                            This is what your team sees, and what your invites say. You can
+                            change it later.
                         </p>
 
-                        <PlanChoices plans={plans} selected={selectedPlan} onSelect={setSelectedPlan} />
-
-                        <CardElement
-                            options={{
-                                style: {
-                                    base: {
-                                        color: darkMode ? '#ffffff' : '#000000',
-                                        backgroundColor: darkMode ? '#333' : '#ffffff',
-                                        '::placeholder': { color: darkMode ? '#bbbbbb' : '#888888' },
-                                    },
-                                },
-                            }}
-                        />
-
-                        <Button className="w-full" type="submit" disabled={isWorking || !plans.length}>
+                        <Button className="w-full" type="submit" disabled={isWorking}>
                             {isWorking ? 'Setting up...' : 'Create my company account'}
                         </Button>
-                        <p className="billing-note">
-                            Billed monthly. Seats beyond the included allowance are added to your
-                            next invoice as you invite people, and removed as soon as you remove
-                            them.
-                        </p>
                         <p className="auth-hint auth-hint-quiet">
                             <button
                                 type="button"

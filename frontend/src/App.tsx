@@ -1,7 +1,5 @@
 import React, { useCallback } from 'react';
 import { HashRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
-import { Elements } from '@stripe/react-stripe-js';
-import { loadStripe } from '@stripe/stripe-js';
 import { useUserContext } from './UserContext';
 import Home from './Home';
 import Connect from './Connect';
@@ -15,8 +13,6 @@ import OAuthConsent from './components/OAuthConsent';
 import SelectOrganization from './components/SelectOrganization';
 import DocumentPage from './components/DocumentPage';
 import AnalyticsProvider from './components/AnalyticsProvider';
-
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_API_KEY || "");
 
 const App: React.FC = () => {
     const { user, orgContext, authLoading, activeOrganizationId } = useUserContext();
@@ -49,7 +45,6 @@ const App: React.FC = () => {
     };
 
     return (
-        <Elements stripe={stripePromise}>
             <AnalyticsProvider config={{
                 userId: user?.uid,
                 debugMode: import.meta.env.DEV,
@@ -111,7 +106,7 @@ const App: React.FC = () => {
                                 resolving
                                     ? waiting
                                     : user
-                                        ? <SettingsPage stripePromise={stripePromise} user={user} />
+                                        ? <SettingsPage user={user} />
                                         : <Navigate to="/login" replace />
                             }
                         />
@@ -121,7 +116,7 @@ const App: React.FC = () => {
                                 resolving
                                     ? waiting
                                     : user
-                                        ? <SettingsPage stripePromise={stripePromise} user={user} />
+                                        ? <SettingsPage user={user} />
                                         : <Navigate to="/login" replace />
                             }
                         />
@@ -152,7 +147,6 @@ const App: React.FC = () => {
                     </div>
                 </Router>
             </AnalyticsProvider>
-        </Elements>
     );
 };
 

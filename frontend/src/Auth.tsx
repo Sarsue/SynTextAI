@@ -267,10 +267,10 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
           <p className="auth-sub">
             {hasPendingInvite
               ? (invitedTo
-                  ? `Sign in to join ${invitedTo}. Nothing to pay: their plan covers you.`
-                  : 'Sign in to join your team. Nothing to pay: their plan covers you.')
+                  ? `Sign in to join ${invitedTo}.`
+                  : 'Sign in to join your team.')
               : mode === 'signup'
-                ? 'Start a company account. You will pick a plan and add a card.'
+                ? 'Start a company account.'
                 : 'Sign in to a company you belong to.'}
           </p>
           <Button
