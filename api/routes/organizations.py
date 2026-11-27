@@ -412,7 +412,7 @@ async def invite_to_organization(
 
     # Recorded as sent either way, with whether the email actually left. An
     # invite the owner has to relay by hand is still an invite, and a history
-    # that only lists the ones SendGrid accepted would be wrong on exactly the
+    # that only lists the ones the mail server accepted would be wrong on exactly the
     # occasions somebody goes looking.
     await store.org_repo.record_event(
         organization_id=organization_id,

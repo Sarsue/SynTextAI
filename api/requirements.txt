@@ -49,7 +49,6 @@ redis>=5.0.0
 slowapi>=0.1.9
 
 # Email
-sendgrid>=6.11.0
 email-validator>=2.1.0
 
 # Tests. Integration only: the access rules being tested are SQL, so mocking

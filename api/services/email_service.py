@@ -1,31 +1,38 @@
-"""Transactional email via SendGrid."""
+"""Transactional email over SMTP.
+
+Self-hosted, so email goes through whatever SMTP server the operator configures
+(their own, or a provider like Postmark or Amazon SES over SMTP), set by
+environment variables. Email is optional: with no SMTP_HOST the send raises
+EmailNotConfigured, and the invite routes fall back to showing a link the
+admin copies and sends by hand.
+"""
 import os
+import ssl
+import smtplib
 import logging
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import ClickTracking, Mail, TrackingSettings
+from email.message import EmailMessage
 
 from ..core.urls import public_app_url
 
 logger = logging.getLogger(__name__)
 
-# Read at call time, never at import.
-#
-# These used to be module-level os.getenv() calls, which run when the module is
-# first imported — before load_dotenv() has populated the environment from
-# /app/.env. Anything set only in the env file therefore read as absent and
-# silently took the default: SENDGRID_FROM_EMAIL is set to a verified sender in
-# .env.dev, but the service used noreply@syntext.ai and SendGrid rejects an
-# unverified from-address, so every invite failed. Only SENDGRID_API_KEY worked,
-# because docker-compose injects that one into the real process environment.
-
 
 def _config() -> dict:
-    # The invite link has to point at the app the recipient actually uses. The
-    # reasoning, and the wrong default that made invites lead nowhere, moved to
-    # core/urls.py when OAuth needed the same answer.
+    # Read at call time, never at import: module-level os.getenv() runs before
+    # load_dotenv() has populated the environment from the .env file, so a value
+    # set only there would read as absent.
     return {
-        "api_key": os.getenv("SENDGRID_API_KEY"),
-        "from_email": os.getenv("SENDGRID_FROM_EMAIL"),
+        "host": os.getenv("SMTP_HOST"),
+        "port": int(os.getenv("SMTP_PORT", "587")),
+        "username": os.getenv("SMTP_USERNAME"),
+        "password": os.getenv("SMTP_PASSWORD"),
+        # Falls back to the username, which for most providers is the full
+        # address the mail is sent as.
+        "from_email": os.getenv("SMTP_FROM") or os.getenv("SMTP_USERNAME"),
+        # STARTTLS on the submission port (587) by default; set SMTP_TLS=ssl for
+        # an implicit-TLS port (465), or SMTP_TLS=none for a local relay that
+        # takes plain connections.
+        "tls": (os.getenv("SMTP_TLS") or "starttls").lower(),
         "app_url": public_app_url(),
     }
 
@@ -39,40 +46,50 @@ class EmailNotConfigured(RuntimeError):
     """Raised when a send is attempted without the settings to make it."""
 
 
-def send_workspace_invite(to_email: str, workspace_name: str, token: str, inviter_name: str = "Your team") -> str:
-    """Send a workspace invite email.
-
-    Returns the invite URL on success. Raises rather than returning a falsy
-    value the caller can ignore: the previous signature returned a bool that
-    the route discarded, so a failed send still answered "Invite sent to
-    <email>" and the invite existed as a row nobody was ever told about.
-    """
+def _send(to_email: str, subject: str, html: str, text: str) -> None:
     cfg = _config()
-
     missing = [name for name, value in (
-        ("SENDGRID_API_KEY", cfg["api_key"]),
-        ("SENDGRID_FROM_EMAIL", cfg["from_email"]),
+        ("SMTP_HOST", cfg["host"]),
+        ("SMTP_FROM", cfg["from_email"]),
     ) if not value]
     if missing:
         raise EmailNotConfigured(f"Missing {', '.join(missing)}")
 
+    message = EmailMessage()
+    message["From"] = cfg["from_email"]
+    message["To"] = to_email
+    message["Subject"] = subject
+    message.set_content(text)
+    message.add_alternative(html, subtype="html")
+
+    if cfg["tls"] == "ssl":
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=context) as server:
+            if cfg["username"]:
+                server.login(cfg["username"], cfg["password"] or "")
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(cfg["host"], cfg["port"]) as server:
+            if cfg["tls"] == "starttls":
+                server.starttls(context=ssl.create_default_context())
+            if cfg["username"]:
+                server.login(cfg["username"], cfg["password"] or "")
+            server.send_message(message)
+
+
+def send_workspace_invite(to_email: str, workspace_name: str, token: str, inviter_name: str = "Your team") -> str:
+    """Send a workspace invite email.
+
+    Returns the invite URL on success. Raises rather than returning a falsy
+    value the caller can ignore: a failed send must not read as "Invite sent",
+    leaving a row nobody was ever told about.
+    """
+    cfg = _config()
     invite_url = f"{cfg['app_url']}/#/invite/{token}"
 
-    message = Mail(
-        from_email=cfg["from_email"],
-        to_emails=to_email,
-        subject=f"{inviter_name} invited you to join their knowledge base on Syntext",
-        # The link, plainly, and nothing to press. No em dashes, per the house
-        # style for anything a customer reads.
-        #
-        # This anchor used to be a styled button, and the styling was blamed on
-        # 2026-08-03 for a report of "this site doesn't support a secure
-        # connection". That was the wrong diagnosis and the report stayed true
-        # for another three weeks. See the tracking_settings block below for
-        # what was actually happening: SendGrid rewrites every href here no
-        # matter how it is dressed, so no amount of markup was ever going to
-        # change the outcome.
-        html_content=f"""
+    # The link, plainly, and nothing to press. No em dashes, per the house
+    # style for anything a customer reads.
+    html = f"""
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
             <h2 style="color: #0062b1;">You've been invited</h2>
             <p>{inviter_name} has invited you to <strong>{workspace_name}</strong> on Syntext, your team's shared knowledge base.</p>
@@ -83,84 +100,19 @@ def send_workspace_invite(to_email: str, workspace_name: str, token: str, invite
             <p style="color: #888; font-size: 13px;">This invite expires in 7 days.<br>
                If you weren't expecting this, you can ignore it.</p>
         </div>
-        """,
-        plain_text_content=(
-            f"{inviter_name} has invited you to {workspace_name} on Syntext, "
-            "your team's shared knowledge base.\n\n"
-            f"Open this link to accept:\n{invite_url}\n\n"
-            "This invite expires in 7 days. If you weren't expecting this, you can ignore it.\n"
-        ),
+    """
+    text = (
+        f"{inviter_name} has invited you to {workspace_name} on Syntext, "
+        "your team's shared knowledge base.\n\n"
+        f"Open this link to accept:\n{invite_url}\n\n"
+        "This invite expires in 7 days. If you weren't expecting this, you can ignore it.\n"
     )
 
-    # Click tracking OFF, and this is load-bearing rather than a preference.
-    #
-    # SendGrid rewrites every link in the message to
-    # http://url639.syntextai.com/ls/click?upn=..., its branded link domain,
-    # which is a CNAME to sendgrid.net. That hop resolves correctly over HTTP
-    # and preserves the #/invite/<token> fragment, so the destination was never
-    # the problem.
-    #
-    # The problem is that api/app.py sends
-    # Strict-Transport-Security: max-age=31536000; includeSubDomains, and
-    # includeSubDomains covers url639.syntextai.com. The browser upgrades
-    # SendGrid's http:// link to https://, SendGrid holds no certificate
-    # covering that name, and HSTS removes the "proceed anyway" escape. Chrome
-    # shows NET::ERR_CERT_COMMON_NAME_INVALID and the invite is unreachable.
-    #
-    # Broken since HSTS shipped in 1e9d746 on 2026-07-29. It looked
-    # intermittent because HSTS is trust-on-first-use and we do not set
-    # preload: it only bites once that browser has seen syntextai.com, which an
-    # invitee who looked the product up first has and a total stranger has not.
-    #
-    # enable_text as well as enable: they are separate settings at SendGrid and
-    # the plain-text part carries the same link.
-    #
-    # Turning this off here rather than in the SendGrid dashboard keeps it in
-    # the repo, where test_email_service.py holds it. A dashboard toggle is one
-    # click from silently undoing this, and nothing would fail until an invite
-    # went unanswered.
-    #
-    # THE BRANDED LINK DOMAIN IS GONE, 2026-08-27
-    #
-    # url639.syntextai.com no longer exists. This is SendGrid account state that
-    # no code reveals, so it is written here rather than nowhere.
-    #
-    # What was deleted: link branding id 5567866, syntextai.com / subdomain
-    # url639, whose two CNAMEs (url639.syntextai.com and 28105742.syntextai.com,
-    # both to sendgrid.net) have since been removed from DNS.
-    #
-    # Why it could not simply be fixed: HTTPS on a branded link domain is a paid
-    # SendGrid feature and this account is on the free plan. The record carried
-    # no SSL field at all, and the host answered with SendGrid's own
-    # CN=*.sendgrid.net, which covers sendgrid.net and one label under it and was
-    # never going to cover a customer subdomain.
-    #
-    # What tracking uses now: https://u28105742.ct.sendgrid.net/..., under a
-    # valid *.ct.sendgrid.net certificate, and crucially NOT a subdomain of
-    # syntextai.com, so includeSubDomains does not reach it. The failure above
-    # cannot recur on that host. Verified by sending one invite before and one
-    # after and reading both pixels out of the delivered mail.
-    #
-    # Deliverability was not touched. DKIM and SPF are separate records,
-    # em1454.syntextai.com and s1/s2._domainkey.syntextai.com pointing at
-    # u28105742.wl243.sendgrid.net, and the message sent after the deletion was
-    # delivered to Gmail.
-    #
-    # Click tracking stays off here anyway. It would work now, but a
-    # transactional invite gains nothing from it, and leaving the override in
-    # place means a change to the account setting cannot quietly break invites a
-    # second time. Recreating link branding would issue a NEW subdomain and need
-    # fresh DNS, so this is not a one-click undo.
-    message.tracking_settings = TrackingSettings(
-        click_tracking=ClickTracking(enable=False, enable_text=False)
+    _send(
+        to_email,
+        f"{inviter_name} invited you to join their knowledge base on Syntext",
+        html,
+        text,
     )
-
-    sg = SendGridAPIClient(cfg["api_key"])
-    response = sg.send(message)
-    # SendGrid answers 202 for an accepted send. Anything else is a refusal —
-    # most often an unverified from-address — and must not read as success.
-    if response.status_code >= 300:
-        raise RuntimeError(f"SendGrid returned {response.status_code}: {getattr(response, 'body', b'')!r}")
-
     logger.info(f"Invite email sent to {to_email} for workspace '{workspace_name}'")
     return invite_url

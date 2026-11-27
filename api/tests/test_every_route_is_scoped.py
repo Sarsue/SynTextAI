@@ -69,7 +69,6 @@ EXEMPT = {
     ("histories.py", "delete_specific_history_messages"): "authorized inside the repository by user_id",
 
     # Signed or shared-secret callers, not customer sessions.
-    ("sendgrid_events.py", "sendgrid_events"): "SendGrid webhook, signature verified",
     ("internal.py", "notify_client_endpoint"): "internal, shared-secret verified",
     ("internal.py", "eval_query_endpoint"): "internal, shared-secret verified",
 
