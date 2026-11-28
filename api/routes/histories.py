@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request
 from typing import Optional
-from ..core.utils import get_user_id
 from ..repositories.repository_manager import RepositoryManager
 from ..core.auth import authenticate_user, get_store
 import logging

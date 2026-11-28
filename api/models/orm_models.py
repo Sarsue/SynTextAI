@@ -24,7 +24,14 @@ class User(Base):
     # must not be unique: it was, and the second John Smith to sign up got a
     # 500 and no account. See migration 20260807_username_not_unique.
     username = Column(String, nullable=False)
-    
+
+    # argon2 hash of the account password, or NULL for an account with no
+    # password set yet: a user created by invite who has not chosen one, or a
+    # future SSO user who never will. Login refuses a NULL the same way it
+    # refuses a wrong password, so a passwordless row is simply unusable for
+    # password sign-in rather than a way in.
+    password_hash = Column(String, nullable=True)
+
     # Relationships
     chat_histories = relationship("ChatHistory", back_populates="user", cascade="all, delete-orphan")
     # No delete cascade, and passive_deletes so Postgres' ON DELETE SET NULL is
@@ -711,4 +718,64 @@ class OAuthToken(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 
     workspace = relationship("Workspace")
+    user = relationship("User")
+
+
+class UserSession(Base):
+    """A signed-in browser session.
+
+    The session token itself is never stored. It is 256 bits of randomness held
+    only in the user's httpOnly cookie; what lives here is its SHA-256 hash, so a
+    leaked database row cannot be turned back into a working session. Resolving a
+    request hashes the cookie and looks for the row, exactly as an API key is
+    resolved.
+
+    A row is deleted on logout and ignored once expires_at has passed. Rows are
+    keyed to the user with ON DELETE CASCADE, so deleting an account takes its
+    sessions with it.
+    """
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (
+        Index("ix_user_sessions_token_hash", "token_hash", unique=True),
+        Index("ix_user_sessions_user_id", "user_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash = Column(String, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+    expires_at = Column(DateTime, nullable=False)
+    last_used_at = Column(DateTime, nullable=True)
+
+    user = relationship("User")
+
+
+class PasswordResetToken(Base):
+    """A one-time, expiring token that lets someone set a new password.
+
+    Stored as a hash, like a session, so the row cannot be used to forge a reset
+    link. used_at is stamped the first time it is spent and checked on every
+    use, so a link works exactly once. A request for a non-existent email makes
+    no row and still returns the same response, so this table can never be used
+    to tell which emails are registered.
+    """
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        Index("ix_password_reset_tokens_token_hash", "token_hash", unique=True),
+        Index("ix_password_reset_tokens_user_id", "user_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash = Column(String, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+
     user = relationship("User")

@@ -52,7 +52,15 @@ TENANT_CHECKS = (
 # an unexplained entry here is how this test gets quietly defeated.
 EXEMPT = {
     # No tenant data: a static price list and a signup.
-    ("users.py", "create_user"): "signup, before any organization exists",
+    # Local sign-in. register/login/reset run before there is a session to
+    # scope by (they create one or act on an email); me/logout act on the
+    # caller's own session alone. None of them reaches another tenant's data.
+    ("auth.py", "register"): "signup, before any organization exists",
+    ("auth.py", "login"): "verifies a password; names no tenant",
+    ("auth.py", "me"): "returns the caller's own identity",
+    ("auth.py", "logout"): "revokes the caller's own session",
+    ("auth.py", "reset_request"): "unauthenticated by design; answers the same either way",
+    ("auth.py", "reset"): "a one-time token is the authorization; names no tenant",
     ("users.py", "delete_user"): "acts on the authenticated caller alone",
     ("users.py", "get_deletion_impact"): (
         "reads only the caller's own memberships, resolved from their user_id; "

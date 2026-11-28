@@ -2,7 +2,6 @@ from datetime import datetime
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Header, BackgroundTasks, Request, status
 from typing import List
-from ..core.utils import get_user_id
 from ..repositories.repository_manager import RepositoryManager
 from ..core.rate_limit import limiter, CHAT_RATE_LIMIT
 from ..core.limits import assert_can_ask

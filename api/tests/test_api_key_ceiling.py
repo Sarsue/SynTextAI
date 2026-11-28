@@ -69,7 +69,7 @@ def test_creator_removed_from_everything_leaves_nothing():
 
 
 def test_a_person_has_no_ceiling():
-    p = _principal(method="firebase")
+    p = _principal(method="session")
     assert p.limit_workspaces([3, 7, 9]) == [3, 7, 9]
     assert p.is_human
 
@@ -97,7 +97,7 @@ def test_unknown_scope_grants_nothing():
 
 
 def test_no_ceiling_permits_everything():
-    p = _principal(method="firebase")
+    p = _principal(method="session")
     assert p.permits(Capability.DELETE_DOCUMENT)
 
 
@@ -124,7 +124,7 @@ def test_two_tokens_are_not_alike():
     assert a != b and prefix_a != prefix_b
 
 
-def test_a_firebase_token_is_not_mistaken_for_a_key():
+def test_a_jwt_is_not_mistaken_for_a_key():
     """Dispatch happens on this test, so it decides which resolver runs."""
     jwt = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjEyMyJ9.eyJzdWIiOiJhYmMifQ.sig"
     assert not looks_like_api_key(jwt)

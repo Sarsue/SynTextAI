@@ -3,7 +3,6 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel
 from typing import Dict, Optional
-from ..core.utils import decode_firebase_token
 from ..core.auth import authenticate_user, get_store
 from api.workflows.tasks import delete_user_task
 from api.repositories.repository_manager import RepositoryManager
@@ -35,19 +34,6 @@ logger = logging.getLogger(__name__)
 # Initialize FastAPI router
 users_router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
-async def get_firebase_user_info_from_token(authorization: str = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        logger.warning("POST /users: Invalid or missing Authorization token for new user registration flow.")
-        raise HTTPException(status_code=401, detail="Unauthorized: Missing or invalid token")
-    token = authorization.split("Bearer ")[1]
-    success, user_info = decode_firebase_token(token)
-    if not success or not user_info: # Ensure user_info is not None
-        logger.warning(f"POST /users: Failed to decode Firebase token or token yielded no user_info.")
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid or unparseable token")
-    return user_info
-
-
-# Route to create a new user
 async def _owned_organization_id(store: RepositoryManager, user_id: int):
     """The organization this person owns, if any."""
     memberships = await store.org_repo.get_memberships(user_id)
@@ -121,148 +107,6 @@ async def _start_organization(
     return organization_id
 
 
-class SignUpRequest(BaseModel):
-    """What signup can tell us that the token cannot.
-
-    Optional, and the whole body is optional, because this endpoint is also
-    called by the sign-in listener with nothing to say. Defined out here at
-    module level on purpose: a model declared between the decorator and the
-    function below applies the decorator to the class, which registers the route
-    against a Pydantic model instead of a handler and crash-loops the app on
-    boot. That has happened here once already.
-    """
-    company_name: Optional[str] = None
-
-
-@users_router.post("", status_code=201) # This is the POST /api/v1/users endpoint
-async def create_user(
-    intent: str = Query(
-        "signin",
-        description="'signup' to start an organization you own, 'signin' to enter ones you belong to",
-    ),
-    body: Optional[SignUpRequest] = None,
-    user_info: Dict = Depends(get_firebase_user_info_from_token),
-    store: RepositoryManager = Depends(get_store)
-):
-    """Register the caller, and act on what they came here to do.
-
-    Signing up and signing in are different intents and were indistinguishable
-    here: the endpoint keyed off whether a user row already existed, so anyone
-    who did returned early no matter which button they pressed. An invited
-    member could therefore never start a company of their own — every route in
-    led back to the organization that had invited them.
-
-    signup   Start an organization you own. Works whether or not you already
-             belong to somebody else's, which is the case this could not
-             express before. Idempotent: if you already own one, nothing
-             happens.
-    signin   Enter what you already belong to. Accepts any invite waiting for
-             this address, and never creates an organization.
-    """
-    email = user_info.get('email')
-    # Firebase tokens usually include 'name', but ensure a fallback or check if it's essential
-    name = user_info.get('name') 
-    firebase_uid = user_info.get('uid') # Or 'user_id' depending on your decode_firebase_token output for Firebase UID
-
-    if not email:
-        logger.error("POST /users: Email missing from Firebase token info.")
-        raise HTTPException(status_code=400, detail="Email missing from token.")
-    
-    if not name: # Decide if name is critical, or use email as a placeholder
-        logger.warning(f"POST /users: Name missing from Firebase token for email {email}. Using email as name.")
-        name = email 
-
-    # Check if user already exists by email
-    wants_own_organization = (intent or "signin").lower() == "signup"
-
-    existing_user_id = await store.user_repo.get_user_id_from_email(email)
-    if existing_user_id:
-        # Existing account. What happens next depends on why they are here.
-        joined = await store.workspace_repo.accept_pending_invites_for_email(
-            existing_user_id, email
-        )
-        if joined:
-            logger.info(f"POST /users: {email} joined organization(s) {joined} by invitation")
-            await _record_joins(store, joined, existing_user_id, email)
-
-        organization_id = None
-        if wants_own_organization:
-            # _start_organization answers both cases: it returns the one they
-            # already own, and is safe to call twice at once.
-            organization_id = await _start_organization(
-                store, existing_user_id, email, body.company_name if body else None
-            )
-
-        return JSONResponse(
-            content={
-                "message": "User already registered",
-                "email": email,
-                "user_id": existing_user_id,
-                "organization_id": organization_id,
-            },
-            status_code=200,
-        )
-
-    # If user does not exist, create them
-    try:
-        logger.info(f"POST /users: Creating new user with email {email} and name {name}.")
-        # Ensure add_user can handle potential missing fields or has defaults
-        # Also, consider if your store.add_user needs/accepts firebase_uid
-        # add_user returns the new user's id, not an object. The previous code
-        # read new_user.id and new_user.email, which raised AttributeError and
-        # was swallowed, so no new account ever got its default workspace.
-        new_user_id = await store.user_repo.add_user(email, name)
-        if not new_user_id:
-            raise HTTPException(status_code=500, detail="Could not create user.")
-        logger.info(f"POST /users: Created user {new_user_id} ({email})")
-
-        # One decision, made once: is this person joining a company or starting
-        # one?
-        #
-        # Signing up with an address that was invited means joining, so the
-        # invite is accepted here rather than depending on them clicking the
-        # link at the right moment. The link is how somebody discovers they were
-        # invited, not a step the join hinges on. Anyone else is starting their
-        # own company and owns it.
-        joined = await store.workspace_repo.accept_pending_invites_for_email(new_user_id, email)
-        if joined:
-            logger.info(f"POST /users: {email} joined organization(s) {joined} by invitation")
-            await _record_joins(store, joined, new_user_id, email)
-
-        # An organization is started only by somebody who came to start one.
-        # It used to be created for anyone without a pending invite, which made
-        # signing in enough to become an owner.
-        organization_id = None
-        if wants_own_organization:
-            organization_id = await _start_organization(
-                store, new_user_id, email, body.company_name if body else None
-            )
-
-        return JSONResponse(
-            content={
-                "message": "User registered",
-                "email": email,
-                "user_id": new_user_id,
-                "organization_id": organization_id,
-                "joined_organizations": joined,
-            },
-            status_code=201,
-        )
-    except IntegrityError: 
-        # This case should ideally be caught by the explicit check above.
-        # If it happens, it means there's a race condition or get_user_id_from_email didn't find it but add_user did.
-        logger.error(f"POST /users: IntegrityError while creating user {email}. This implies a race condition or inconsistent check.")
-        # Returning 409 Conflict is more appropriate here than 400.
-        raise HTTPException(status_code=409, detail=f"User with email {email} already exists (IntegrityError).")
-    except HTTPException:
-        # A 403 or 404 is this endpoint's answer, not a failure.
-        # The broad handler below would turn a refusal into an
-        # internal error, which reads as the app being broken and
-        # hides the denial from logs and status codes alike.
-        raise
-    except Exception as e:
-        logger.error(f"POST /users: Unexpected error creating user {email}: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="An unexpected error occurred during user creation.")
 
 @users_router.get("/deletion-impact", status_code=200)
 async def get_deletion_impact(

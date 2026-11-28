@@ -225,7 +225,7 @@ async def client(store):
         return Principal(
             user_id=user["user_id"],
             user_info=user["user_info"],
-            auth_method="firebase",
+            auth_method="session",
         )
 
     app.dependency_overrides[authenticate_user] = _as_current_user

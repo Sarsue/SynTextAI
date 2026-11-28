@@ -40,12 +40,12 @@ import os
 from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, Iterable, List, Optional
 
-from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 
 from ..core.api_keys import looks_like_access_token, looks_like_api_key
 from ..core.permissions import Capability, capabilities_for_scopes
+from ..core.sessions import COOKIE_NAME, SESSION_TTL, hash_token
 from ..core.urls import public_app_url
-from ..core.utils import get_user_id
 from ..repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)
@@ -56,48 +56,48 @@ def get_store(request: Request) -> RepositoryManager:
     return request.app.state.store
 
 
+async def _session_user(
+    session_cookie: Optional[str], store: RepositoryManager
+) -> Optional[Dict[str, Any]]:
+    """Resolve a session cookie to the {"user_id", "user_info"} shape, or None.
+
+    The one place a human caller is turned into an identity now that sign-in is
+    local. user_info keeps the same keys the Firebase era returned so no call
+    site has to change: "email" and "name" for display, and "user_id" (the
+    account id as a string) where a stable per-user string was read.
+    """
+    if not session_cookie:
+        return None
+    account = await store.auth_repo.resolve_session(hash_token(session_cookie), SESSION_TTL)
+    if not account:
+        return None
+    return {
+        "user_id": account["id"],
+        "user_info": {
+            "email": account["email"],
+            "name": account["username"],
+            "user_id": str(account["id"]),
+        },
+    }
+
+
 async def authenticate_user(
-    authorization: str = Header(None),
+    session_cookie: Optional[str] = Cookie(None, alias=COOKIE_NAME),
     store: RepositoryManager = Depends(get_store),
 ) -> Dict[str, Any]:
-    """Resolve the caller to a user row, or refuse.
+    """Resolve the caller to a user row from their session cookie, or refuse.
 
-    Returns {"user_id": int, "user_info": dict}. user_id is this system's id;
-    user_info carries what the token asserted, including the Firebase uid under
-    "user_id", which is why the two are kept apart rather than flattened.
+    Returns {"user_id": int, "user_info": dict}. The cookie is httpOnly and
+    carries a random session token; the token itself is never read here, only
+    its hash looked up. A missing or dead session is 401, the one answer a
+    signed-out browser gets.
     """
-    if not authorization:
-        logger.info("Request without an Authorization header")
+    user = await _session_user(session_cookie, store)
+    if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized"
         )
-
-    success, user_info = get_user_id(authorization)
-    if not success or not user_info:
-        logger.info("Token failed verification")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized"
-        )
-
-    email = user_info.get("email")
-    if not email:
-        # A verified token with no email cannot be matched to a row, and
-        # every account here is keyed by email.
-        logger.warning("Verified token carried no email")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized"
-        )
-
-    user_id = await store.user_repo.get_user_id_from_email(email)
-    if not user_id:
-        # Deliberately not logged with the email attached: this runs on every
-        # request and the address is customer data.
-        logger.info("Verified token belongs to no account here")
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
-        )
-
-    return {"user_id": user_id, "user_info": user_info}
+    return user
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +129,7 @@ class Principal:
 
     user_id: int
     user_info: dict
-    auth_method: str  # "firebase" | "api_key" | "oauth"
+    auth_method: str  # "session" | "api_key" | "oauth"
     # Recorded against usage so a query made by an integration is still visible
     # in the Usage panel. Named for the credential rather than the API key so
     # an OAuth token can be attributed the same way without a migration.
@@ -139,7 +139,7 @@ class Principal:
 
     @property
     def is_human(self) -> bool:
-        return self.auth_method == "firebase"
+        return self.auth_method == "session"
 
     def limit_workspaces(self, allowed: Iterable[int]) -> List[int]:
         """Narrow a live access list to what this credential may reach.
@@ -169,12 +169,19 @@ class Principal:
         return {"user_id": self.user_id, "user_info": self.user_info}
 
 
-async def _resolve_firebase(credential: str, store: RepositoryManager) -> Principal:
-    user_data = await authenticate_user(authorization=credential, store=store)
+async def _resolve_session_principal(
+    session_cookie: Optional[str], store: RepositoryManager
+) -> Principal:
+    """A human caller, from their session cookie. The ceilings stay None, which
+    is what makes a person able to do everything their account can, exactly as
+    before."""
+    user = await _session_user(session_cookie, store)
+    if user is None:
+        raise _unauthorized()
     return Principal(
-        user_id=user_data["user_id"],
-        user_info=user_data["user_info"],
-        auth_method="firebase",
+        user_id=user["user_id"],
+        user_info=user["user_info"],
+        auth_method="session",
     )
 
 
@@ -230,13 +237,15 @@ async def _resolve_access_token(credential: str, store: RepositoryManager) -> Pr
 # Ordered. The first detector that claims the credential resolves it, which is
 # what kept adding OAuth to a single entry here rather than a third branch
 # inside a function that had already grown twice.
+# Machine credentials only. A human is no longer a kind of Authorization header
+# to fall through to here; they arrive on the session cookie, handled separately
+# in authenticate_api_caller.
 _RESOLVERS = (
     (lambda c: looks_like_api_key(c.split("Bearer ", 1)[-1].strip()), _resolve_api_key),
     (
         lambda c: looks_like_access_token(c.split("Bearer ", 1)[-1].strip()),
         _resolve_access_token,
     ),
-    (lambda c: True, _resolve_firebase),
 )
 
 
@@ -263,22 +272,30 @@ def _unauthorized() -> HTTPException:
 
 async def authenticate_api_caller(
     authorization: str = Header(None),
+    session_cookie: Optional[str] = Cookie(None, alias=COOKIE_NAME),
     store: RepositoryManager = Depends(get_store),
 ) -> Principal:
-    """Resolve any supported credential to a Principal.
+    """Resolve any supported caller to a Principal: a machine credential on the
+    Authorization header, or a human on the session cookie.
 
     Only routes that have opted in take this dependency. That allowlist is
     enforced by a test, and it is load-bearing rather than tidy: the eleven
     tenant checks in test_every_route_is_scoped.py are not all ceiling-aware
     yet, so a Principal is safe on a route that has been taught about it and
     nowhere else.
+
+    A machine credential wins when both are present, so an integration calling
+    with its key is never silently treated as whoever happens to be signed in to
+    the same browser.
     """
-    if not authorization:
-        logger.info("Request without an Authorization header")
+    if authorization:
+        for claims, resolve in _RESOLVERS:
+            if claims(authorization):
+                return await resolve(authorization, store)
         raise _unauthorized()
 
-    for claims, resolve in _RESOLVERS:
-        if claims(authorization):
-            return await resolve(authorization, store)
+    if session_cookie:
+        return await _resolve_session_principal(session_cookie, store)
 
+    logger.info("Request without a credential")
     raise _unauthorized()

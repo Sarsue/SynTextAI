@@ -17,6 +17,7 @@ from .async_organization_repository import AsyncOrganizationRepository
 from .async_agent_run_repository import AsyncAgentRunRepository
 from .async_api_key_repository import AsyncApiKeyRepository
 from .async_oauth_repository import AsyncOAuthRepository
+from .async_auth_repository import AsyncAuthRepository
 
 logger = logging.getLogger(__name__)
 
@@ -51,4 +52,5 @@ class RepositoryManager:
         self.draft_repo = AsyncGeneratedDocumentRepository(database_url)
         self.api_key_repo = AsyncApiKeyRepository(database_url)
         self.oauth_repo = AsyncOAuthRepository(database_url)
+        self.auth_repo = AsyncAuthRepository(database_url)
         logger.info("All async repositories initialized successfully")

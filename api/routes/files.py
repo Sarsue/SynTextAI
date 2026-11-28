@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from redis.exceptions import RedisError
 from ..core import query_cache
 from ..core.utils import (
-    get_user_id,
     store_document,
     store_document_bytes,
     delete_document,

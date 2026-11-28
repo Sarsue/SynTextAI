@@ -1,0 +1,202 @@
+"""Local sign-in, driven end to end against the real routes.
+
+Unlike the rest of the suite, these tests do NOT stub authentication: the whole
+point is the cookie flow, so they hit /api/v1/auth/* with a real cookie jar and
+let the session cookie do its job. The two things that matter most for safety
+are pinned here: a failed login looks the same whoever you are (no way to learn
+which emails exist), and a session actually ends on logout.
+"""
+import uuid
+
+import httpx
+import pytest
+import pytest_asyncio
+
+from api.core.sessions import COOKIE_NAME
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def auth_client(store):
+    """A client against the real app with authentication NOT stubbed.
+
+    Only get_store is overridden, so authenticate_user runs for real and the
+    session cookie is what gets you in. httpx keeps a cookie jar, so a cookie set
+    by /register or /login rides along on the next request exactly as a browser's
+    would.
+    """
+    from api.app import app
+    from api.core.auth import get_store
+    from api.core.rate_limit import limiter
+
+    app.state.store = store
+    app.dependency_overrides[get_store] = lambda: store
+    was_enabled = limiter.enabled
+    limiter.enabled = False  # a test walks register/login several times.
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        yield http
+
+    app.dependency_overrides.clear()
+    limiter.enabled = was_enabled
+
+
+def _email() -> str:
+    return f"user-{uuid.uuid4().hex[:10]}@test.invalid"
+
+
+GOOD_PASSWORD = "correct-horse-battery"  # comfortably over the length floor
+
+
+async def test_register_creates_an_account_a_session_and_an_org(auth_client, store):
+    email = _email()
+    r = await auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": GOOD_PASSWORD, "company_name": "Acme"},
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["email"] == email
+
+    # The session cookie is set, and it is httpOnly.
+    set_cookie = r.headers.get("set-cookie", "")
+    assert COOKIE_NAME in set_cookie
+    assert "httponly" in set_cookie.lower()
+
+    # Signed in: /me works off the cookie the client now holds.
+    me = await auth_client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == email
+
+    # Registration started the organization this person owns.
+    uid = await store.user_repo.get_user_id_from_email(email)
+    memberships = await store.org_repo.get_memberships(uid)
+    assert any(m["role"] == "owner" for m in memberships)
+
+
+async def test_a_duplicate_registration_is_refused(auth_client):
+    email = _email()
+    first = await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert first.status_code == 201
+    again = await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert again.status_code == 409
+
+
+async def test_registration_validates_email_and_password(auth_client):
+    bad_email = await auth_client.post(
+        "/api/v1/auth/register", json={"email": "not-an-email", "password": GOOD_PASSWORD}
+    )
+    assert bad_email.status_code == 400
+
+    weak = await auth_client.post(
+        "/api/v1/auth/register", json={"email": _email(), "password": "short"}
+    )
+    assert weak.status_code == 400
+
+
+async def test_login_then_logout(auth_client):
+    email = _email()
+    await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    # Drop the registration cookie so we exercise login from scratch.
+    auth_client.cookies.clear()
+
+    good = await auth_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert good.status_code == 200
+    assert (await auth_client.get("/api/v1/auth/me")).status_code == 200
+
+    out = await auth_client.post("/api/v1/auth/logout")
+    assert out.status_code == 200
+    # The session is really gone, not just the cookie forgotten client-side.
+    assert (await auth_client.get("/api/v1/auth/me")).status_code == 401
+
+
+async def test_wrong_password_and_unknown_email_are_indistinguishable(auth_client):
+    email = _email()
+    await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    auth_client.cookies.clear()
+
+    wrong = await auth_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "wrong-" + GOOD_PASSWORD}
+    )
+    unknown = await auth_client.post(
+        "/api/v1/auth/login", json={"email": _email(), "password": GOOD_PASSWORD}
+    )
+    assert wrong.status_code == 401
+    assert unknown.status_code == 401
+    # Same status AND same message: neither reveals whether the account exists.
+    assert wrong.json()["detail"] == unknown.json()["detail"]
+
+
+async def test_me_without_a_session_is_401(auth_client):
+    assert (await auth_client.get("/api/v1/auth/me")).status_code == 401
+
+
+async def test_reset_request_answers_the_same_for_known_and_unknown(auth_client):
+    email = _email()
+    await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    known = await auth_client.post(
+        "/api/v1/auth/password/reset-request", json={"email": email}
+    )
+    unknown = await auth_client.post(
+        "/api/v1/auth/password/reset-request", json={"email": _email()}
+    )
+    assert known.status_code == 200 and unknown.status_code == 200
+    assert known.json() == unknown.json()
+
+
+async def test_a_valid_reset_sets_a_new_password_and_ends_every_session(auth_client, store):
+    from datetime import timedelta
+    from api.core.sessions import hash_token
+
+    email = _email()
+    reg = await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert reg.status_code == 201
+    uid = await store.user_repo.get_user_id_from_email(email)
+
+    # Mint a reset token directly (the raw token otherwise lives only in the
+    # email), then spend it through the real endpoint.
+    raw = "reset-" + uuid.uuid4().hex
+    await store.auth_repo.create_reset_token(uid, hash_token(raw), timedelta(hours=1))
+
+    new_password = "a-brand-new-long-password"
+    done = await auth_client.post(
+        "/api/v1/auth/password/reset", json={"token": raw, "password": new_password}
+    )
+    assert done.status_code == 200
+
+    # The old session was revoked by the reset: the cookie still held no longer works.
+    assert (await auth_client.get("/api/v1/auth/me")).status_code == 401
+
+    # The token is single-use.
+    reused = await auth_client.post(
+        "/api/v1/auth/password/reset", json={"token": raw, "password": new_password}
+    )
+    assert reused.status_code == 400
+
+    # The new password works; the old one does not.
+    auth_client.cookies.clear()
+    assert (
+        await auth_client.post(
+            "/api/v1/auth/login", json={"email": email, "password": new_password}
+        )
+    ).status_code == 200
+    auth_client.cookies.clear()
+    assert (
+        await auth_client.post(
+            "/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD}
+        )
+    ).status_code == 401

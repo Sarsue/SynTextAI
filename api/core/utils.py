@@ -1,4 +1,3 @@
-from firebase_admin import auth
 import os
 import asyncio
 import re
@@ -107,41 +106,6 @@ def generate_signed_url(file_url: str, ttl: timedelta = SIGNED_URL_TTL) -> Optio
     except Exception as e:
         logger.error(f"Error signing URL for {object_path}: {e}")
         return None
-
-def decode_firebase_token(token):
-    try:
-        logger.debug("Decoding Firebase token...")
-        # Verify the token
-        decoded_token = auth.verify_id_token(token)
-        # Access user information from decoded token
-        display_name = decoded_token.get('name', None)
-        email = decoded_token.get('email', None)
-        user_id = decoded_token.get('user_id', None)
-        logger.info(f"Successfully decoded token for user: {email}")
-        return True, {'name': display_name, 'email': email, 'user_id': user_id}
-    except auth.ExpiredIdTokenError:
-        logger.error("Token has expired")
-        return False, {'error': 'Token has expired'}
-    except auth.InvalidIdTokenError as e:
-        logger.error(f"Invalid Token Error: {e}")
-        return False, {'error': 'Invalid token'}
-    except Exception as e:
-        logger.error(f"Unexpected error decoding token: {e}")
-        return False, {'error': str(e)}
-
-def get_user_id(token):
-    try:
-        logger.debug("Extracting user ID from token...")
-        token = token.split("Bearer ")[1]
-        success, user_info = decode_firebase_token(token)
-        if success:
-            logger.info(f"Successfully extracted user ID: {user_info['user_id']}")
-        else:
-            logger.error(f"Failed to extract user ID: {user_info['error']}")
-        return success, user_info
-    except Exception as e:
-        logger.error(f"Error extracting user ID: {e}")
-        return False, {'error': str(e)}
 
 def workspace_object_path(workspace_id: int, file_id: int, filename: str) -> str:
     """Where a document lives: under its workspace, keyed by its row.

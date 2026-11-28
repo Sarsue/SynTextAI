@@ -8,14 +8,13 @@ from .core.websocket_manager import websocket_manager
 from .core.rate_limit import limiter
 from .repositories.repository_manager import RepositoryManager
 from dotenv import load_dotenv
-from .core.firebase_setup import initialize_firebase
 import asyncio
 import os
 import logging
 from urllib.parse import urlparse
 
 from api.core.log_safety import safe_text
-from .core.utils import decode_firebase_token
+from .core.sessions import COOKIE_NAME, SESSION_TTL, hash_token
 # Load environment variables
 load_dotenv()
 
@@ -58,16 +57,11 @@ async def add_coop_coep_headers(request: Request, call_next):
 # feature broke for a real person, and it arrives in the logs rather than in
 # their console.
 #
-# The Google entries are for the Drive picker, added 2026-08-11 with the
-# import feature rather than after it. This policy is still Report-Only, so a
-# missing origin costs nothing today and breaks the feature silently on the day
-# somebody flips the header name. Adding it later would mean debugging a
-# picker that opens in development and refuses in production.
-#
-#   accounts.google.com   the token client that asks for drive.file
-#   apis.google.com       the picker itself
-#   www.googleapis.com    the Drive API the picker talks to
-#   docs.google.com       the picker renders in an iframe from here
+# The policy below is Google-free now: sign-in is local (no Firebase auth
+# iframe, no identitytoolkit/securetoken) and document import is gone (no Drive
+# picker). What remains is this app's own origin, Google Fonts, and the document
+# storage origin. Google Fonts could be self-hosted later to drop the last
+# google.com entries, but that is a cosmetic dependency, not an auth one.
 #
 # Storage: the local backend serves documents from this app's own origin, which
 # 'self' already covers, so nothing is needed for it. An S3 backend serves them
@@ -93,41 +87,17 @@ _storage_src = f" {_STORAGE_ORIGIN}" if _STORAGE_ORIGIN else ""
 
 _CSP_POLICY = "; ".join([
     "default-src 'self'",
-    "script-src 'self' https://accounts.google.com https://apis.google.com",
+    "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: https://*.googleusercontent.com "
-    "https://ssl.gstatic.com https://www.gstatic.com" + _storage_src,
-    "connect-src 'self' https://identitytoolkit.googleapis.com "
-    "https://securetoken.googleapis.com wss: "
-    "https://accounts.google.com https://www.googleapis.com" + _storage_src,
-    # 'self' IS NOT OPTIONAL AND ITS ABSENCE BROKE SIGN-IN FOR 13 DAYS.
-    #
-    # An explicit frame-src replaces default-src entirely, so listing origins
-    # here without 'self' blocks our own. Firebase's popup sign-in loads an
-    # iframe at https://syntextai.com/__/auth/iframe to receive the result of
-    # the popup, because authDomain is syntextai.com rather than the default
-    # *.firebaseapp.com. Blocked, the popup opens, the person signs in at
-    # Google, the popup closes, and the app is never told. Nothing happens, no
-    # error, no toast, nothing in the console except a CSP violation nobody was
-    # looking at.
-    #
-    # Broken from 2026-08-15, the day this policy stopped being Report-Only.
-    # Invites 1 to 4 were accepted on 3 and 4 August and every one after that
-    # failed. It stayed invisible because an existing session keeps working: the
-    # iframe is only needed to complete a NEW sign-in, so the only people who
-    # could see it were the ones who could not get in to report it.
-    #
-    # Confirmed by appending that iframe to the live page and catching the
-    # securitypolicyviolation event: blockedURI the auth iframe, violatedDirective
-    # frame-src.
-    #
-    # Cited documents open in an iframe. Local storage serves them from this
-    # app's own origin, which 'self' covers; an S3 backend serves them from its
-    # own origin, added by _storage_src. docs.google.com is the Drive picker,
-    # which is also an iframe.
-    "frame-src 'self' "
-    "https://docs.google.com https://accounts.google.com" + _storage_src,
+    "img-src 'self' data:" + _storage_src,
+    "connect-src 'self' wss:" + _storage_src,
+    # 'self' IS NOT OPTIONAL in frame-src: an explicit frame-src replaces
+    # default-src entirely, so omitting it blocks our own origin. Cited documents
+    # open in an iframe. Local storage serves them from this app's own origin,
+    # which 'self' covers; an S3 backend serves them from its own origin, added
+    # by _storage_src.
+    "frame-src 'self'" + _storage_src,
     "object-src 'none'",
     "base-uri 'self'",
     # Without this, Report-Only reported to nobody. A violation appeared in one
@@ -217,14 +187,10 @@ async def health_check():
 # Initialize Firebase on application startup
 @app.on_event("startup")
 async def startup_event():
-    """
-    Initializes Firebase Admin SDK. This must be run before the app starts
-    accepting requests to ensure that authentication utilities are ready.
-    """
-    logger.info("Executing startup event: Initializing Firebase...")
-    initialize_firebase()
-    logger.info("Firebase initialized successfully.")
+    """Start the background relay from the worker to connected browsers.
 
+    Sign-in is local now, so there is no Firebase SDK to initialize here.
+    """
     # Relay the worker's announcements to the browser. Replaces the worker
     # making a blocking HTTP call back into this process for every file status
     # change and every finished answer. That endpoint still exists as the
@@ -288,40 +254,27 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
     await websocket.accept()
     db_user_id: str | None = None
     try:
-        # Authenticate the user
-        data = await websocket.receive_json()
-        if data.get("type") != "auth":
+        # Authenticate from the session cookie. A browser sends its cookies on
+        # the WebSocket upgrade request automatically, so there is nothing to
+        # pass in-band and no token in the URL to leak into a log. The path's
+        # user_id is not trusted; the connection is only ever registered under
+        # the id the cookie resolves to, which is what the worker routes to.
+        raw = websocket.cookies.get(COOKIE_NAME)
+        if not raw:
             await websocket.close(code=1008, reason="Authentication required")
             return
 
-        token = data.get("token")
-        if not token:
-            await websocket.close(code=1008, reason="Token required")
+        account = await store.auth_repo.resolve_session(hash_token(raw), SESSION_TTL)
+        if not account:
+            await websocket.close(code=1008, reason="Invalid session")
             return
 
-        success, user_info = decode_firebase_token(token)
-        if not success:
-            await websocket.close(code=1008, reason="Invalid token")
-            return
-
-        # Store the connection ONLY under DB user_id (derived from token) since worker notifications
-        # route by DB user_id. The client can keep connecting to /ws/{firebase_uid}.
         try:
-            email = (user_info or {}).get("email")
-            if not email:
-                await websocket.close(code=1008, reason="Token missing email")
-                return
-
-            resolved_db_user_id = await store.user_repo.get_user_id_from_email(email)
-            if not resolved_db_user_id:
-                await websocket.close(code=1008, reason="User not registered")
-                return
-
-            db_user_id = str(resolved_db_user_id)
+            db_user_id = str(account["id"])
             websocket_manager.active_connections[db_user_id] = websocket
-            logger.info(f"WebSocket authenticated for firebase_uid={user_id} db_user_id={db_user_id}")
+            logger.info(f"WebSocket authenticated for db_user_id={db_user_id}")
         except Exception as e:
-            logger.warning(f"WebSocket connected for {user_id} but failed to register db user id: {e}")
+            logger.warning(f"WebSocket connected but failed to register db user id: {e}")
             await websocket.close(code=1011, reason="WebSocket registration failed")
             return
 
@@ -348,6 +301,7 @@ from .routes.files import files_router
 from .routes.histories import histories_router
 from .routes.messages import messages_router
 from .routes.users import users_router
+from .routes.auth import auth_router
 from .routes.internal import router as internal_router  # ⬅️ Add internal router
 from .routes.search import search_router
 from .routes.workspaces import workspaces_router
@@ -362,6 +316,7 @@ app.include_router(files_router)
 app.include_router(histories_router)
 app.include_router(messages_router)
 app.include_router(users_router)
+app.include_router(auth_router)
 app.include_router(internal_router, prefix="/api/v1/internal")  # ⬅️ Include internal router
 # Finding a passage, as opposed to being told an answer. Carries its own
 # prefix, like files/histories/messages, so nothing is added here.

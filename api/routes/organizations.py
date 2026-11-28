@@ -11,7 +11,6 @@ import logging
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, EmailStr
 
-from ..core.utils import get_user_id
 from ..core.websocket_manager import websocket_manager
 from ..core.permissions import (
     Capability,

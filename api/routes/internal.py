@@ -2,11 +2,11 @@ import hmac
 import logging
 import os
 
-from fastapi import APIRouter, HTTPException, Request, status, Header
+from fastapi import APIRouter, Cookie, HTTPException, Request, status, Header
 from pydantic import BaseModel
 from typing import Dict, Any, Optional, List
 
-from api.core.utils import get_user_id
+from api.core.sessions import COOKIE_NAME, SESSION_TTL, hash_token
 from api.repositories.repository_manager import RepositoryManager
 from api.workflows.tasks import run_query_pipeline
 
@@ -71,26 +71,25 @@ class EvalQueryRequest(BaseModel):
 async def eval_query_endpoint(
     request: Request,
     payload: EvalQueryRequest,
-    authorization: str = Header(None),
+    session_cookie: Optional[str] = Cookie(None, alias=COOKIE_NAME),
 ):
     """Internal eval endpoint to run a single query against a workspace.
 
     Notes:
-    - Authenticated like other endpoints (Firebase bearer token via Authorization header)
+    - Authenticated by the local session cookie, the same as the rest of the
+      site. The benchmark harness mints a session (api/evals/mint_token.py) and
+      sends it as this cookie.
     - Does not create chat history or store messages
     - Returns model response + retrieval context for scoring
     """
-    if not authorization:
-        raise HTTPException(status_code=401, detail="Unauthorized")
-
-    success, user_info = get_user_id(authorization)
-    if not success:
+    if not session_cookie:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     store: RepositoryManager = request.app.state.store
-    user_id = await store.user_repo.get_user_id_from_email(user_info["email"])
-    if not user_id:
-        raise HTTPException(status_code=404, detail="User not found")
+    account = await store.auth_repo.resolve_session(hash_token(session_cookie), SESSION_TTL)
+    if not account:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    user_id = account["id"]
 
     result = await run_query_pipeline(
         user_id=user_id,

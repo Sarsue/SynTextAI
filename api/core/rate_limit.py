@@ -57,3 +57,8 @@ limiter = Limiter(key_func=credential_or_address)
 # Applied to endpoints that trigger paid LLM/embedding calls.
 CHAT_RATE_LIMIT = "30/minute"
 UPLOAD_RATE_LIMIT = "10/minute"
+
+# Sign-in, registration and reset. Not about cost but about guessing: a slow
+# enough ceiling that password and reset-token guessing is not worth trying,
+# keyed per IP by the limiter's key function.
+AUTH_RATE_LIMIT = "10/minute"

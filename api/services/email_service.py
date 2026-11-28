@@ -116,3 +116,37 @@ def send_workspace_invite(to_email: str, workspace_name: str, token: str, invite
     )
     logger.info(f"Invite email sent to {to_email} for workspace '{workspace_name}'")
     return invite_url
+
+
+def send_password_reset(to_email: str, token: str) -> str:
+    """Send a password reset link. Returns the URL, or raises EmailNotConfigured.
+
+    The caller swallows EmailNotConfigured on purpose: a reset request must
+    answer the same way whether or not mail is set up and whether or not the
+    address exists, so the absence of SMTP cannot be used to probe either.
+    """
+    cfg = _config()
+    reset_url = f"{cfg['app_url']}/#/reset-password/{token}"
+
+    html = f"""
+        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
+            <h2 style="color: #0062b1;">Reset your password</h2>
+            <p>Someone asked to reset the password for this account on Syntext.
+               If that was you, open this link to choose a new one:</p>
+            <p style="word-break: break-all; font-size: 15px;">
+                <a href="{reset_url}" style="color: #0062b1;">{reset_url}</a>
+            </p>
+            <p style="color: #888; font-size: 13px;">This link expires in one hour and can be used once.<br>
+               If you did not ask for this, you can ignore it and nothing changes.</p>
+        </div>
+    """
+    text = (
+        "Someone asked to reset the password for this account on Syntext.\n\n"
+        f"If that was you, open this link to choose a new one:\n{reset_url}\n\n"
+        "This link expires in one hour and can be used once. If you did not ask "
+        "for this, you can ignore it and nothing changes.\n"
+    )
+
+    _send(to_email, "Reset your Syntext password", html, text)
+    logger.info(f"Password reset email sent to {to_email}")
+    return reset_url

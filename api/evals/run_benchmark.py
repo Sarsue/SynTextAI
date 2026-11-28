@@ -184,7 +184,9 @@ def looks_like_clarification(answer: str, documents: List[str]) -> Tuple[bool, s
 class Client:
     def __init__(self, base_url: str, token: str, workspace_id: int):
         self.base = base_url.rstrip("/")
-        self.headers = {"Authorization": f"Bearer {token}"}
+        # Sign-in is the local session cookie now, not a bearer token, so the
+        # minted token rides as the cookie a browser would send.
+        self.headers = {"Cookie": f"sx_session={token}"}
         self.workspace_id = workspace_id
         self.last_history_id: Optional[int] = None
 
@@ -404,7 +406,7 @@ def score(q: Dict[str, Any], answer: str) -> Dict[str, Any]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default=os.getenv("BENCH_BASE_URL", "http://127.0.0.1:3000"))
-    ap.add_argument("--token", default=os.getenv("BENCH_TOKEN"), help="Firebase ID token")
+    ap.add_argument("--token", default=os.getenv("BENCH_TOKEN"), help="session token")
     ap.add_argument(
         "--token-command", default=os.getenv("BENCH_TOKEN_COMMAND"),
         help=(
@@ -437,7 +439,7 @@ def main() -> int:
     if args.token_command:
         args.token = fresh_token()
     if not args.token:
-        print("need --token, BENCH_TOKEN or --token-command (a Firebase ID token)", file=sys.stderr)
+        print("need --token, BENCH_TOKEN or --token-command (a session token)", file=sys.stderr)
         return 2
 
     spec = yaml.safe_load(args.spec.read_text())
@@ -466,7 +468,7 @@ def main() -> int:
             if token:
                 client.headers = {"Authorization": f"Bearer {token}"}
 
-        # A Firebase ID token lasts an hour, and a --repeat 3 run outlives one.
+        # A session token lasts an hour, and a --repeat 3 run outlives one.
         # Expiry used to surface as every question failing to cite, which reads
         # exactly like a catastrophic regression: a full three-run sweep scored
         # 0/26 and the cause was an expired token, not the pipeline. Ask one
