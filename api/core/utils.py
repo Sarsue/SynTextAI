@@ -22,13 +22,14 @@ logger = logging.getLogger(__name__)
 # through a short-lived signed URL minted per request by the active storage
 # backend, after the caller's workspace access has been checked.
 #
-# The string still reads storage.googleapis.com for one reason: it is an opaque
-# tag that the citation allowlist (ALLOWED_LINK_HOSTS) and a handful of tests
-# match on, and changing it buys nothing for a backend that no longer uses GCS.
-# object_path_from_url below is the only thing that parses it. Neutralising the
-# host is a separate cleanup.
-bucket_name = 'docsynth-fbb02.appspot.com'
-GCS_PUBLIC_HOST = 'https://storage.googleapis.com'
+# The host below never resolves and is never contacted. It only has to be a
+# well-formed https URL (so the frontend parses the citation and renders it as a
+# link), carry the object path (so object_path_from_url can recover it), and be
+# listed in ALLOWED_LINK_HOSTS (so the answer composer leaves our own citations
+# clickable). .internal is reserved for exactly this kind of private name, so it
+# can never collide with a real site. When a citation is clicked the frontend
+# swaps in a freshly signed URL before anything is fetched.
+DOCUMENT_URL_HOST = 'https://documents.syntext.internal'
 
 
 def sanitize_extracted_text(text: Optional[str]) -> str:
@@ -53,7 +54,7 @@ def sanitize_extracted_text(text: Optional[str]) -> str:
     )
 
 
-def canonical_gcs_url(object_path: str) -> str:
+def canonical_document_url(object_path: str) -> str:
     """Stable, unauthenticated-but-unreadable identity for a stored object.
 
     The path is percent-encoded. It was interpolated raw, so a document called
@@ -67,20 +68,20 @@ def canonical_gcs_url(object_path: str) -> str:
     including the space, the hash and the question mark that would otherwise be
     read as a fragment or a query.
     """
-    return f"{GCS_PUBLIC_HOST}/{bucket_name}/{quote(object_path, safe='/')}"
+    return f"{DOCUMENT_URL_HOST}/{quote(object_path, safe='/')}"
 
 
 def object_path_from_url(file_url: str) -> Optional[str]:
-    """Recover the bucket-relative object path from a stored file_url.
+    """Recover the backend-relative object path from a stored file_url.
 
-    One shape, the one canonical_gcs_url writes.
+    One shape, the one canonical_document_url writes.
 
     Unquoted on the way back because the path is percent-encoded going out, and
     the object's real name in storage is the decoded one.
     """
     if not file_url:
         return None
-    prefix = f"{GCS_PUBLIC_HOST}/{bucket_name}/"
+    prefix = f"{DOCUMENT_URL_HOST}/"
     if file_url.startswith(prefix):
         return unquote(urlparse(file_url[len(prefix):]).path)
     return None
@@ -165,7 +166,7 @@ def workspace_object_path(workspace_id: int, file_id: int, filename: str) -> str
     return f"workspaces/{workspace_id}/{file_id}-{filename}"
 
 
-async def upload_to_gcs(file: UploadFile, workspace_id: int, file_id: int, filename: str):
+async def store_document(file: UploadFile, workspace_id: int, file_id: int, filename: str):
     try:
         logger.debug(f"Storing file {filename} for workspace {workspace_id}...")
         object_path = workspace_object_path(workspace_id, file_id, filename)
@@ -184,7 +185,7 @@ async def upload_to_gcs(file: UploadFile, workspace_id: int, file_id: int, filen
 
         # Deliberately NOT a public link. The URL below is a private identity;
         # reads go through generate_signed_url() after an access check.
-        url = canonical_gcs_url(object_path)
+        url = canonical_document_url(object_path)
         logger.info(f"Stored {filename} ({len(data)} bytes, {content_type}) at {url}")
         return url
 
@@ -192,12 +193,12 @@ async def upload_to_gcs(file: UploadFile, workspace_id: int, file_id: int, filen
         logger.error(f"Error storing {filename}: {e}", exc_info=True)
         return None
 
-async def upload_bytes_to_gcs(data: bytes, workspace_id: int, file_id: int, filename: str):
+async def store_document_bytes(data: bytes, workspace_id: int, file_id: int, filename: str):
     """Store bytes we already hold, under the same layout an upload uses.
 
     Exists for the document processor and draft export, which have a document in
     memory rather than as an UploadFile. Deliberately the same object path, the
-    same content type and the same "never public" rule as upload_to_gcs, because
+    same content type and the same "never public" rule as store_document, because
     a generated document must be indistinguishable from an uploaded one
     everywhere downstream.
     """
@@ -205,7 +206,7 @@ async def upload_bytes_to_gcs(data: bytes, workspace_id: int, file_id: int, file
         object_path = workspace_object_path(workspace_id, file_id, filename)
         content_type = content_type_for(filename)
         await asyncio.to_thread(get_backend().save, object_path, data, content_type)
-        url = canonical_gcs_url(object_path)
+        url = canonical_document_url(object_path)
         logger.info(f"Stored {filename} ({len(data)} bytes) at {url}")
         return url
     except Exception as e:
@@ -233,11 +234,11 @@ def download_bytes(object_path: str):
         return None
 
 
-def download_from_gcs(file_url: str):
+def download_document(file_url: str):
     """Fetch a document by its stored URL."""
     return download_bytes(object_path_from_url(file_url))
 
-def delete_from_gcs(file_url: str):
+def delete_document(file_url: str):
     """Delete one document by its stored URL."""
     object_path = object_path_from_url(file_url)
     if not object_path:
@@ -284,7 +285,7 @@ def move_object_to_workspace(file_url: str, workspace_id: int) -> Optional[str]:
             logger.warning(f"Cannot move {source_path}: not found")
             return None
         logger.info(f"Moved {source_path} to {target_path}")
-        return canonical_gcs_url(target_path)
+        return canonical_document_url(target_path)
     except Exception as e:
         logger.error(f"Error moving {source_path} to {target_path}: {e}")
         return None

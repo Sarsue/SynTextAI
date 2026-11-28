@@ -6,7 +6,7 @@ import os
 import asyncio
 import time
 from api.core.timing import emit, stage
-from api.core.utils import download_from_gcs, delete_from_gcs, delete_workspace_objects
+from api.core.utils import download_document, delete_document, delete_workspace_objects
 from api.repositories.repository_manager import RepositoryManager
 from api.services.llm_service import cost_ledger, cost_summary, get_text_embeddings_in_batches, get_text_embedding
 from api.services.answer_composer import AnswerComposer
@@ -158,7 +158,7 @@ async def _process_file_data_impl(
             # because storage was keyed by person while everything else was
             # keyed by workspace.
             logger.info(f"Downloading file {filename} from GCS")
-            file_data = await asyncio.to_thread(download_from_gcs, file_url)
+            file_data = await asyncio.to_thread(download_document, file_url)
             if file_data is None:
                 return await handle_processing_error(
                     file_id_int, f"Failed to download file {filename} from GCS"

@@ -23,9 +23,8 @@ URL that proves its own validity rather than relying on one:
 Either way the link honours the #page=N citation anchor, stops working after
 SIGNED_URL_TTL, and the frontend never has to change between backends.
 
-Note on names: the wrappers in core/utils.py are still called upload_to_gcs,
-download_from_gcs and so on, from when Google Cloud Storage was the only
-backend. They are backend-neutral now; renaming them is a separate cleanup.
+The wrappers in core/utils.py (store_document, download_document, and so on)
+are backend-neutral and call through to the backend get_backend() returns.
 """
 import os
 import hmac

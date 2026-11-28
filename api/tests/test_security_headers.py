@@ -48,7 +48,6 @@ async def test_violations_have_somewhere_to_go(client):
 
 
 @pytest.mark.parametrize("origin,feature", [
-    ("https://storage.googleapis.com", "citation iframes open the document from GCS"),
     ("https://docs.google.com", "the Drive picker renders in an iframe from here"),
     ("https://accounts.google.com", "the token client that asks for drive.file"),
 ])

@@ -153,7 +153,7 @@ async def test_approving_creates_a_real_document_and_queues_ingestion(
     async def fake_upload(data, workspace_id, file_id, filename):
         fake_upload.seen = {"data": data, "filename": filename}
         return f"https://storage.example/{workspace_id}/{file_id}-{filename}"
-    monkeypatch.setattr(drafts_route, "upload_bytes_to_gcs", fake_upload)
+    monkeypatch.setattr(drafts_route, "store_document_bytes", fake_upload)
 
     res = await client.as_(tenant.owner).post(f"/api/v1/drafts/{draft['id']}/ingest")
     assert res.status_code == 202, res.text
@@ -179,7 +179,7 @@ async def test_approving_twice_is_refused(
 ):
     async def fake_upload(data, workspace_id, file_id, filename):
         return f"https://storage.example/{file_id}-{filename}"
-    monkeypatch.setattr(drafts_route, "upload_bytes_to_gcs", fake_upload)
+    monkeypatch.setattr(drafts_route, "store_document_bytes", fake_upload)
 
     first = await client.as_(tenant.owner).post(f"/api/v1/drafts/{draft['id']}/ingest")
     assert first.status_code == 202
@@ -194,7 +194,7 @@ async def test_a_failed_upload_leaves_no_unopenable_document(
     and can never be opened. Same rule as an upload."""
     async def failing_upload(data, workspace_id, file_id, filename):
         return None
-    monkeypatch.setattr(drafts_route, "upload_bytes_to_gcs", failing_upload)
+    monkeypatch.setattr(drafts_route, "store_document_bytes", failing_upload)
 
     before = await store.file_repo.get_files_for_user(
         tenant.owner, workspace_id=workspace["id"], limit=100
@@ -215,7 +215,7 @@ async def test_deleting_a_draft_keeps_the_document_approved_from_it(
 ):
     async def fake_upload(data, workspace_id, file_id, filename):
         return f"https://storage.example/{file_id}-{filename}"
-    monkeypatch.setattr(drafts_route, "upload_bytes_to_gcs", fake_upload)
+    monkeypatch.setattr(drafts_route, "store_document_bytes", fake_upload)
 
     ingested = await client.as_(tenant.owner).post(f"/api/v1/drafts/{draft['id']}/ingest")
     file_id = ingested.json()["file_id"]
@@ -345,7 +345,7 @@ async def test_a_draft_can_be_approved_again_if_the_document_was_deleted(
     """
     async def fake_upload(data, workspace_id, file_id, filename):
         return f"https://storage.example/{file_id}-{filename}"
-    monkeypatch.setattr(drafts_route, "upload_bytes_to_gcs", fake_upload)
+    monkeypatch.setattr(drafts_route, "store_document_bytes", fake_upload)
 
     first = await client.as_(tenant.owner).post(f"/api/v1/drafts/{draft['id']}/ingest")
     assert first.status_code == 202

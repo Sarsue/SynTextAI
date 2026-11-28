@@ -245,24 +245,19 @@ async def client(store):
     limiter.enabled = was_enabled
 
 
-# THE SUITE DOES NOT GET THE REAL BUCKET, FOR THE SAME REASON IT DOES NOT GET
-# THE REAL DATABASE
+# STORAGE IS A THROWAWAY LOCAL DIRECTORY, NOT ANY REAL STORE
 #
-# One bucket holds every customer's documents, and the suite runs with real
-# credentials to it. Nothing stopped a test from writing there except each test
-# remembering to fake the upload, which is a convention rather than a guarantee.
+# Documents live on the local filesystem backend, pointed at a fresh temp
+# directory per test. The whole suite runs against real storage behaviour with
+# no stubbing, no network, and nothing shared between tests, because the store
+# is just a folder that vanishes when the test ends.
 #
-# On 2026-08-31 the convention failed. Figure storage was added inside the PDF
-# processor, which no existing stub covered because every stub replaced
-# upload_bytes_to_gcs at the route it was imported into. Running the suite put
-# 76 PNGs into the live bucket, in test-fixture workspace paths, before anyone
-# noticed. Harmless that time. It was harmless because of what the new code
-# happened to do, not because of anything preventing it.
-#
-# So the client itself refuses. A test that reaches object storage now fails
-# with a sentence explaining what to stub, instead of quietly uploading. Any
-# test that genuinely needs storage behaviour should fake the function it calls,
-# which is what the import and draft tests already do.
+# This used to matter more. Storage was one GCS bucket holding every customer's
+# documents, and the suite ran with real credentials to it; a test that forgot
+# to fake its upload wrote there for real, which happened once (76 stray PNGs in
+# the live bucket on 2026-08-31). There is no shared store to protect now, so
+# the guard below only has to point storage at the temp dir and refuse the S3
+# backend, which no test should reach.
 @pytest.fixture(autouse=True)
 def _no_real_object_storage(monkeypatch, tmp_path):
     # Storage is the local filesystem backend pointed at a throwaway directory,

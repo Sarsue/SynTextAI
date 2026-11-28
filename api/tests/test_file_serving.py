@@ -11,14 +11,14 @@ from urllib.parse import urlparse, parse_qs
 
 import pytest
 
-from api.core.utils import generate_signed_url, canonical_gcs_url
+from api.core.utils import generate_signed_url, canonical_document_url
 from api.core.storage_backends import get_backend, SIGNED_URL_TTL
 
 
 def _store(object_path: str, data: bytes = b"%PDF-1.4 body", content_type="application/pdf") -> str:
     """Put an object on the backend and return its stable file_url."""
     get_backend().save(object_path, data, content_type)
-    return canonical_gcs_url(object_path)
+    return canonical_document_url(object_path)
 
 
 def _path_and_query(signed_url: str):
@@ -90,7 +90,7 @@ async def test_a_valid_link_to_a_missing_file_is_a_plain_404(client):
     bad signature, so a probe cannot tell 'wrong signature' from 'no such file'
     and cannot map what exists."""
     # Sign for a path we never store.
-    signed = generate_signed_url(canonical_gcs_url("workspaces/7/404-gone.pdf"))
+    signed = generate_signed_url(canonical_document_url("workspaces/7/404-gone.pdf"))
     path, e, s = _path_and_query(signed)
     r = await client.as_(None).get(path, params={"e": e, "s": s})
     assert r.status_code == 404

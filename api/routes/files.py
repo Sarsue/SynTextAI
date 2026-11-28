@@ -7,9 +7,9 @@ from redis.exceptions import RedisError
 from ..core import query_cache
 from ..core.utils import (
     get_user_id,
-    upload_to_gcs,
-    upload_bytes_to_gcs,
-    delete_from_gcs,
+    store_document,
+    store_document_bytes,
+    delete_document,
     generate_signed_url,
     move_object_to_workspace,
     object_path_from_url,
@@ -218,18 +218,18 @@ async def save_file(
                     logger.error(f"Failed to create file record for {file.filename}")
                     continue
 
-                gcs_url = await upload_to_gcs(file, actual_workspace_id, file_id, file.filename)
-                if not gcs_url:
+                document_url = await store_document(file, actual_workspace_id, file_id, file.filename)
+                if not document_url:
                     # Take the row back out. A file row with no stored object is
                     # a document that shows up in the list and can never be
                     # opened or ingested.
-                    logger.error(f"Failed to upload {file.filename} to storage (gcs_url is empty)")
+                    logger.error(f"Failed to upload {file.filename} to storage (document_url is empty)")
                     await store.file_repo.delete_file_entry(file_id)
                     raise HTTPException(status_code=500, detail="Failed to upload file to storage")
 
-                if not await store.file_repo.set_file_url(file_id, gcs_url):
+                if not await store.file_repo.set_file_url(file_id, document_url):
                     logger.error(f"Failed to record stored location for {file.filename}")
-                    await asyncio.to_thread(delete_from_gcs, gcs_url)
+                    await asyncio.to_thread(delete_document, document_url)
                     await store.file_repo.delete_file_entry(file_id)
                     raise HTTPException(status_code=500, detail="Failed to upload file to storage")
 
@@ -245,7 +245,7 @@ async def save_file(
                         "user_id": int(user_id),
                         "workspace_id": int(actual_workspace_id) if actual_workspace_id is not None else None,
                         "filename": file.filename,
-                        "file_url": gcs_url,
+                        "file_url": document_url,
                         "language": language,
                         "comprehension_level": comprehension_level,
                         # Lets the worker classify this as a heavy or light
@@ -631,7 +631,7 @@ async def delete_file(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
 
         if file_to_delete.get('file_url') and object_path_from_url(file_to_delete.get('file_url')):
-             await asyncio.to_thread(delete_from_gcs, file_to_delete.get('file_url'))
+             await asyncio.to_thread(delete_document, file_to_delete.get('file_url'))
 
         if not await store.file_repo.delete_file_entry(file_id):
              raise HTTPException(status_code=500, detail="Failed to delete file entry.")

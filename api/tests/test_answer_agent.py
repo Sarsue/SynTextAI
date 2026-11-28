@@ -27,7 +27,7 @@ from api.services.answer_composer import Draft, AnswerComposer
 def _chunk(chunk_id, file_id, name, page, content):
     return {"chunk_id": chunk_id, "file_id": file_id, "file_name": name, "page_number": page,
             "content": content, "segment_id": file_id * 1000 + page,
-            "file_url": f"https://storage.googleapis.com/b/{name}", "meta_data": {}}
+            "file_url": f"https://documents.syntext.internal/{name}", "meta_data": {}}
 
 
 HANDBOOK = [_chunk(1, 1, "handbook.pdf", 3, "Vacation accrues at 1.25 days per month.")]
@@ -54,7 +54,7 @@ class FakeRepo:
     async def read_page_for(self, *, file_id, page_number, **kw):
         if file_id == 1 and page_number == 3:
             return {"segment_id": 1003, "file_id": 1, "page_number": 3, "file_name": "handbook.pdf",
-                    "file_url": "https://storage.googleapis.com/b/handbook.pdf", "meta_data": {},
+                    "file_url": "https://documents.syntext.internal/handbook.pdf", "meta_data": {},
                     "content": "Vacation accrues at 1.25 days per month, up to 15 days a year."}
         return None
 

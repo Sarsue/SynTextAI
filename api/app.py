@@ -96,10 +96,10 @@ _CSP_POLICY = "; ".join([
     "script-src 'self' https://accounts.google.com https://apis.google.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: https://storage.googleapis.com https://*.googleusercontent.com "
+    "img-src 'self' data: https://*.googleusercontent.com "
     "https://ssl.gstatic.com https://www.gstatic.com" + _storage_src,
     "connect-src 'self' https://identitytoolkit.googleapis.com "
-    "https://securetoken.googleapis.com https://storage.googleapis.com wss: "
+    "https://securetoken.googleapis.com wss: "
     "https://accounts.google.com https://www.googleapis.com" + _storage_src,
     # 'self' IS NOT OPTIONAL AND ITS ABSENCE BROKE SIGN-IN FOR 13 DAYS.
     #
@@ -122,10 +122,11 @@ _CSP_POLICY = "; ".join([
     # securitypolicyviolation event: blockedURI the auth iframe, violatedDirective
     # frame-src.
     #
-    # Cited documents open in an iframe pointed at their GCS URL, so leaving
-    # storage.googleapis.com out here would break every citation. docs.google.com
-    # is the Drive picker, which is also an iframe.
-    "frame-src 'self' https://storage.googleapis.com "
+    # Cited documents open in an iframe. Local storage serves them from this
+    # app's own origin, which 'self' covers; an S3 backend serves them from its
+    # own origin, added by _storage_src. docs.google.com is the Drive picker,
+    # which is also an iframe.
+    "frame-src 'self' "
     "https://docs.google.com https://accounts.google.com" + _storage_src,
     "object-src 'none'",
     "base-uri 'self'",

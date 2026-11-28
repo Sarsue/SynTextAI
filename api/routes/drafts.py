@@ -26,7 +26,7 @@ from ..core.auth import authenticate_user, get_store
 from ..core.limits import assert_can_create_doc
 from ..core.permissions import Capability, assert_workspace_capability
 from ..core.rate_limit import limiter, UPLOAD_RATE_LIMIT
-from ..core.utils import upload_bytes_to_gcs
+from ..core.utils import store_document_bytes
 from ..core.websocket_manager import websocket_manager
 from ..repositories.async_file_repository import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
@@ -403,8 +403,8 @@ async def ingest_draft(
             detail="Could not add the document",
         )
 
-    gcs_url = await upload_bytes_to_gcs(payload, workspace_id, file_id, filename)
-    if not gcs_url or not await store.file_repo.set_file_url(file_id, gcs_url):
+    document_url = await store_document_bytes(payload, workspace_id, file_id, filename)
+    if not document_url or not await store.file_repo.set_file_url(file_id, document_url):
         # Same rule as an upload: a file row with no stored object is a document
         # that appears in the list and can never be opened.
         await store.file_repo.delete_file_entry(file_id)
@@ -422,7 +422,7 @@ async def ingest_draft(
             "user_id": int(user_id),
             "workspace_id": int(workspace_id),
             "filename": filename,
-            "file_url": gcs_url,
+            "file_url": document_url,
             "language": "English",
             "comprehension_level": "beginner",
             "file_size_bytes": len(payload),

@@ -10,9 +10,9 @@ from api.agents import verifier
 from api.services.answer_composer import UNVERIFIED_MARK, Draft, AnswerComposer
 
 SEGMENTS = [
-    {"file_name": "handbook.pdf", "page_number": 3, "content": "Vacation accrues at 1.25 days per month of service.", "file_url": "https://storage.googleapis.com/b/handbook.pdf"},
-    {"file_name": "handbook.pdf", "page_number": 9, "content": "Refunds are issued within 30 days of a written request.", "file_url": "https://storage.googleapis.com/b/handbook.pdf"},
-    {"file_name": "policy.pdf", "page_number": 2, "content": "The office opens at 8 am on weekdays.", "file_url": "https://storage.googleapis.com/b/policy.pdf"},
+    {"file_name": "handbook.pdf", "page_number": 3, "content": "Vacation accrues at 1.25 days per month of service.", "file_url": "https://documents.syntext.internal/handbook.pdf"},
+    {"file_name": "handbook.pdf", "page_number": 9, "content": "Refunds are issued within 30 days of a written request.", "file_url": "https://documents.syntext.internal/handbook.pdf"},
+    {"file_name": "policy.pdf", "page_number": 2, "content": "The office opens at 8 am on weekdays.", "file_url": "https://documents.syntext.internal/policy.pdf"},
 ]
 
 
@@ -128,7 +128,7 @@ async def test_only_answers_are_verified(monkeypatch):
 
 def test_render_links_moved_citations_and_drops_out_of_range_ones():
     rendered = AnswerComposer().render(_draft("A [Segment 2]. B [Segment 9]."))
-    assert "[[1]](https://storage.googleapis.com/b/handbook.pdf#page=9)" in rendered
+    assert "[[1]](https://documents.syntext.internal/handbook.pdf#page=9)" in rendered
     assert "Segment" not in rendered
 
 

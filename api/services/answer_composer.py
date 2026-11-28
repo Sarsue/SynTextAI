@@ -85,7 +85,10 @@ def _cited_segments(text: str) -> List[int]:
 ALLOWED_LINK_HOSTS = {
     h.strip().lower()
     for h in os.getenv(
-        "ALLOWED_LINK_HOSTS", "storage.googleapis.com"
+        # The host our own citations carry (see core/utils.DOCUMENT_URL_HOST).
+        # Our documents are the only links allowed to stay clickable; every
+        # other link an answer contains is defanged.
+        "ALLOWED_LINK_HOSTS", "documents.syntext.internal"
     ).split(",")
     if h.strip()
 }

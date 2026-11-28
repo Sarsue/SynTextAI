@@ -55,7 +55,7 @@ from docling_core.types.doc import DoclingDocument, PictureItem
 import pypdfium2  # Docling's own PDF dependency; used here only to count pages
 from transformers import AutoTokenizer
 
-from api.core.utils import upload_bytes_to_gcs
+from api.core.utils import store_document_bytes
 from api.processors.base_processor import FileProcessor
 from api.repositories.repository_manager import RepositoryManager
 
@@ -322,7 +322,7 @@ class DoclingProcessor(FileProcessor):
         urls: Dict[int, str] = {}
         for page, png in pictures.items():
             try:
-                url = await upload_bytes_to_gcs(
+                url = await store_document_bytes(
                     png, workspace_id, file_id, f"figure-p{page}.png"
                 )
                 if url:
