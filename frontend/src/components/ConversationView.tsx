@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '../api';
 import { formatServerTime } from '../utils/serverTime';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -46,9 +47,8 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
     const resolveAccessUrl = async (fileId: number): Promise<string | null> => {
         if (!user) return null;
         try {
-            const token = await user.getIdToken();
-            const response = await fetch(`api/v1/files/${fileId}/access-url`, {
-                headers: { Authorization: `Bearer ${token}` },
+            const response = await apiFetch(`api/v1/files/${fileId}/access-url`, {
+                
                 mode: 'cors',
                 credentials: 'include',
             });

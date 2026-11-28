@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '../api';
 import './KnowledgeBase.css';
 import { UploadedFile } from './types';
 import { KnownWebSocketMessage, FileStatusUpdatePayload, FileStatusUpdateMessage } from '../types/websocketTypes';
@@ -110,12 +111,11 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
     const fetchWorkspaces = async () => {
         if (!user) return;
         try {
-            const idToken = await user.getIdToken();
             const url = activeOrganizationId
                 ? `/api/v1/workspaces?organization_id=${activeOrganizationId}`
                 : '/api/v1/workspaces';
-            const response = await fetch(url, {
-                headers: { 'Authorization': `Bearer ${idToken}` },
+            const response = await apiFetch(url, {
+                
             });
             if (response.ok) {
                 const data = await response.json();
@@ -147,12 +147,10 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
         }));
         
         try {
-            const idToken = await user.getIdToken();
-            const response = await fetch(`/api/v1/files/${fileId}/workspace`, {
+            const response = await apiFetch(`/api/v1/files/${fileId}/workspace`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({ workspace_id: targetWorkspaceId }),
             });
@@ -192,12 +190,10 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
         }));
 
         try {
-            const idToken = await user.getIdToken();
-            const response = await fetch(`/api/v1/files/${fileId}/currency`, {
+            const response = await apiFetch(`/api/v1/files/${fileId}/currency`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({ superseded_by_id: replacementId }),
             });

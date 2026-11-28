@@ -1,10 +1,10 @@
 import React from 'react';
+import { apiFetch, AuthUser } from '../api';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getAuth, signOut } from 'firebase/auth';
 import { X } from 'lucide-react';
 import DarkModeToggle from './DarkModeToggle';
 import './SettingsPage.css'; // Import the CSS file
-import { User } from 'firebase/auth';
+
 import { useUserContext } from '../UserContext';
 import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
@@ -15,12 +15,12 @@ import ConfirmDialog from './ConfirmDialog';
 import { useToast } from '../contexts/ToastContext';
 
 interface SettingsPageProps {
-    user: User | null; // Adjust the user prop type
+    user: AuthUser | null;
 }
 
 const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
     const navigate = useNavigate();
-    const { darkMode, setDarkMode, setUser, orgContext, activeOrganizationId, setActiveOrganization, clearActiveOrganization } = useUserContext();
+    const { darkMode, setDarkMode, setUser, orgContext, activeOrganizationId, setActiveOrganization, clearActiveOrganization, logout } = useUserContext();
 
     const { section } = useParams<{ section?: string }>();
 
@@ -71,9 +71,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         let cancelled = false;
         (async () => {
             try {
-                const idToken = await user.getIdToken();
-                const res = await fetch('/api/v1/users/deletion-impact', {
-                    headers: { Authorization: `Bearer ${idToken}` },
+                const res = await apiFetch('/api/v1/users/deletion-impact', {
+                    
                 });
                 if (!res.ok) return;
                 const data = await res.json();
@@ -92,9 +91,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         let cancelled = false;
         (async () => {
             try {
-                const idToken = await user.getIdToken();
-                const res = await fetch('/api/v1/organizations', {
-                    headers: { Authorization: `Bearer ${idToken}` },
+                const res = await apiFetch('/api/v1/organizations', {
+                    
                 });
                 if (!res.ok) return;
                 const data = await res.json();
@@ -120,12 +118,10 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         if (!name || !user || !activeOrganizationId) return;
         setIsRenaming(true);
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(`/api/v1/organizations/${activeOrganizationId}`, {
+            const res = await apiFetch(`/api/v1/organizations/${activeOrganizationId}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({ name }),
             });
@@ -152,17 +148,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         }
 
         try {
-            const idToken = await user.getIdToken();
-            if (!idToken) {
-                console.error('User token not available');
-                addToast('Authentication failed. Please try logging in again.', 'error');
-                return;
-            }
-
-            const response = await fetch('/api/v1/users', {
+            const response = await apiFetch('/api/v1/users', {
                 method: 'DELETE',
                 headers: {
-                    'Authorization': `Bearer ${idToken}`,
                     'Content-Type': 'application/json',
                 },
                 mode: 'cors',
@@ -188,13 +176,12 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                 // Every subsequent request then failed, and the organization
                 // chooser had nothing to show.
                 try {
-                    await signOut(getAuth());
+                    await logout();
                 } catch (signOutError) {
                     // Already gone, or offline. The account is deleted either
                     // way, so leaving is still the right outcome.
                     console.error('Sign out after deletion failed:', signOutError);
                 }
-                setUser(null);
                 // replace, so Back cannot return to a settings page belonging
                 // to an account that no longer exists.
                 navigate('/', { replace: true });

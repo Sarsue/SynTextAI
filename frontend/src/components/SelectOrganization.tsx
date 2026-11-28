@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import { useNavigate } from 'react-router-dom';
-import { getAuth, signOut } from 'firebase/auth';
 import { Building2, Loader2 } from 'lucide-react';
 import { useUserContext } from '../UserContext';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,7 @@ interface OrganizationSummary {
  */
 const SelectOrganization: React.FC = () => {
     const navigate = useNavigate();
-    const { user, darkMode, setActiveOrganization } = useUserContext();
+    const { user, darkMode, setActiveOrganization, logout } = useUserContext();
     const [orgs, setOrgs] = useState<OrganizationSummary[] | null>(null);
 
     // Signing out is the only honest exit from here.
@@ -36,7 +36,7 @@ const SelectOrganization: React.FC = () => {
     // A dead end you could not leave without clearing site data.
     const leave = useCallback(async (message?: string) => {
         try {
-            await signOut(getAuth());
+            await logout();
         } catch {
             // Already gone, or offline. Leaving is still the right outcome.
         }
@@ -51,9 +51,8 @@ const SelectOrganization: React.FC = () => {
 
         (async () => {
             try {
-                const idToken = await user.getIdToken();
-                const res = await fetch('/api/v1/organizations', {
-                    headers: { Authorization: `Bearer ${idToken}` },
+                const res = await apiFetch('/api/v1/organizations', {
+                    
                 });
                 if (!res.ok) throw new Error('Could not load your organizations');
                 const data = await res.json();

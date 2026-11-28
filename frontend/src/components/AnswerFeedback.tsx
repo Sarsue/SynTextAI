@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../api';
 import { ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FeedbackReason, MessageFeedback } from './types';
@@ -83,14 +84,13 @@ const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, on
         onChange(messageId, next);
         setSaving(true);
         try {
-            const token = await user.getIdToken();
             const query = activeOrganizationId ? `?organization_id=${activeOrganizationId}` : '';
             const url = `/api/v1/messages/${messageId}/feedback${query}`;
             const res = next === null
-                ? await fetch(url, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-                : await fetch(url, {
+                ? await apiFetch(url, { method: 'DELETE',  })
+                : await apiFetch(url, {
                     method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(next),
                 });
             if (!res.ok) throw new Error(String(res.status));

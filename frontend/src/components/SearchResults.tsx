@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../api';
 import { FileText, Search as SearchIcon } from 'lucide-react';
 
 import { useUserContext } from '../UserContext';
@@ -52,9 +53,8 @@ const SearchResults: React.FC<SearchResultsProps> = ({
         if (!user) return;
         setOpenError(null);
         try {
-            const token = await user.getIdToken();
-            const response = await fetch(`api/v1/files/${hit.file_id}/access-url`, {
-                headers: { Authorization: `Bearer ${token}` },
+            const response = await apiFetch(`api/v1/files/${hit.file_id}/access-url`, {
+                
                 mode: 'cors',
                 credentials: 'include',
             });

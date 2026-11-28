@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '../api';
 import './FileViewerComponent.css';
 import { UploadedFile, ProcessingStatus } from './types';
 import { useUserContext } from '../UserContext';
@@ -94,9 +95,8 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
         (async () => {
             try {
                 if (!user) throw new Error('not signed in');
-                const token = await user.getIdToken();
-                const res = await fetch(`api/v1/files/${file.id}/content`, {
-                    headers: { Authorization: `Bearer ${token}` },
+                const res = await apiFetch(`api/v1/files/${file.id}/content`, {
+                    
                 });
                 if (!res.ok) throw new Error(`status ${res.status}`);
                 const body = await res.json();

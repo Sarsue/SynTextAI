@@ -64,12 +64,6 @@ services:
       args:
         # Frontend environment variables (Vite only exposes VITE_-prefixed vars)
         - NODE_ENV=development
-        - VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY}
-        - VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN}
-        - VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}
-        - VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET}
-        - VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID}
-        - VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
         - VITE_STRIPE_API_KEY=${VITE_STRIPE_API_KEY}
         - VITE_POST_HOG_API_KEY=${VITE_POST_HOG_API_KEY}
         # Default to empty rather than warning on every build: absent is a
@@ -117,12 +111,6 @@ services:
       dockerfile: Dockerfile
       args:
         - NODE_ENV=development
-        - VITE_FIREBASE_API_KEY=${VITE_FIREBASE_API_KEY}
-        - VITE_FIREBASE_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN}
-        - VITE_FIREBASE_PROJECT_ID=${VITE_FIREBASE_PROJECT_ID}
-        - VITE_FIREBASE_STORAGE_BUCKET=${VITE_FIREBASE_STORAGE_BUCKET}
-        - VITE_FIREBASE_MESSAGING_SENDER_ID=${VITE_FIREBASE_MESSAGING_SENDER_ID}
-        - VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
         - VITE_STRIPE_API_KEY=${VITE_STRIPE_API_KEY}
         - VITE_POST_HOG_API_KEY=${VITE_POST_HOG_API_KEY}
         # Default to empty rather than warning on every build: absent is a

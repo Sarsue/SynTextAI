@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 
 import { useUserContext } from '../UserContext';
 import { formatServerTime } from '../utils/serverTime';
@@ -79,10 +80,12 @@ const ConnectionsPanel: React.FC = () => {
     // and then fail.
     const canManage = orgContext?.can_manage_members ?? false;
 
-    const authHeader = useCallback(async () => {
-        const token = await user!.getIdToken();
-        return { Authorization: `Bearer ${token}` };
-    }, [user]);
+    // The session cookie authenticates these requests now, so there is no
+    // Authorization header to add. Kept as an empty-headers helper so the call
+    // sites below are untouched; apiFetch sends the cookie.
+    const authHeader = useCallback(async (): Promise<Record<string, string>> => {
+        return {};
+    }, []);
 
     useEffect(() => {
         if (!user || !activeOrganizationId || !canManage) {
@@ -92,7 +95,7 @@ const ConnectionsPanel: React.FC = () => {
         let cancelled = false;
         (async () => {
             try {
-                const res = await fetch(
+                const res = await apiFetch(
                     `/api/v1/workspaces?organization_id=${activeOrganizationId}`,
                     { headers: await authHeader() },
                 );
@@ -117,7 +120,7 @@ const ConnectionsPanel: React.FC = () => {
 
     const loadConnections = useCallback(async (id: number) => {
         try {
-            const res = await fetch(`/api/v1/workspaces/${id}/api-keys`, {
+            const res = await apiFetch(`/api/v1/workspaces/${id}/api-keys`, {
                 headers: await authHeader(),
             });
             if (!res.ok) throw new Error(`status ${res.status}`);
@@ -143,7 +146,7 @@ const ConnectionsPanel: React.FC = () => {
         setCreating(true);
         setError(null);
         try {
-            const res = await fetch(`/api/v1/workspaces/${workspaceId}/api-keys`, {
+            const res = await apiFetch(`/api/v1/workspaces/${workspaceId}/api-keys`, {
                 method: 'POST',
                 headers: { ...(await authHeader()), 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -173,7 +176,7 @@ const ConnectionsPanel: React.FC = () => {
         );
         if (!sure) return;
         try {
-            const res = await fetch(
+            const res = await apiFetch(
                 `/api/v1/workspaces/${workspaceId}/api-keys/${connection.id}`
                 + `?kind=${connection.kind}`,
                 { method: 'DELETE', headers: await authHeader() },

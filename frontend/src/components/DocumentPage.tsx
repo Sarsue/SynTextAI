@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import { useNavigate, useParams } from 'react-router-dom';
 import FileViewerComponent from './FileViewerComponent';
 import { ProcessingStatus, UploadedFile } from './types';
@@ -63,12 +64,11 @@ const DocumentPage: React.FC = () => {
         let cancelled = false;
         (async () => {
             try {
-                const token = await user.getIdToken();
                 // Same endpoint the citation click uses. Authorization happens
                 // there, per request, against the document's workspace, so a
                 // link that outlives someone's access stops working on its own.
-                const response = await fetch(`api/v1/files/${numericId}/access-url`, {
-                    headers: { Authorization: `Bearer ${token}` },
+                const response = await apiFetch(`api/v1/files/${numericId}/access-url`, {
+                    
                     mode: 'cors',
                     credentials: 'include',
                 });

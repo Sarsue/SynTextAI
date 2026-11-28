@@ -46,7 +46,7 @@ const App: React.FC = () => {
 
     return (
             <AnalyticsProvider config={{
-                userId: user?.uid,
+                userId: user?.id != null ? String(user.id) : undefined,
                 debugMode: import.meta.env.DEV,
             }}>
                 <Router>

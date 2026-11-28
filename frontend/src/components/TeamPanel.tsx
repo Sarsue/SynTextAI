@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import { X } from 'lucide-react';
 
 import { useUserContext } from '../UserContext';
@@ -124,9 +125,8 @@ const TeamPanel: React.FC = () => {
         const orgId = activeOrganizationId ?? orgContext?.organization_id ?? null;
         if (!user || !orgId) return;
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(`/api/v1/workspaces?organization_id=${orgId}`, {
-                headers: { Authorization: `Bearer ${idToken}` },
+            const res = await apiFetch(`/api/v1/workspaces?organization_id=${orgId}`, {
+                
             });
             if (!res.ok) return;
             const payload = await res.json();
@@ -143,9 +143,8 @@ const TeamPanel: React.FC = () => {
     const loadNextSeatPrice = useCallback(async () => {
         if (!user) return;
         try {
-            const idToken = await user.getIdToken();
-            const seatRes = await fetch('/api/v1/subscriptions/seats', {
-                headers: { Authorization: `Bearer ${idToken}` },
+            const seatRes = await apiFetch('/api/v1/subscriptions/seats', {
+                
             });
             if (seatRes.ok) {
                 const seatData = await seatRes.json();
@@ -171,10 +170,9 @@ const TeamPanel: React.FC = () => {
         const orgId = activeOrganizationId ?? orgContext?.organization_id ?? null;
         if (!user || !orgId) return;
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(
+            const res = await apiFetch(
                 `/api/v1/organizations/${orgId}/members/${memberUserId}`,
-                { method: 'DELETE', headers: { Authorization: `Bearer ${idToken}` } },
+                { method: 'DELETE',  },
             );
             if (res.ok) {
                 // Names the outcome, not the click. "Removed" alone leaves the
@@ -198,10 +196,9 @@ const TeamPanel: React.FC = () => {
         if (!user || !orgId) return;
         setCancellingInviteId(inviteId);
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(
+            const res = await apiFetch(
                 `/api/v1/organizations/${orgId}/invites/${inviteId}`,
-                { method: 'DELETE', headers: { Authorization: `Bearer ${idToken}` } },
+                { method: 'DELETE',  },
             );
             if (res.ok) {
                 // Says what happened to the link, because that is the thing the
@@ -225,9 +222,8 @@ const TeamPanel: React.FC = () => {
         // Not fatal to the panel, same as the pending-invite list. Failing to
         // show the history must not stop an owner managing the people here.
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(`/api/v1/organizations/${orgId}/events`, {
-                headers: { Authorization: `Bearer ${idToken}` },
+            const res = await apiFetch(`/api/v1/organizations/${orgId}/events`, {
+                
             });
             if (res.ok) setTeamEvents((await res.json()).items || []);
         } catch (err) {
@@ -247,9 +243,8 @@ const TeamPanel: React.FC = () => {
         }
         setMembersError(null);
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(`/api/v1/organizations/${orgId}/members`, {
-                headers: { Authorization: `Bearer ${idToken}` },
+            const res = await apiFetch(`/api/v1/organizations/${orgId}/members`, {
+                
             });
             if (res.ok) {
                 const data = await res.json();
@@ -271,9 +266,8 @@ const TeamPanel: React.FC = () => {
         // Not fatal to the panel. Failing to list who is coming should not stop
         // an owner managing the people already here.
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(`/api/v1/organizations/${orgId}/invites`, {
-                headers: { Authorization: `Bearer ${idToken}` },
+            const res = await apiFetch(`/api/v1/organizations/${orgId}/invites`, {
+                
             });
             if (res.ok) {
                 const data = await res.json();
@@ -296,12 +290,11 @@ const TeamPanel: React.FC = () => {
         if (!user || !orgId) return;
         setSavingAccessFor(memberUserId);
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(
+            const res = await apiFetch(
                 `/api/v1/organizations/${orgId}/members/${memberUserId}/access`,
                 {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                    headers: { 'Content-Type': 'application/json' },
                     // Role and access travel together: they are one decision to
                     // the person making it, and sending them separately leaves a
                     // moment where the two disagree.
@@ -331,15 +324,14 @@ const TeamPanel: React.FC = () => {
         if (!inviteEmail.trim() || !user || !activeOrganizationId) return;
         setIsSendingInvite(true);
         try {
-            const idToken = await user.getIdToken();
             // The invitation carries the decision: what they may do, and how
             // far they can see. Both remain changeable in the list below, but
             // they no longer start as a guess the owner has to correct.
             const orgId = activeOrganizationId ?? orgContext?.organization_id ?? null;
             const url = `/api/v1/organizations/${orgId}/invites`;
-            const res = await fetch(url, {
+            const res = await apiFetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     email: inviteEmail.trim(),
                     role: inviteRole,

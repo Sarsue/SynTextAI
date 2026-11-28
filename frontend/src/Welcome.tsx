@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiFetch } from './api';
 import { useNavigate } from 'react-router-dom';
 import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
@@ -34,14 +35,13 @@ const Welcome: React.FC = () => {
         if (!name || !user) return;
         setIsSaving(true);
         try {
-            const idToken = await user.getIdToken();
 
             // Onboarding runs before the organization chooser has set an active
             // one, so resolve it rather than assuming it is populated.
             let orgId = activeOrganizationId;
             if (!orgId) {
-                const listed = await fetch('/api/v1/organizations', {
-                    headers: { Authorization: `Bearer ${idToken}` },
+                const listed = await apiFetch('/api/v1/organizations', {
+                    
                 });
                 if (listed.ok) {
                     const data = await listed.json();
@@ -51,11 +51,10 @@ const Welcome: React.FC = () => {
             }
             if (!orgId) return;
 
-            const res = await fetch(`/api/v1/organizations/${orgId}`, {
+            const res = await apiFetch(`/api/v1/organizations/${orgId}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({ name }),
             });
@@ -106,7 +105,7 @@ const Welcome: React.FC = () => {
                     {step === 1 && (
                         <div className="welcome-step">
                             <div className="welcome-icon">👋</div>
-                            <h2>Welcome, {user?.displayName?.split(' ')[0] || 'there'}!</h2>
+                            <h2>Welcome, {user?.name?.split(' ')[0] || 'there'}!</h2>
                             <p>
                                 Syntext AI turns your company documents into an instant knowledge base your whole team can use.
                             </p>

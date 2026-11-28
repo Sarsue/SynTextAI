@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useUserContext } from '../UserContext';
 import '../index.css';
@@ -65,35 +66,13 @@ const AcceptInvite: React.FC = () => {
 
         setPageStatus('accepting');
         try {
-            const idToken = await user.getIdToken();
-            const accept = () => fetch(`/api/v1/workspaces/invites/${token}/accept`, {
+            // The session cookie authenticates this. A signed-in browser always
+            // has a real account now (a session cannot exist without one), so
+            // the old "register then retry" recovery for a missing account is
+            // gone with it.
+            const res = await apiFetch(`/api/v1/workspaces/invites/${token}/accept`, {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${idToken}` },
             });
-
-            let res = await accept();
-            let registeredOnRetry = false;
-
-            // "User not found" means Firebase knows them and we do not, which
-            // happens when the registration call at sign-in did not land. That
-            // call is not retried anywhere and its failure is not fatal by
-            // design, so without this the person is left holding a valid invite
-            // that can never be accepted, on a card whose only button is Go
-            // home. Register and try once more: the second attempt is the whole
-            // recovery, and one retry is enough because a permanent failure
-            // gives the same answer twice.
-            if (res.status === 404) {
-                await fetch('/api/v1/users?intent=signin', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${idToken}`,
-                    },
-                    body: JSON.stringify({ firebase_uid: user.uid, email: user.email }),
-                }).catch(() => undefined);
-                registeredOnRetry = true;
-                res = await accept();
-            }
 
             if (res.ok) {
                 // Enter the organization we just joined, rather than bouncing
@@ -104,17 +83,6 @@ const AcceptInvite: React.FC = () => {
                 }
                 setPageStatus('done');
                 setTimeout(() => navigate('/chat'), 1800);
-            } else if (registeredOnRetry) {
-                // Registering accepts every invite waiting for the address, so
-                // by the time the retry ran the invite was already used, by us,
-                // a moment earlier. The second accept then reports it as invalid
-                // or already used and that reads as failure, but the person is
-                // a member: verified in the database after this exact sequence,
-                // invite 'accepted' and the row present in organization_members.
-                // Showing them "Invite unavailable" at that point is the app
-                // calling its own success a failure.
-                setPageStatus('done');
-                navigate('/select-organization', { replace: true });
             } else {
                 const data = await res.json().catch(() => ({}));
                 setErrorMsg(data.detail || 'Could not accept the invite.');

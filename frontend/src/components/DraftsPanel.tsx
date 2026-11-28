@@ -11,6 +11,7 @@
  * says so rather than leaving people to work it out.
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '../api';
 import { Sparkles, FileText, Library } from 'lucide-react';
 import { useUserContext } from '../UserContext';
 import './DraftsPanel.css';
@@ -52,10 +53,9 @@ const DraftsPanel: React.FC<DraftsPanelProps> = ({
     const load = useCallback(async () => {
         if (!user || workspaceId === null) { setDrafts([]); setTotal(0); return; }
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(
+            const res = await apiFetch(
                 `/api/v1/drafts?workspace_id=${workspaceId}&page=1&page_size=${limit}`, {
-                headers: { 'Authorization': `Bearer ${idToken}` },
+                
             });
             if (!res.ok) { setDrafts([]); setTotal(0); return; }
             const data = await res.json();

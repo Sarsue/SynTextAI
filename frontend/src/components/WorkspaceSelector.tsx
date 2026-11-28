@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../api';
 import { Folder, Users, Plus, ChevronDown, Pencil, Trash2, Check, AlertTriangle, X } from 'lucide-react';
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
@@ -126,15 +127,13 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
         if (!user) return;
 
         try {
-            const idToken = await user.getIdToken();
             // Scope to the organization the user chose, so two companies'
             // workspaces never appear side by side with no boundary.
             const url = activeOrganizationId
                 ? `/api/v1/workspaces?organization_id=${activeOrganizationId}`
                 : '/api/v1/workspaces';
-            const response = await fetch(url, {
+            const response = await apiFetch(url, {
                 headers: {
-                    'Authorization': `Bearer ${idToken}`,
                 },
             });
 
@@ -193,12 +192,10 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
         setError(null);
 
         try {
-            const idToken = await user.getIdToken();
-            const response = await fetch('/api/v1/workspaces', {
+            const response = await apiFetch('/api/v1/workspaces', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({ name: newWorkspaceName.trim() }),
             });
@@ -288,12 +285,10 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
         setError(null);
 
         try {
-            const idToken = await user.getIdToken();
-            const response = await fetch(`/api/v1/workspaces/${workspaceToEdit.id}`, {
+            const response = await apiFetch(`/api/v1/workspaces/${workspaceToEdit.id}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({ name: renameWorkspaceName }),
             });
@@ -334,11 +329,9 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
         setError(null);
 
         try {
-            const idToken = await user.getIdToken();
-            const response = await fetch(`/api/v1/workspaces/${workspaceToEdit.id}`, {
+            const response = await apiFetch(`/api/v1/workspaces/${workspaceToEdit.id}`, {
                 method: 'DELETE',
                 headers: {
-                    'Authorization': `Bearer ${idToken}`,
                 },
             });
 

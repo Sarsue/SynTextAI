@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { apiFetch, AuthUser } from '../api';
 import { parseServerTime } from '../utils/serverTime';
 
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -9,7 +10,7 @@ import SearchResults, { SearchHit } from './SearchResults';
 import HistoryView from './HistoryView';
 import { Message, History, MessageFeedback } from '../components/types';
 import './ChatApp.css';
-import { User } from 'firebase/auth';
+
 import { useUserContext , ALL_WORKSPACES } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import KnowledgeBaseComponent from './KnowledgeBaseComponent';
@@ -28,7 +29,7 @@ import WebSocketStatusIndicator from './WebSocketStatusIndicator';
 
 
 interface ChatAppProps {
-    user: User | null;
+    user: AuthUser | null;
     onLogout: () => void;
 }
 
@@ -47,7 +48,6 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         fetchSubscriptionStatus,
         subscriptionData,
         setSubscriptionData,
-        registerUserInBackend,
         socket,
         initializeWebSocket,
         disconnectWebSocket,
@@ -87,13 +87,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
 
     // Identify user when user is available
     useEffect(() => {
-        if (user?.uid) {
-            identify(user.uid, {
-                email: user.email,
-                email_verified: user.emailVerified,
-                created_at: user.metadata.creationTime,
-                last_login: user.metadata.lastSignInTime,
-            });
+        if (user?.id) {
+            identify(String(user.id), { email: user.email });
         }
     }, [user, identify]);
 
@@ -118,7 +113,6 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         if (currentHistory === null) setUseConversationForDraft(false);
     }, [currentHistory]);
 
-    const idTokenRef = useRef<string | null>(null); 
     const navigate = useNavigate();
     // Only offer the organization switcher to people who actually have a
     // choice, which is a small minority.
@@ -354,31 +348,14 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         return () => window.removeEventListener("resize", handleResize);
     }, []);
 
-    useEffect(() => {
-        const fetchToken = async () => {
-            if (user) {
-                try {
-                    const token = await user.getIdToken();
-                    idTokenRef.current = token;
-                } catch (error) {
-                    console.error('Error fetching ID token:', error);
-                    idTokenRef.current = null;
-                }
-            } else {
-                idTokenRef.current = null;
-            }
-        };
-        fetchToken();
-    }, [user]);
 
     useEffect(() => {
         if (!user) return;
         let cancelled = false;
         (async () => {
             try {
-                const idToken = await user.getIdToken();
-                const res = await fetch('/api/v1/organizations', {
-                    headers: { Authorization: `Bearer ${idToken}` },
+                const res = await apiFetch('/api/v1/organizations', {
+                    
                 });
                 if (!res.ok) return;
                 const data = await res.json();
@@ -401,45 +378,13 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             addToast('Authentication session expired. Please refresh.', 'error');
             return Promise.reject(new Error('User not available'));
         }
-        // No guard on idTokenRef here. It is a cache, populated by an effect
-        // that runs later in this component and resolves asynchronously, so
-        // anything calling this on mount was rejected before a request was ever
-        // made. That is what stopped the conversation list from loading: the
-        // effect ran, this rejected, and no GET /histories appeared in the
-        // network log at all. The next line fetches a token regardless, so
-        // requiring the cache to be warm rejected a call it was about to
-        // satisfy anyway.
-        const tokenForCall = await user.getIdToken();
-        idTokenRef.current = tokenForCall;
-        let headers: HeadersInit = { 'Authorization': `Bearer ${tokenForCall}` };
-        if (body && !(body instanceof FormData)) {
-            headers['Content-Type'] = 'application/json';
-        }
-
+        // The session is the httpOnly cookie apiFetch sends automatically, so
+        // there is no token to fetch and no 401-refresh to do.
         try {
-            let response = await fetch(apiUrl, {
+            return await apiFetch(apiUrl, {
                 method,
-                headers,
-                mode: 'cors',
-                credentials: 'include',
-                body: (body && body instanceof FormData) ? body : (body ? JSON.stringify(body) : undefined)
+                body: (body && body instanceof FormData) ? body : (body ? JSON.stringify(body) : undefined),
             });
-            if (response.status === 401) {
-                const refreshed = await user.getIdToken(true);
-                idTokenRef.current = refreshed;
-                headers = { 'Authorization': `Bearer ${refreshed}` };
-                if (body && !(body instanceof FormData)) {
-                    headers['Content-Type'] = 'application/json';
-                }
-                response = await fetch(apiUrl, {
-                    method,
-                    headers,
-                    mode: 'cors',
-                    credentials: 'include',
-                    body: (body && body instanceof FormData) ? body : (body ? JSON.stringify(body) : undefined)
-                });
-            }
-            return response;
         } catch (error) {
             console.error('Unexpected error calling API:', error);
             addToast('Failed to communicate with the server.', 'error');
@@ -569,12 +514,10 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             1000,
         );
         try {
-            const idToken = await user.getIdToken();
-            const response = await fetch('/api/v1/drafts/generate', {
+            const response = await apiFetch('/api/v1/drafts/generate', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${idToken}`,
                 },
                 body: JSON.stringify({
                     workspace_id: currentWorkspaceId,
@@ -1004,11 +947,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 posthog.reset();
             }
             capture(AnalyticsEvents.USER_LOGOUT, {
-                user_id: user?.uid,
+                user_id: user?.id,
                 email: user?.email,
-                session_duration: user?.metadata?.lastSignInTime
-                    ? Date.now() - new Date(user.metadata.lastSignInTime).getTime()
-                    : null,
             });
             onLogout();
             setTimeout(() => {
@@ -1097,7 +1037,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         {user && (
                             <div className="signed-in-as">
                                 <div className="signed-in-name" title={user.email || undefined}>
-                                    {user.displayName || user.email}
+                                    {user.name || user.email}
                                 </div>
                                 {orgContext?.name && (
                                     <div className="signed-in-org">

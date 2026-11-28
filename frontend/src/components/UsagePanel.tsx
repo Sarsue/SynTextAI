@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 
 import { useUserContext } from '../UserContext';
 import './UsagePanel.css';
@@ -82,10 +83,9 @@ const UsagePanel: React.FC = () => {
         let cancelled = false;
         (async () => {
             try {
-                const token = await user.getIdToken();
-                const res = await fetch(
+                const res = await apiFetch(
                     `/api/v1/organizations/${activeOrganizationId}/usage`,
-                    { headers: { Authorization: `Bearer ${token}` } },
+                    {  },
                 );
                 if (!res.ok) throw new Error(`status ${res.status}`);
                 const body = await res.json();

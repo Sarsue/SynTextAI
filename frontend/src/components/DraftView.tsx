@@ -15,6 +15,7 @@
  * api/routes/drafts.py.
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import { apiFetch } from '../api';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Sparkles, Save, Library, Trash2, X, Loader2, FileText, Download } from 'lucide-react';
@@ -106,12 +107,10 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
     }, [onClose, confirmIngest, confirmDelete]);
 
     const authFetch = useCallback(async (url: string, init: RequestInit = {}) => {
-        const idToken = await user!.getIdToken();
         return fetch(url, {
             ...init,
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${idToken}`,
                 ...(init.headers || {}),
             },
         });

@@ -11,7 +11,14 @@ import React, {
 } from 'react';
 import { UploadedFile, PaginationState } from './components/types';
 import { useToast } from './contexts/ToastContext';
-import { User as FirebaseUser, getAuth, onAuthStateChanged } from 'firebase/auth';
+import {
+    AuthUser,
+    fetchMe,
+    login as apiLogin,
+    register as apiRegister,
+    logout as apiLogout,
+    apiFetch,
+} from './api';
 import { KnownWebSocketMessage, FileStatusUpdatePayload } from './types/websocketTypes';
 import { AnswerProgress, AnswerTrace } from './components/types';
 
@@ -87,8 +94,8 @@ export const ALL_WORKSPACES = 'all-workspaces' as const;
 export type FileScope = number | typeof ALL_WORKSPACES;
 
 interface UserContextType {
-    user: FirebaseUser | null;
-    setUser: (user: FirebaseUser | null) => void;
+    user: AuthUser | null;
+    setUser: (user: AuthUser | null) => void;
     darkMode: boolean;
     toggleDarkMode: () => void;
     setDarkMode: (darkMode: boolean) => void;
@@ -133,7 +140,12 @@ interface UserContextType {
     fetchSubscriptionStatus: () => void;
     subscriptionData: SubscriptionData | null;
     setSubscriptionData: (data: SubscriptionData | null) => void;
-    registerUserInBackend: (user: FirebaseUser, intent?: 'signin' | 'signup') => Promise<void>;
+    /** Sign in with email and password. Throws with a message on failure. */
+    login: (email: string, password: string) => Promise<void>;
+    /** Create an account (and its organization), then sign in. Throws on failure. */
+    register: (email: string, password: string, companyName?: string) => Promise<void>;
+    /** End the session and clear local state. */
+    logout: () => Promise<void>;
     socket: WebSocket | null;
     initializeWebSocket: () => Promise<void>;
     disconnectWebSocket: () => void;
@@ -173,7 +185,7 @@ const MAX_RECONNECT_ATTEMPTS = 5;
 
 export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const { addToast } = useToast();
-    const [user, setUser] = useState<FirebaseUser | null>(null);
+    const [user, setUser] = useState<AuthUser | null>(null);
     const [authLoading, setAuthLoading] = useState(true);
     const [darkMode, setDarkMode] = useState<boolean>(false);
     const [userSettings, setUserSettings] = useState<UserSettings>({ comprehensionLevel: 'Beginner', selectedLanguage: 'English' });
@@ -232,7 +244,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // a handler changed identity, which fired it again with fresh closures.
     // That churn was the organization loop, so removing it exposed this. A ref
     // updated before the handlers run is the same guarantee without the loop.
-    const userRef = useRef<FirebaseUser | null>(null);
+    const userRef = useRef<AuthUser | null>(null);
     const currentUser = () => user ?? userRef.current;
 
     const toggleDarkMode = () => setDarkMode((prev) => !prev);
@@ -241,29 +253,13 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const user = currentUser();
         if (!user) return null;
         try {
-            const buildHeaders = (token: string): HeadersInit => {
-                const headers: HeadersInit = { 'Authorization': `Bearer ${token}` };
-                if (body && !(body instanceof FormData)) {
-                    headers['Content-Type'] = 'application/json';
-                }
-                return headers;
-            };
-
-            const idToken = await user.getIdToken();
-            let response = await fetch(url, {
+            // The session is the httpOnly cookie apiFetch sends automatically, so
+            // there is no token to fetch and no 401-refresh to do: a dead session
+            // is a real sign-out, handled by the caller, not something to retry.
+            const response = await apiFetch(url, {
                 method,
-                headers: buildHeaders(idToken),
-                body: (body && body instanceof FormData) ? body : (body ? JSON.stringify(body) : undefined)
+                body: (body && body instanceof FormData) ? body : (body ? JSON.stringify(body) : undefined),
             });
-
-            if (response.status === 401) {
-                const refreshed = await user.getIdToken(true);
-                response = await fetch(url, {
-                    method,
-                    headers: buildHeaders(refreshed),
-                    body: (body && body instanceof FormData) ? body : (body ? JSON.stringify(body) : undefined)
-                });
-            }
             if (!response.ok) {
                  const errorText = await response.text().catch(() => 'Unknown API error');
                  console.error('API call failed:', errorText);
@@ -358,17 +354,13 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         connectingRef.current = true;
         setWebSocketStatus('connecting');
 
-        let token: string;
-        try {
-            token = await user.getIdToken();
-        } catch (e) {
-            connectingRef.current = false;
-            setWebSocketStatus('disconnected');
-            return;
-        }
+        // The browser sends the session cookie on the WebSocket upgrade request,
+        // so there is no token to fetch and nothing to send in-band: the server
+        // authenticates the connection from the cookie. The id in the path is
+        // only a label; the server trusts the cookie, not the path.
         const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-        const wsUrl = `${protocol}://${window.location.host}/ws/${user.uid}`;
-        
+        const wsUrl = `${protocol}://${window.location.host}/ws/${user.id}`;
+
         const ws = new WebSocket(wsUrl);
         socketRef.current = ws;
         setSocket(ws);
@@ -380,7 +372,6 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             addToast('Real-time connection established.', 'success');
             reconnectionAttempts.current = 0;
             if (reconnectTimeoutId.current) clearTimeout(reconnectTimeoutId.current);
-            ws.send(JSON.stringify({ type: 'auth', token }));
         };
 
         ws.onmessage = (event) => {
@@ -571,10 +562,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const user = currentUser();
         if (!user) return;
         try {
-            const idToken = await user.getIdToken();
-            const res = await fetch(`/api/v1/organizations/${organizationId}/context`, {
-                headers: { Authorization: `Bearer ${idToken}` },
-            });
+            const res = await apiFetch(`/api/v1/organizations/${organizationId}/context`);
             if (!res.ok) {
                 // Membership may have been revoked while they were away.
                 console.warn('Could not enter organization', organizationId);
@@ -616,26 +604,49 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     }, [setActiveOrganization]);
 
-    const registerUserInBackend = useCallback(async (
-        fbUser: FirebaseUser,
-        intent: 'signin' | 'signup' = 'signin',
-    ) => {
-        // The intent is the whole point of having two buttons. It used to be a
-        // label only, so the backend keyed off whether a user row existed and
-        // an invited member could never start a company of their own.
-        const idToken = await fbUser.getIdToken();
-        const response = await fetch(`/api/v1/users?intent=${intent}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${idToken}`,
-            },
-            body: JSON.stringify({ 'firebase_uid': fbUser.uid, 'email': fbUser.email })
-        });
-        if (!response.ok) {
-            console.error('Failed to register user in backend');
+    // What happens once an account is known, whether from a fresh sign-in or
+    // from finding an existing session on load. Each step is guarded on its own,
+    // because they are independent and one failing must not skip the rest: a
+    // dropped file load must not leave the person unable to see their
+    // entitlement, and the reverse.
+    const afterSignedIn = useCallback(async () => {
+        try {
+            await fetchSubscriptionStatus();
+        } catch (e) {
+            console.error('Fetching subscription status failed:', e);
+            setSubscriptionStatus('none');
         }
-    }, []);
+        try {
+            // Before any workspace is chosen, which is the one place the wide
+            // scope is genuinely right.
+            await loadUserFiles(1, 10, ALL_WORKSPACES);
+        } catch (e) {
+            console.error('Loading files failed:', e);
+        }
+    }, [fetchSubscriptionStatus, loadUserFiles]);
+
+    const login = useCallback(async (email: string, password: string) => {
+        const u = await apiLogin(email, password);
+        userRef.current = u;
+        setUser(u);
+        await afterSignedIn();
+    }, [afterSignedIn]);
+
+    const register = useCallback(async (email: string, password: string, companyName?: string) => {
+        const u = await apiRegister(email, password, companyName);
+        userRef.current = u;
+        setUser(u);
+        await afterSignedIn();
+    }, [afterSignedIn]);
+
+    const logout = useCallback(async () => {
+        await apiLogout();
+        userRef.current = null;
+        setUser(null);
+        setFiles([]);
+        disconnectWebSocket();
+        clearActiveOrganization();
+    }, [disconnectWebSocket, clearActiveOrganization]);
 
     const deleteFileFromContext = useCallback(async (fileId: number, scope: FileScope) => {
         const url = `/api/v1/files/${fileId}`;
@@ -655,133 +666,39 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     }, [_callApiWithTokenInternal, addToast, loadUserFiles, filePagination.page, filePagination.pageSize]);
     
-    // Subscribe to Firebase once, for the life of the provider.
+    // Find an existing session once, on load.
     //
-    // The dependency list used to name these four callbacks, two of which
-    // (fetchSubscriptionStatus, loadUserFiles) are rebuilt whenever the active
-    // organization changes. So every organization change tore down the auth
-    // listener and re-subscribed it, and re-subscribing fires the callback
-    // immediately with the current user — re-registering the account against
-    // the backend and re-fetching everything. Paired with a stale id putting
-    // the app back in the previous organization, that is a loop: it flipped
-    // between the two companies for as long as the tab was in front,
-    // registering the user hundreds of times, and paused when the tab was
-    // backgrounded because browsers throttle it there.
-    //
-    // A ref keeps the handlers current without the subscription depending on
-    // their identity.
-    const authHandlers = useRef({
-        registerUserInBackend,
-        fetchSubscriptionStatus,
-        loadUserFiles,
-        disconnectWebSocket,
-    });
+    // Sign-in is a cookie now, not a live Firebase subscription, so there is no
+    // stream of auth events to manage and none of the re-subscription loop the
+    // old listener had to guard against. On mount we ask the server who we are;
+    // login and register set the user directly. afterSignedIn runs the same
+    // post-sign-in setup in every case.
     useEffect(() => {
-        authHandlers.current = {
-            registerUserInBackend,
-            fetchSubscriptionStatus,
-            loadUserFiles,
-            disconnectWebSocket,
-        };
-    }, [registerUserInBackend, fetchSubscriptionStatus, loadUserFiles, disconnectWebSocket]);
-
-    useEffect(() => {
-        const auth = getAuth();
-        const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-            const {
-                registerUserInBackend,
-                fetchSubscriptionStatus,
-                loadUserFiles,
-                disconnectWebSocket,
-            } = authHandlers.current;
-            // Before anything else, and before setUser, because the handlers
-            // below run in this same tick and read it.
-            userRef.current = fbUser;
+        let cancelled = false;
+        (async () => {
             setAuthLoading(true);
             try {
-                if (fbUser) {
-                    // Identity first, before anything that can fail.
-                    //
-                    // setUser used to sit after registerUserInBackend. That call
-                    // is one fetch, and when it rejected — a dropped connection
-                    // is enough — setUser never ran, and neither did
-                    // setAuthLoading(false), because nothing here caught
-                    // anything. Firebase considered the person signed in and
-                    // this app considered nobody signed in, permanently, with no
-                    // error anywhere.
-                    //
-                    // What that looked like: every redirect in Auth.tsx is gated
-                    // on !authLoading AND user, so nothing routed. AcceptInvite
-                    // recovers from an already-accepted invite with
-                    // `410 && user`, so with user null it fell through to
-                    // "Invite unavailable" and an invited colleague sat on that
-                    // card with no way forward, while "Continue with Google"
-                    // appeared to do nothing.
-                    //
-                    // Firebase decides who is signed in. Whether our own API is
-                    // reachable is a different question and must not be allowed
-                    // to answer the first one.
-                    //
-                    // Reproduced 2026-08-27 by rejecting a single /api/v1/users
-                    // call and watching the invite screen freeze.
-                    setUser(fbUser);
-
-                    // The button that started this is long gone by the time
-                    // Firebase reports back, so the intent is parked before the
-                    // popup opens and read here. Defaults to signin, which never
-                    // creates anything.
-                    const intent = (sessionStorage.getItem('auth_intent') === 'signup')
-                        ? 'signup' : 'signin';
-                    sessionStorage.removeItem('auth_intent');
-
-                    // Each step guarded separately, because they are independent
-                    // and one failing must not skip the rest.
-                    //
-                    // A single try around all three was the first attempt at
-                    // this fix and it was not enough: registerUserInBackend
-                    // threw, the other two never ran, subscriptionStatus stayed
-                    // null, and Auth.tsx will not redirect until it is anything
-                    // else. The stuck invite card became a stuck login page,
-                    // which is the same person equally unable to proceed.
-                    try {
-                        await registerUserInBackend(fbUser, intent);
-                    } catch (e) {
-                        console.error('Registering the account failed:', e);
-                    }
-                    try {
-                        await fetchSubscriptionStatus();
-                    } catch (e) {
-                        // It answers 'none' for itself on failure. This is only
-                        // in case it cannot even get that far.
-                        console.error('Fetching subscription status failed:', e);
-                        setSubscriptionStatus('none');
-                    }
-                    try {
-                        // Runs before any workspace has been chosen, which is the
-                        // one place the wide scope is genuinely right.
-                        await loadUserFiles(1, 10, ALL_WORKSPACES);
-                    } catch (e) {
-                        console.error('Loading files failed:', e);
-                    }
+                const me = await fetchMe();
+                if (cancelled) return;
+                if (me) {
+                    userRef.current = me;
+                    setUser(me);
+                    await afterSignedIn();
                 } else {
+                    userRef.current = null;
                     setUser(null);
-                    setFiles([]);
-                    disconnectWebSocket();
                 }
             } catch (e) {
-                // Each step below already reports its own failure to the person.
-                // This exists so that one of them failing cannot freeze the
-                // session, which is a worse outcome than any of them individually.
-                console.error('Auth state handling failed:', e);
+                console.error('Auth bootstrap failed:', e);
+                if (!cancelled) { userRef.current = null; setUser(null); }
             } finally {
-                setAuthLoading(false);
+                if (!cancelled) setAuthLoading(false);
             }
-        });
-        return () => unsubscribe();
-        // Empty on purpose. See the note above the ref.
+        })();
+        return () => { cancelled = true; };
+        // Once, on mount.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
     // Entering an organization asks again what that organization is entitled
     // to.
     //
@@ -795,7 +712,10 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // the handler is reached through the ref, so this depends on the id alone.
     useEffect(() => {
         if (!user || activeOrganizationId == null) return;
-        authHandlers.current.fetchSubscriptionStatus();
+        fetchSubscriptionStatus();
+        // Keyed on the id alone on purpose; fetchSubscriptionStatus is stable
+        // enough and naming it here would reintroduce the churn described above.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, activeOrganizationId]);
 
     useEffect(() => {
@@ -836,7 +756,9 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         fetchSubscriptionStatus,
         subscriptionData,
         setSubscriptionData,
-        registerUserInBackend,
+        login,
+        register,
+        logout,
         socket,
         initializeWebSocket,
         disconnectWebSocket,

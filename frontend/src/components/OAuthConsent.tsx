@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import { useSearchParams } from 'react-router-dom';
 
 import { useUserContext } from '../UserContext';
@@ -51,10 +52,12 @@ const OAuthConsent: React.FC = () => {
         redirectHost = '';
     }
 
-    const authHeader = useCallback(async () => {
-        const token = await user!.getIdToken();
-        return { Authorization: `Bearer ${token}` };
-    }, [user]);
+    // The session cookie authenticates these requests now, so there is no
+    // Authorization header to add. Kept as an empty-headers helper so the call
+    // sites below are untouched; apiFetch sends the cookie.
+    const authHeader = useCallback(async (): Promise<Record<string, string>> => {
+        return {};
+    }, []);
 
     useEffect(() => {
         if (!user || !activeOrganizationId || missing) {
@@ -64,7 +67,7 @@ const OAuthConsent: React.FC = () => {
         let cancelled = false;
         (async () => {
             try {
-                const res = await fetch(
+                const res = await apiFetch(
                     `/api/v1/workspaces?organization_id=${activeOrganizationId}`,
                     { headers: await authHeader() },
                 );
@@ -92,7 +95,7 @@ const OAuthConsent: React.FC = () => {
         setSubmitting(true);
         setError(null);
         try {
-            const res = await fetch('/api/v1/oauth/authorize', {
+            const res = await apiFetch('/api/v1/oauth/authorize', {
                 method: 'POST',
                 headers: { ...(await authHeader()), 'Content-Type': 'application/json' },
                 body: JSON.stringify({
