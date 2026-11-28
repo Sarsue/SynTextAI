@@ -17,7 +17,7 @@ pgvector>=0.3.6
 
 # Auth / cloud storage
 firebase-admin>=6.4.0
-google-cloud-storage>=2.14.0
+boto3>=1.34.0  # S3-compatible storage backend (MinIO, Garage, AWS S3); optional, only used when STORAGE_BACKEND=s3
 
 # Payments / analytics
 

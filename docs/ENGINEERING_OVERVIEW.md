@@ -13,8 +13,8 @@ it. Small businesses with document-heavy work; taking payments since 2026-08-03.
 ## Stack
 
 FastAPI, async SQLAlchemy, PostgreSQL + pgvector, Alembic. LangGraph and
-LangChain agents. React + TypeScript (Vite), Firebase Auth, Stripe. Models on
-DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads. GCS. A DigitalOcean droplet: nginx, Docker Compose, Redis.
+LangChain agents. React + TypeScript (Vite), Firebase Auth. Models on
+DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads. Documents on local disk by default (STORAGE_BACKEND, core/storage_backends.py), S3-compatible optional; the viewer opens one through a short-lived signed link, local ones via /files/raw. Docker Compose, Redis.
 
 ## How an answer is made
 

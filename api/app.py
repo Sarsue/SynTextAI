@@ -12,6 +12,7 @@ from .core.firebase_setup import initialize_firebase
 import asyncio
 import os
 import logging
+from urllib.parse import urlparse
 
 from api.core.log_safety import safe_text
 from .core.utils import decode_firebase_token
@@ -67,16 +68,39 @@ async def add_coop_coep_headers(request: Request, call_next):
 #   apis.google.com       the picker itself
 #   www.googleapis.com    the Drive API the picker talks to
 #   docs.google.com       the picker renders in an iframe from here
+#
+# Storage: the local backend serves documents from this app's own origin, which
+# 'self' already covers, so nothing is needed for it. An S3 backend serves them
+# from the object store's origin instead, so that origin has to be allowed in
+# the directives a cited document loads through. Set STORAGE_FRAME_ORIGIN (or let
+# it derive from S3_ENDPOINT_URL) to the scheme+host the presigned URLs come
+# from, e.g. https://minio.example.com.
+def _storage_origin() -> str:
+    explicit = (os.getenv("STORAGE_FRAME_ORIGIN") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    if (os.getenv("STORAGE_BACKEND") or "local").strip().lower() == "s3":
+        endpoint = (os.getenv("S3_ENDPOINT_URL") or "").strip()
+        if endpoint:
+            parsed = urlparse(endpoint)
+            if parsed.scheme and parsed.netloc:
+                return f"{parsed.scheme}://{parsed.netloc}"
+    return ""
+
+
+_STORAGE_ORIGIN = _storage_origin()
+_storage_src = f" {_STORAGE_ORIGIN}" if _STORAGE_ORIGIN else ""
+
 _CSP_POLICY = "; ".join([
     "default-src 'self'",
     "script-src 'self' https://accounts.google.com https://apis.google.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: https://storage.googleapis.com https://*.googleusercontent.com "
-    "https://ssl.gstatic.com https://www.gstatic.com",
+    "https://ssl.gstatic.com https://www.gstatic.com" + _storage_src,
     "connect-src 'self' https://identitytoolkit.googleapis.com "
     "https://securetoken.googleapis.com https://storage.googleapis.com wss: "
-    "https://accounts.google.com https://www.googleapis.com",
+    "https://accounts.google.com https://www.googleapis.com" + _storage_src,
     # 'self' IS NOT OPTIONAL AND ITS ABSENCE BROKE SIGN-IN FOR 13 DAYS.
     #
     # An explicit frame-src replaces default-src entirely, so listing origins
@@ -102,7 +126,7 @@ _CSP_POLICY = "; ".join([
     # storage.googleapis.com out here would break every citation. docs.google.com
     # is the Drive picker, which is also an iframe.
     "frame-src 'self' https://storage.googleapis.com "
-    "https://docs.google.com https://accounts.google.com",
+    "https://docs.google.com https://accounts.google.com" + _storage_src,
     "object-src 'none'",
     "base-uri 'self'",
     # Without this, Report-Only reported to nobody. A violation appeared in one

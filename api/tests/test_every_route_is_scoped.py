@@ -71,6 +71,11 @@ EXEMPT = {
     # Signed or shared-secret callers, not customer sessions.
     ("internal.py", "notify_client_endpoint"): "internal, shared-secret verified",
     ("internal.py", "eval_query_endpoint"): "internal, shared-secret verified",
+    ("files.py", "serve_stored_file"): (
+        "local-storage file stream; an iframe cannot send a login header, so the "
+        "HMAC-signed, expiring link IS the authorization, minted only after the "
+        "access-url route checks workspace membership"
+    ),
 
     # The authorization server. Every one of these runs before any workspace is
     # named, and the one step that DOES name one, `approve`, is absent from this

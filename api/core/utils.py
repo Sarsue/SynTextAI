@@ -2,7 +2,6 @@ from firebase_admin import auth
 import os
 import asyncio
 import re
-from google.cloud import storage
 import logging
 from fastapi import UploadFile
 import json
@@ -10,34 +9,26 @@ from typing import Dict, List, Any, Optional, Tuple
 from datetime import timedelta
 from urllib.parse import urlparse, unquote, quote
 
+from .storage_backends import get_backend, content_type_for, SIGNED_URL_TTL
+
 
 
 logger = logging.getLogger(__name__)
 
 
-
-bucket_name = 'docsynth-fbb02.appspot.com'
-
 # Uploaded documents are private. The canonical URL below is the stable identity
 # stored in files.file_url and baked into the citations of saved answers; it is
-# deliberately NOT fetchable. Access goes through a short-lived signed URL minted
-# per request, after the caller's workspace access has been checked.
+# deliberately NOT fetchable, and it names no real host. Access always goes
+# through a short-lived signed URL minted per request by the active storage
+# backend, after the caller's workspace access has been checked.
+#
+# The string still reads storage.googleapis.com for one reason: it is an opaque
+# tag that the citation allowlist (ALLOWED_LINK_HOSTS) and a handful of tests
+# match on, and changing it buys nothing for a backend that no longer uses GCS.
+# object_path_from_url below is the only thing that parses it. Neutralising the
+# host is a separate cleanup.
+bucket_name = 'docsynth-fbb02.appspot.com'
 GCS_PUBLIC_HOST = 'https://storage.googleapis.com'
-# The service-account file, at the path it has inside the container. Overridable
-# because it was hardcoded in three places, which meant nothing touching storage
-# could run outside Docker: every upload, import and approval failed with
-# FileNotFoundError before reaching Google. `firebase_setup.py` already solves
-# the same problem the same way. The default is unchanged, so the container
-# behaves exactly as before.
-CREDENTIALS_PATH = os.getenv('GCS_CREDENTIALS_PATH', '/app/api/config/credentials.json')
-
-# Long enough to read a document, short enough that a leaked link is a
-# non-event. Refreshed every time the viewer opens a file.
-SIGNED_URL_TTL = timedelta(minutes=30)
-
-
-def _gcs_client():
-    return storage.Client.from_service_account_json(CREDENTIALS_PATH)
 
 
 def sanitize_extracted_text(text: Optional[str]) -> str:
@@ -82,9 +73,7 @@ def canonical_gcs_url(object_path: str) -> str:
 def object_path_from_url(file_url: str) -> Optional[str]:
     """Recover the bucket-relative object path from a stored file_url.
 
-    One shape, the one canonical_gcs_url writes. Two older forms were accepted
-    here for rows that might still carry them; no row does, checked before they
-    were removed, so they were dead branches rather than live compatibility.
+    One shape, the one canonical_gcs_url writes.
 
     Unquoted on the way back because the path is percent-encoded going out, and
     the object's real name in storage is the decoded one.
@@ -100,6 +89,11 @@ def object_path_from_url(file_url: str) -> Optional[str]:
 def generate_signed_url(file_url: str, ttl: timedelta = SIGNED_URL_TTL) -> Optional[str]:
     """Mint a short-lived read URL for a stored object.
 
+    The active backend decides what kind of URL that is: a presigned URL for
+    S3, or a signature-carrying link to this app's /files/raw route for local
+    storage. Either way it opens in the viewer's iframe without a login header
+    and honours the #page=N citation anchor.
+
     Returns None rather than raising: a file whose URL cannot be signed should
     surface as "can't open this" in the viewer, not a 500 on the whole request.
     """
@@ -108,15 +102,7 @@ def generate_signed_url(file_url: str, ttl: timedelta = SIGNED_URL_TTL) -> Optio
         logger.warning("Cannot sign unrecognised file_url: %s", file_url)
         return None
     try:
-        blob = _gcs_client().bucket(bucket_name).blob(object_path)
-        return blob.generate_signed_url(
-            version="v4",
-            expiration=ttl,
-            method="GET",
-            # Without this the browser downloads instead of rendering, which
-            # breaks the #page=N citation anchor.
-            response_disposition="inline",
-        )
+        return get_backend().signed_url(object_path, ttl)
     except Exception as e:
         logger.error(f"Error signing URL for {object_path}: {e}")
         return None
@@ -181,132 +167,69 @@ def workspace_object_path(workspace_id: int, file_id: int, filename: str) -> str
 
 async def upload_to_gcs(file: UploadFile, workspace_id: int, file_id: int, filename: str):
     try:
-        logger.debug(f"Uploading file {filename} to GCS for workspace {workspace_id}...")
-
-        # Initialize GCS client with explicit credentials file path
-        logger.info(f"Using GCS credentials from {CREDENTIALS_PATH}")
-        client = storage.Client.from_service_account_json(CREDENTIALS_PATH)
-        bucket = client.bucket(bucket_name)
+        logger.debug(f"Storing file {filename} for workspace {workspace_id}...")
         object_path = workspace_object_path(workspace_id, file_id, filename)
-        blob = bucket.blob(object_path)
+        content_type = content_type_for(filename)
 
-        # Determine the correct content type based on file extension
-        content_type = "application/octet-stream"  # Default type
-        extension = filename.lower().split('.')[-1] if '.' in filename else ''
-        
-        # Map common extensions to MIME types
-        mime_types = {
-            'pdf': 'application/pdf',
-            'jpg': 'image/jpeg',
-            'jpeg': 'image/jpeg',
-            'png': 'image/png',
-            'gif': 'image/gif',
-            'txt': 'text/plain',
-            'doc': 'application/msword',
-            'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'xls': 'application/vnd.ms-excel',
-            'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'ppt': 'application/vnd.ms-powerpoint',
-            'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-            'csv': 'text/csv',
-            'mp4': 'video/mp4',
-            'mov': 'video/quicktime',
-            'mp3': 'audio/mpeg',
-        }
-        
-        # Set content type if we recognize the extension
-        if extension in mime_types:
-            content_type = mime_types[extension]
-            logger.info(f"Setting content type to {content_type} for file {filename}")
+        # Read the upload in 1MB chunks, then hand the whole thing to the
+        # backend. The previous GCS path streamed straight to the object; the
+        # backends here take bytes, which keeps local and S3 identical and is
+        # fine for documents, which are not large enough to stream.
+        chunks = []
+        while chunk := await file.read(1024 * 1024):
+            chunks.append(chunk)
+        data = b"".join(chunks)
 
-        # Stream file upload using chunks
-        with blob.open("wb") as gcs_file:
-            while chunk := await file.read(1024 * 1024):  # Read in 1MB chunks
-                gcs_file.write(chunk)
-                
-        # Set the content type and other metadata.
-        #
-        # This used to be blob.metadata = {'Content-Disposition': 'inline'},
-        # which writes the *custom metadata* key x-goog-meta-Content-Disposition
-        # and has no effect on how a browser treats the response. The real
-        # header is content_disposition.
-        blob.content_type = content_type
-        blob.content_disposition = 'inline'
-        blob.patch()
+        await asyncio.to_thread(get_backend().save, object_path, data, content_type)
 
-        # Deliberately NOT public.
-        #
-        # blob.make_public() used to run here, so every uploaded document was
-        # world-readable to anyone holding the URL — no session, no credentials.
-        # The URL leaks through copied citations, browser history, referrer
-        # headers and forwarded answers, and the customers this is sold to
-        # upload patient records, privileged files and tax documents. Reads now
-        # go through generate_signed_url() after an access check.
+        # Deliberately NOT a public link. The URL below is a private identity;
+        # reads go through generate_signed_url() after an access check.
         url = canonical_gcs_url(object_path)
-        logger.info(f"Successfully uploaded {filename} to GCS with content type {content_type}: {url}")
+        logger.info(f"Stored {filename} ({len(data)} bytes, {content_type}) at {url}")
         return url
 
     except Exception as e:
-        logger.error(f"Error uploading {filename} to GCS: {e}")
+        logger.error(f"Error storing {filename}: {e}", exc_info=True)
         return None
 
 async def upload_bytes_to_gcs(data: bytes, workspace_id: int, file_id: int, filename: str):
     """Store bytes we already hold, under the same layout an upload uses.
 
-    Exists for connectors, which fetch a document from Drive or SharePoint and
-    have it in memory rather than as an UploadFile. Deliberately the same object
-    path, the same content type mapping and the same "never public" rule as
-    upload_to_gcs, because an imported document must be indistinguishable from
-    an uploaded one everywhere downstream.
+    Exists for the document processor and draft export, which have a document in
+    memory rather than as an UploadFile. Deliberately the same object path, the
+    same content type and the same "never public" rule as upload_to_gcs, because
+    a generated document must be indistinguishable from an uploaded one
+    everywhere downstream.
     """
     try:
-        client = storage.Client.from_service_account_json(CREDENTIALS_PATH)
-        bucket = client.bucket(bucket_name)
         object_path = workspace_object_path(workspace_id, file_id, filename)
-        blob = bucket.blob(object_path)
-
-        extension = filename.lower().split('.')[-1] if '.' in filename else ''
-        content_type = {
-            'pdf': 'application/pdf',
-            'txt': 'text/plain',
-            'md': 'text/markdown',
-            'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        }.get(extension, 'application/octet-stream')
-
-        await asyncio.to_thread(blob.upload_from_string, data, content_type=content_type)
-        blob.content_disposition = 'inline'
-        await asyncio.to_thread(blob.patch)
-
+        content_type = content_type_for(filename)
+        await asyncio.to_thread(get_backend().save, object_path, data, content_type)
         url = canonical_gcs_url(object_path)
-        logger.info(f"Stored imported {filename} ({len(data)} bytes) at {url}")
+        logger.info(f"Stored {filename} ({len(data)} bytes) at {url}")
         return url
     except Exception as e:
-        logger.error(f"Error storing imported {filename}: {e}", exc_info=True)
+        logger.error(f"Error storing {filename}: {e}", exc_info=True)
         return None
 
 
 def download_bytes(object_path: str):
-    """Fetch an object by its path.
+    """Fetch an object by its backend-relative path.
 
-    Took (uploader_uid, filename) before, so anything wanting to read a
-    document had to know who had uploaded it — which the worker does not, and
-    reversed out of the URL to compensate. files.file_url already carries the
-    full path, for objects under the old layout and the new one alike, which is
-    why nothing had to be moved.
+    files.file_url carries the full path, which is why nothing had to be moved
+    when storage was keyed by workspace.
     """
     if not object_path:
         return None
     try:
-        client = _gcs_client()
-        blob = client.bucket(bucket_name).blob(object_path)
-        if not blob.exists():
-            logger.warning(f"Object {object_path} not found in GCS")
+        data = get_backend().read(object_path)
+        if data is None:
+            logger.warning(f"Object {object_path} not found in storage")
             return None
-        data = blob.download_as_bytes()
-        logger.info(f"Downloaded {object_path} from GCS")
+        logger.info(f"Read {object_path} from storage")
         return data
     except Exception as e:
-        logger.error(f"Error downloading {object_path} from GCS: {e}")
+        logger.error(f"Error reading {object_path} from storage: {e}")
         return None
 
 
@@ -321,14 +244,10 @@ def delete_from_gcs(file_url: str):
         logger.warning(f"Cannot delete unrecognised file_url: {file_url}")
         return
     try:
-        blob = _gcs_client().bucket(bucket_name).blob(object_path)
-        if not blob.exists():
-            logger.warning(f"Object {object_path} not found in GCS")
-            return
-        blob.delete()
-        logger.info(f"Deleted {object_path} from GCS")
+        get_backend().delete(object_path)
+        logger.info(f"Deleted {object_path} from storage")
     except Exception as e:
-        logger.error(f"Error deleting {object_path} from GCS: {e}")
+        logger.error(f"Error deleting {object_path} from storage: {e}")
 
 
 def move_object_to_workspace(file_url: str, workspace_id: int) -> Optional[str]:
@@ -358,18 +277,12 @@ def move_object_to_workspace(file_url: str, workspace_id: int) -> Optional[str]:
         return file_url
 
     try:
-        client = _gcs_client()
-        bucket = client.bucket(bucket_name)
-        source = bucket.blob(source_path)
-        if not source.exists():
+        # The backend copies then deletes, rather than trusting a rename to be
+        # atomic. A failed delete leaves a duplicate, which is recoverable; a
+        # failed copy after a delete loses the document.
+        if not get_backend().move(source_path, target_path):
             logger.warning(f"Cannot move {source_path}: not found")
             return None
-
-        # Copy then delete, rather than trusting a rename to be atomic. A failed
-        # delete leaves a duplicate, which is recoverable; a failed copy after a
-        # delete loses the document.
-        bucket.copy_blob(source, bucket, target_path)
-        source.delete()
         logger.info(f"Moved {source_path} to {target_path}")
         return canonical_gcs_url(target_path)
     except Exception as e:
@@ -387,9 +300,9 @@ def delete_workspace_objects(workspace_id: int) -> int:
     prefix = f"workspaces/{workspace_id}/"
     deleted = 0
     try:
-        client = _gcs_client()
-        for blob in client.list_blobs(bucket_name, prefix=prefix):
-            blob.delete()
+        backend = get_backend()
+        for object_path in list(backend.list_prefix(prefix)):
+            backend.delete(object_path)
             deleted += 1
         logger.info(f"Deleted {deleted} object(s) under {prefix}")
     except Exception as e:

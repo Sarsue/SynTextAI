@@ -87,8 +87,13 @@ services:
       - ./.env.dev:/app/.env
       # Mount CA certificate for PostgreSQL SSL
       - ./api/config/ca-certificate.crt:/app/api/config/ca-certificate.crt:ro
+      # Uploaded documents, on local storage. The worker mounts the same volume
+      # at the same path, because the API writes what the worker reads.
+      - document_storage:/app/data
     environment:
       - REDIS_URL=redis://redis:6379/0
+      - STORAGE_BACKEND=local
+      - STORAGE_DIR=/app/data/files
     depends_on:
       postgres:
         condition: service_healthy
@@ -162,6 +167,8 @@ services:
       # (2026-10-15). Remove this to try the cache by hand.
       - QUERY_CACHE_TTL=0
       - REDIS_URL=redis://redis:6379/0
+      - STORAGE_BACKEND=local
+      - STORAGE_DIR=/app/data/files
       # PostgreSQL SSL cert path
       - DATABASE_SSLROOTCERT=/app/api/config/ca-certificate.crt
       # Worker-specific connection pool settings (smaller to avoid exhausting DB connections)
@@ -171,6 +178,8 @@ services:
       - ./api:/app/api
       - ./.env.dev:/app/.env
       - ./api/config/ca-certificate.crt:/app/api/config/ca-certificate.crt:ro
+      # Same document volume as the API, at the same path.
+      - document_storage:/app/data
     depends_on:
       redis:
         condition: service_healthy
@@ -246,3 +255,4 @@ networks:
 volumes:
   postgres_local_data:
   frontend_dev_node_modules:
+  document_storage:

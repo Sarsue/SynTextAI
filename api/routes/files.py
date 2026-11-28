@@ -12,8 +12,10 @@ from ..core.utils import (
     delete_from_gcs,
     generate_signed_url,
     move_object_to_workspace,
+    object_path_from_url,
     SIGNED_URL_TTL,
 )
+from ..core.storage_backends import get_backend, verify_signature, content_type_for
 import logging
 import asyncio
 
@@ -358,6 +360,46 @@ def _status_to_progress(status: Optional[str]) -> int:
     }
     return mapping.get((status or "uploaded").lower(), 0)
 
+@files_router.get("/raw/{object_path:path}")
+async def serve_stored_file(
+    object_path: str,
+    e: int = Query(..., description="Expiry, unix seconds"),
+    s: str = Query(..., description="HMAC signature"),
+):
+    """Stream a stored document to the viewer's iframe, for the local backend.
+
+    There is no login dependency here, on purpose. An iframe cannot send an
+    Authorization header, so the link itself carries the proof: an expiry and an
+    HMAC over the object path, both minted by generate_signed_url only after a
+    per-request workspace access check in get_file_access_url. Without a valid,
+    unexpired signature this returns 404, the same as a missing file, so a probe
+    cannot tell a wrong signature from a path that does not exist, and cannot
+    enumerate what is stored.
+
+    Only the local storage backend points links at this route. S3 serves its own
+    presigned URLs and never reaches here. The signature cannot be forged without
+    INTERNAL_API_SECRET, so holding the secret, not reaching this route, is what
+    access turns on.
+    """
+    if not verify_signature(object_path, e, s):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    data = await asyncio.to_thread(get_backend().read, object_path)
+    if data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    return Response(
+        content=data,
+        media_type=content_type_for(object_path),
+        headers={
+            # inline so the browser renders the PDF (and the #page=N citation
+            # anchor works) instead of downloading it.
+            "Content-Disposition": "inline",
+            # Private to this viewer and no longer than the signed link lives.
+            "Cache-Control": "private, max-age=1800",
+        },
+    )
+
 @files_router.get("/{file_id}/status", response_class=JSONResponse)
 async def get_file_status(
     file_id: int,
@@ -588,7 +630,7 @@ async def delete_file(
             # Pre-workspace rows fall back to the uploader.
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
 
-        if file_to_delete.get('file_url') and "storage.googleapis.com" in file_to_delete.get('file_url'):
+        if file_to_delete.get('file_url') and object_path_from_url(file_to_delete.get('file_url')):
              await asyncio.to_thread(delete_from_gcs, file_to_delete.get('file_url'))
 
         if not await store.file_repo.delete_file_entry(file_id):

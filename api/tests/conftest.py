@@ -264,19 +264,31 @@ async def client(store):
 # test that genuinely needs storage behaviour should fake the function it calls,
 # which is what the import and draft tests already do.
 @pytest.fixture(autouse=True)
-def _no_real_object_storage(monkeypatch):
-    from google.cloud import storage
+def _no_real_object_storage(monkeypatch, tmp_path):
+    # Storage is the local filesystem backend pointed at a throwaway directory,
+    # unique per test. Uploads, reads, moves and deletes all exercise the real
+    # backend with no network and nothing shared between tests, which is both
+    # faster and closer to production than stubbing each call site was. The old
+    # guard faked the GCS client to catch a test writing to the live bucket;
+    # there is no live bucket to protect now, only a temp dir that vanishes.
+    import api.core.storage_backends as storage_backends
 
-    def _refuse(*args, **kwargs):
+    monkeypatch.setenv("STORAGE_BACKEND", "local")
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "files"))
+    # Signing document links needs a secret; set a throwaway one so tests that
+    # open a file get a signed URL instead of None.
+    monkeypatch.setenv("INTERNAL_API_SECRET", "test-signing-secret")
+    storage_backends.reset_backend_cache()
+
+    def _no_s3(*args, **kwargs):
         raise AssertionError(
-            "This test reached real object storage. Stub the function it calls "
-            "(upload_bytes_to_gcs, upload_to_gcs, download_from_gcs, "
-            "generate_signed_url) where the module under test imported it. "
-            "See test_import_sources.py and test_generated_documents.py."
+            "A test tried to use S3 storage. Tests run on the local backend; "
+            "set STORAGE_BACKEND only inside the test that means to."
         )
 
-    monkeypatch.setattr(storage.Client, "from_service_account_json", _refuse)
-    monkeypatch.setattr(storage, "Client", _refuse)
+    monkeypatch.setattr(storage_backends, "S3StorageBackend", _no_s3)
+    yield
+    storage_backends.reset_backend_cache()
 
 
 
