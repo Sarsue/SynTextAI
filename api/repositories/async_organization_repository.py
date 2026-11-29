@@ -95,6 +95,51 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
                 )
                 return False
 
+    async def set_stripe_ids(
+        self,
+        organization_id: int,
+        stripe_customer_id: Optional[str],
+        stripe_subscription_id: Optional[str],
+    ) -> bool:
+        """Record the Stripe customer and subscription behind a tenant, so a
+        later lifecycle webhook can find this org by its customer id."""
+        async with self.get_async_session() as session:
+            try:
+                org = await session.get(Organization, organization_id)
+                if not org:
+                    return False
+                org.stripe_customer_id = stripe_customer_id
+                org.stripe_subscription_id = stripe_subscription_id
+                await session.commit()
+                return True
+            except Exception as e:
+                await session.rollback()
+                logger.error(
+                    "Error setting stripe ids on organization %s: %s",
+                    organization_id,
+                    e,
+                    exc_info=True,
+                )
+                return False
+
+    async def get_org_id_by_stripe_customer(self, stripe_customer_id: str) -> Optional[int]:
+        """The organization a Stripe customer belongs to, or None.
+
+        Keyed by customer id, which a subscription webhook always carries. One
+        customer maps to one org here, because the hosted flow creates exactly
+        one org per checkout.
+        """
+        if not stripe_customer_id:
+            return None
+        async with self.get_async_session() as session:
+            return (
+                await session.execute(
+                    select(Organization.id).where(
+                        Organization.stripe_customer_id == stripe_customer_id
+                    )
+                )
+            ).scalars().first()
+
     async def delete_organization(self, organization_id: int) -> bool:
         """Delete an organization and everything cascading from it."""
         async with self.get_async_session() as session:

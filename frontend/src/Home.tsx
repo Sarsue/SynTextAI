@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import './Home.css';
@@ -6,6 +6,7 @@ import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { billingEnabled, startCheckout } from './api';
 
 interface Vertical {
     id: string;
@@ -143,6 +144,25 @@ const Home: React.FC = () => {
     const posthog = usePostHog();
     const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
     const [activeVertical, setActiveVertical] = useState<string>(verticals[0].id);
+
+    // On the hosted deployment the server has Stripe configured, so the second
+    // door is a real Subscribe button. On a self-hosted install it is off, and
+    // that door stays a link to talk to us. One codebase, decided at runtime.
+    const [canSubscribe, setCanSubscribe] = useState(false);
+    useEffect(() => {
+        billingEnabled().then(setCanSubscribe).catch(() => setCanSubscribe(false));
+    }, []);
+
+    const onSubscribe = async () => {
+        posthog.capture('homepage_subscribe_click');
+        try {
+            const url = await startCheckout();
+            window.location.href = url;
+        } catch {
+            // Fall back to the human path if checkout cannot start.
+            window.location.href = 'https://osas-inc.com';
+        }
+    };
 
     const vertical = verticals.find(v => v.id === activeVertical)!;
 
@@ -418,13 +438,19 @@ const Home: React.FC = () => {
                 money route these two audiences deliberately. */}
             <section className="home-section">
                 <h2 className="home-section-heading">Or have us run it for you</h2>
-                <p className="home-section-sub">No server to manage, no setup to learn. We install Syntext on infrastructure you own, load it with your documents, secure it, and keep it running. You just use it.</p>
+                <p className="home-section-sub">No server to manage, no setup to learn. We run Syntext for you, you sign up and start using it, and your documents stay on infrastructure you own. Cancel anytime.</p>
                 <div className="home-actions">
-                    <Button asChild className="home-btn-primary home-btn-lg">
-                        <a href="https://osas-inc.com" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_consulting_click', { location: 'second_door' })}>
-                            Have us set it up
-                        </a>
-                    </Button>
+                    {canSubscribe ? (
+                        <Button className="home-btn-primary home-btn-lg" onClick={onSubscribe}>
+                            Subscribe and start
+                        </Button>
+                    ) : (
+                        <Button asChild className="home-btn-primary home-btn-lg">
+                            <a href="https://osas-inc.com" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_consulting_click', { location: 'second_door' })}>
+                                Have us set it up
+                            </a>
+                        </Button>
+                    )}
                 </div>
                 <p className="home-footnote">
                     The software stays free and yours. You are paying for the setup and the

@@ -91,3 +91,37 @@ export async function resetPassword(token: string, password: string): Promise<vo
     });
     if (!res.ok) throw new Error(await detail(res, 'Could not reset your password.'));
 }
+
+// ─── Hosted billing (off unless the server has Stripe configured) ────────────
+
+export async function billingEnabled(): Promise<boolean> {
+    try {
+        const res = await apiFetch('/api/v1/billing/config');
+        if (!res.ok) return false;
+        return Boolean((await res.json()).enabled);
+    } catch {
+        return false;
+    }
+}
+
+export async function startCheckout(email?: string): Promise<string> {
+    const res = await apiFetch('/api/v1/billing/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ email: email ?? null }),
+    });
+    if (!res.ok) throw new Error(await detail(res, 'Could not start checkout.'));
+    return (await res.json()).url as string;
+}
+
+export interface ActivationInfo {
+    email: string;
+    set_password_token: string;
+}
+
+export async function provisionCheckout(sessionId: string): Promise<ActivationInfo> {
+    const res = await apiFetch(
+        `/api/v1/billing/provision?session_id=${encodeURIComponent(sessionId)}`
+    );
+    if (!res.ok) throw new Error(await detail(res, 'Could not finish setting up your account.'));
+    return res.json();
+}

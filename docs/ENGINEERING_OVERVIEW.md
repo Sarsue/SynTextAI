@@ -119,6 +119,46 @@ list) by hand, for example `docker compose exec`. create-customer reuses the
 real signup flow, so a customer made there is indistinguishable from one who
 signed up. Tests: `test_org_suspension.py`.
 
+### Automated onboarding (hosted, optional)
+
+Self-serve signup and payment for syntextai.com, added 2026-11-30. It is the
+"optional module gated on Stripe keys" described above, now built. Off unless
+STRIPE_SECRET is set, so a self-hosted install never sees it.
+
+The flow, points at the access switch, carries no billing model:
+
+- A **Subscribe** button on the homepage (shown only when `/api/v1/billing/config`
+  reports enabled) opens a Stripe **Checkout** session (`core/billing.py`,
+  `routes/billing.py` POST /checkout) and sends the browser to Stripe's own page.
+  No card touches the app.
+- Stripe redirects back to **/activate** (frontend `Activate.tsx`), which calls
+  GET /billing/provision with the Checkout session id. The server verifies the
+  session with Stripe, creates (idempotently) the org and owner account, records
+  the Stripe customer/subscription id on the org (migration
+  20261130_org_stripe_ids), marks it active, and returns a one-time token. The
+  page sets the password through the existing /auth/password/reset and signs in.
+- POST /billing/webhook verifies Stripe's signature and follows the subscription:
+  `checkout.session.completed` provisions (backup for the activate page);
+  `customer.subscription.updated/deleted` suspends or resumes the org via the
+  same status switch, using the subscription's own status as authoritative
+  (active/trialing = resume, anything else = suspend). It never 500s on a handled
+  event, so Stripe does not retry-storm.
+
+Reused from the removed billing code (git `7f8d274^:api/routes/subscriptions.py`):
+the webhook signature-verification and never-fail discipline, and the tolerant
+field reader (`billing.read`, because Stripe objects break `.get`). NOT reused:
+the subscriptions/card_details tables, per-seat plans, and 3D Secure card
+collection. Checkout handles SCA itself, so none of that is needed.
+
+Env: STRIPE_SECRET, STRIPE_PRICE_ID (falls back to the old STRIPE_PRICE_ID_STARTER),
+STRIPE_WEBHOOK_SECRET (falls back to the old STRIPE_ENDPOINT_SECRET). The `stripe`
+package is back in requirements but imported lazily, so a self-host build that
+never configures it need not install it. Tests: `test_billing.py` (9), with only
+the Stripe boundary mocked so provisioning, the token, and the switch run for
+real. Verified live against the dev test keys that /checkout creates a real
+`cs_test_...` session; the full card-payment and webhook callback need Stripe
+test keys plus the Stripe CLI to forward webhooks to localhost.
+
 Why not bring back billing: the old Stripe/subscription code was removed in the
 pivot and is not coming back. The hosted model is "we add you, you pay us by
 invoice, we suspend you if you stop", which needs an access switch, not a meter.

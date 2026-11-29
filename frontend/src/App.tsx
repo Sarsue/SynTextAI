@@ -6,6 +6,7 @@ import Connect from './Connect';
 import Auth, { AuthRef } from './Auth';
 import SignUp from './SignUp';
 import Welcome from './Welcome';
+import Activate from './Activate';
 import ChatApp from './components/ChatApp';
 import SettingsPage from './components/SettingsPage';
 import AcceptInvite from './components/AcceptInvite';
@@ -57,6 +58,7 @@ const App: React.FC = () => {
                             this work with the AI we already use" for somebody
                             who has not signed up yet. */}
                         <Route path="/connect" element={<Connect />} />
+                        <Route path="/activate" element={<Activate />} />
                         <Route path="/login" element={<Auth ref={authRef} />} />
                         {/* Its own route, not a mode on the sign-in page.
                             Signing in enters a company you belong to; signing

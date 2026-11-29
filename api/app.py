@@ -302,6 +302,7 @@ from .routes.histories import histories_router
 from .routes.messages import messages_router
 from .routes.users import users_router
 from .routes.auth import auth_router
+from .routes.billing import billing_router
 from .routes.internal import router as internal_router  # ⬅️ Add internal router
 from .routes.search import search_router
 from .routes.workspaces import workspaces_router
@@ -317,6 +318,7 @@ app.include_router(histories_router)
 app.include_router(messages_router)
 app.include_router(users_router)
 app.include_router(auth_router)
+app.include_router(billing_router)
 app.include_router(internal_router, prefix="/api/v1/internal")  # ⬅️ Include internal router
 # Finding a passage, as opposed to being told an answer. Carries its own
 # prefix, like files/histories/messages, so nothing is added here.
