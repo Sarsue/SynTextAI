@@ -106,7 +106,7 @@ const faqs = [
     },
     {
         q: 'What file types do you support?',
-        a: 'PDF, Word (.docx), text and Markdown. Drag them in, or import them straight from Google Drive without downloading anything first. Anything Syntext writes comes back out as Word or PDF.',
+        a: 'PDF, Word (.docx), text and Markdown. Drag them in. Anything Syntext writes comes back out as Word or PDF.',
     },
     {
         q: 'Can it write documents, or only answer questions?',
@@ -130,11 +130,11 @@ const faqs = [
     },
     {
         q: 'Is my data private?',
-        a: 'Your documents are only accessible to your workspace. We do not use your documents to train AI models.',
+        a: 'You run Syntext on your own server, so your documents stay on your own infrastructure. It does not phone home, and we never see your data. Inside an install, documents are only accessible to your workspace.',
     },
     {
-        q: 'Can I try before committing?',
-        a: 'Get in touch and we will set you up with a working workspace on your own documents for a limited time. No card, no setup on your end.',
+        q: 'What does it cost?',
+        a: 'Syntext is free and open source under the Apache-2.0 license. You run it on your own server, so the only costs are your own hosting and whichever language-model provider you point it at. Want help getting it set up? Osas Inc offers setup and support.',
     },
 ];
 
@@ -150,7 +150,7 @@ const Home: React.FC = () => {
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
                 <title>Syntext AI: Instant answers from your company documents</title>
-                <meta name="description" content="Upload your SOPs, policies and manuals. Your staff gets instant cited answers, and Syntext writes the documents you are missing from the same material." />
+                <meta name="description" content="Free, open source, self-hosted document Q&A. Upload your manuals and policies and your team gets answers cited to the page, all running on your own server." />
             </Helmet>
 
             {/* Header */}
@@ -170,13 +170,13 @@ const Home: React.FC = () => {
 
             {/* Hero */}
             <section className="home-hero">
-                <p className="home-label">AI assistant for small business teams</p>
+                <p className="home-label">Free, open source, self-hosted</p>
                 <h1 className="home-headline">
                     Your documents.<br />Your team's answers.
                 </h1>
                 <p className="home-subtext">
-                    Upload your SOPs and policies. Staff get cited answers in seconds.<br />
-                    Need a document you never wrote? It writes that too.
+                    Upload your manuals and policies. Everyone gets answers cited to the page.<br />
+                    Free and open source, running on your own server.
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
@@ -185,37 +185,18 @@ const Home: React.FC = () => {
                         </Link>
                     </Button>
                     <Button asChild variant="outline" className="home-btn-ghost home-btn-lg">
-                        <a href="mailto:osas@osas-inc.com?subject=Syntext%20AI%20demo%20request" onClick={() => posthog.capture('homepage_demo_click')}>
-                            Want a demo? Contact us
+                        <a href="https://github.com/Sarsue/SynTextAI" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click')}>
+                            View on GitHub
                         </a>
                     </Button>
                 </div>
-                {/* The price is stated, not whispered. Guru and Glean cannot
-                    put a number on a page, because enterprise sales will not
-                    let them: every visitor has to talk to somebody first. A
-                    number and a sign-up button is the one thing this product
-                    can do that they structurally cannot, and it spent its first
-                    year set in 10px grey under the buttons.
-
-                    It is, in fact, required. The trial was dropped rather than
-                    built, so signing up takes a card and an organization with
-                    no subscription is entitled to nothing. Promising otherwise
-                    sold the one thing the product does not do, and the person
-                    who believed it found out at the payment form. */}
-                {/* A price in the hero, because Guru and Glean cannot put one on a
-                    page at all and making somebody scroll past four sections to
-                    learn the cost throws that away.
-
-                    But not a giant $99 shouting "the whole practice". There are
-                    two plans and $99 covers ten seats, so a twenty-five person
-                    practice read the hero, scrolled to the cards, and found
-                    $249: a small broken promise discovered at the exact moment
-                    they were deciding. The cards carry the detail; this says
-                    enough to know it is affordable and nothing it has to walk
-                    back. */}
+                {/* No price: SyntextAI is free and open source. An organization
+                    runs it on its own server; there is nothing to buy here. */}
                 <p className="home-price">
-                    <strong>$99 a month</strong> for 10 people, then $9 each.
-                    <span className="home-price-meta">Cancel anytime.</span>
+                    <strong>Free and open source.</strong> Run it on your own server.
+                    <span className="home-price-meta">
+                        Apache-2.0 licensed. Read every line of the code, and your documents never leave your walls.
+                    </span>
                 </p>
 
                 {/* One line, where the objection actually lands. "We already use
@@ -257,7 +238,7 @@ const Home: React.FC = () => {
                 <h2 className="home-section-heading">How it works</h2>
                 <div className="home-steps">
                     {[
-                        { n: '01', title: 'Bring your documents', body: 'Import straight from Google Drive, or drag in PDFs and Word files. Your SOPs, policy manuals and handbooks.' },
+                        { n: '01', title: 'Bring your documents', body: 'Drag in your PDFs and Word files. Your SOPs, policy manuals and handbooks.' },
                         { n: '02', title: 'Invite your staff', body: 'Add team members by email. They get access immediately, no training required.' },
                         { n: '03', title: 'Staff get cited answers', body: 'Your team asks questions in plain English and gets answers with direct links to the source.' },
                         { n: '04', title: 'Ask for the ones you are missing', body: 'Describe a checklist or an SOP and Syntext writes it from your own documents. Edit it, download it as Word or PDF, and add it back when you are happy with it.' },
@@ -398,55 +379,56 @@ const Home: React.FC = () => {
 
             <div className="home-divider" />
 
-            {/* Pricing */}
+            {/* Run it yourself */}
             <section className="home-section">
-                <h2 className="home-section-heading">Pricing</h2>
-                <p className="home-section-sub">One price per company. Seats included, then pay only for who you add.</p>
-                <div className="home-pricing">
-                    <div className="home-plan">
-                        <div className="home-plan-name">Starter</div>
-                        <div className="home-plan-price">$99<span className="home-plan-period">/mo</span></div>
-                        <ul className="home-plan-features">
-                            <li>10 seats included, then $9 each</li>
-                            <li>Unlimited documents</li>
-                            <li>Cited answers</li>
-                            <li>Written documents, exported to Word or PDF</li>
-                            <li>PDF and Word in, or import from Google Drive</li>
-                            <li>Email support</li>
-                        </ul>
-                        <Button asChild variant="outline" className="home-btn-outline">
-                            <Link to="/signup" onClick={() => posthog.capture('homepage_pricing_click', { plan: 'starter' })}>
-                                Get started
-                            </Link>
-                        </Button>
+                <h2 className="home-section-heading">Run it yourself</h2>
+                <p className="home-section-sub">Syntext is free and open source. Your organization runs it on its own server, so your documents never leave your infrastructure.</p>
+                <div className="home-steps">
+                    <div className="home-step">
+                        <span className="home-step-n">01</span>
+                        <h3 className="home-step-title">Clone and configure</h3>
+                        <p className="home-step-body">Pull the repository, copy the example settings, and set a few values: a database password, a secret key, and your language-model provider's key.</p>
                     </div>
-                    <div className="home-plan home-plan--featured">
-                        <div className="home-plan-badge">Most popular</div>
-                        <div className="home-plan-name">Business</div>
-                        <div className="home-plan-price">$249<span className="home-plan-period">/mo</span></div>
-                        <ul className="home-plan-features">
-                            <li>30 seats included, then $7 each</li>
-                            <li>Unlimited documents</li>
-                            <li>Cited answers</li>
-                            <li>Written documents, exported to Word or PDF</li>
-                            <li>PDF and Word in, or import from Google Drive</li>
-                            <li>Priority support</li>
-                            <li>Onboarding call included</li>
-                        </ul>
-                        <Button asChild className="home-btn-primary">
-                            <Link to="/signup" onClick={() => posthog.capture('homepage_pricing_click', { plan: 'business' })}>
-                                Get started
-                            </Link>
-                        </Button>
+                    <div className="home-step">
+                        <span className="home-step-n">02</span>
+                        <h3 className="home-step-title">One command</h3>
+                        <p className="home-step-body">Bring it up with Docker Compose. It builds the app, runs the database, and serves everything on one port. No Google, no Stripe, no outside accounts.</p>
+                    </div>
+                    <div className="home-step">
+                        <span className="home-step-n">03</span>
+                        <h3 className="home-step-title">Register and invite</h3>
+                        <p className="home-step-body">Open it in a browser, create the first account, and invite your team by email. Everything stays on your server.</p>
                     </div>
                 </div>
+                <div className="home-actions">
+                    <Button asChild className="home-btn-primary home-btn-lg">
+                        <a href="https://github.com/Sarsue/SynTextAI" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click', { location: 'selfhost' })}>
+                            Get it on GitHub
+                        </a>
+                    </Button>
+                </div>
                 <p className="home-footnote">
-                    Payments are securely handled by Stripe. Add a card and you're in, no setup call required.
-                    Seats are added as you invite people and removed the moment you remove them.
-                    Want to see it on your own documents first?{' '}
-                    <a href="mailto:osas@osas-inc.com?subject=Syntext%20AI%20demo%20request" onClick={() => posthog.capture('homepage_demo_click', { location: 'pricing' })}>
-                        Reach out to us
-                    </a>.
+                    Apache-2.0 licensed, so you can use, modify and run it however you like.
+                </p>
+            </section>
+
+            {/* Second door: the people who do not want to run a server. This is
+                the business. It reads as an equal choice to self-hosting, not a
+                footnote, because the open-source companies that actually make
+                money route these two audiences deliberately. */}
+            <section className="home-section">
+                <h2 className="home-section-heading">Or have us run it for you</h2>
+                <p className="home-section-sub">No server to manage, no setup to learn. We install Syntext on infrastructure you own, load it with your documents, secure it, and keep it running. You just use it.</p>
+                <div className="home-actions">
+                    <Button asChild className="home-btn-primary home-btn-lg">
+                        <a href="https://osas-inc.com" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_consulting_click', { location: 'second_door' })}>
+                            Have us set it up
+                        </a>
+                    </Button>
+                </div>
+                <p className="home-footnote">
+                    The software stays free and yours. You are paying for the setup and the
+                    peace of mind, not for the right to use it.
                 </p>
             </section>
 
@@ -463,8 +445,9 @@ const Home: React.FC = () => {
                         contract. A twelve person practice is never getting either.
                     </p>
                     <p>
-                        So it is $99, you sign up with a card, and it works on the files you
-                        already have. Email me and I will set it up on your own documents.
+                        So I made Syntext free and open source. You run it on your own
+                        server, it works on the files you already have, and nobody sends you
+                        a bill. Email me and I will help you set it up.
                     </p>
                     <p className="home-note-sign">
                         Osas Igbinedion, who builds it and answers the email<br />
