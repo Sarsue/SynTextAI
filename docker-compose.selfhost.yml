@@ -1,0 +1,147 @@
+# Self-hosting SyntextAI. One file, one `docker compose up`.
+#
+# What this runs:
+#   postgres   PostgreSQL with the pgvector extension (stores everything)
+#   redis      the notification bus between the app and the worker
+#   migrate    a one-shot step that brings the database schema up to date
+#   app        the API and the web UI, on port 3000
+#   worker     processes uploaded documents in the background
+#
+# Everything is built from this repository; there is no image to pull.
+#
+# Quick start:
+#   1. cp env.example .env   and fill in the required values (see README.md)
+#   2. docker compose -f docker-compose.selfhost.yml up -d --build
+#   3. open http://localhost:3000 and register the first account
+#
+# Your documents live in the `document_storage` volume and your data in
+# `postgres_data`. Back up those two volumes and you have backed up the install.
+
+name: syntextai
+
+# Database, Redis and storage settings shared by the app, the worker and the
+# migration step. These override anything of the same name in .env, so the three
+# always agree on where the database is.
+x-service-env: &service-env
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  DATABASE_SSLMODE: disable
+  DATABASE_NAME: ${DATABASE_NAME:-syntextai}
+  DATABASE_USER: ${DATABASE_USER:-syntext}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+  REDIS_URL: redis://redis:6379/0
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+  STORAGE_DIR: /app/data/files
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-syntextai}
+      POSTGRES_USER: ${DATABASE_USER:-syntext}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-syntext} -d ${DATABASE_NAME:-syntextai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks: [syntextai]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [syntextai]
+
+  # Builds the one image the app and worker share, then brings the schema up to
+  # date and exits. The app waits for this to finish, so it never serves against
+  # an out-of-date database.
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: syntextai:local
+    working_dir: /app/api
+    command: ["alembic", "upgrade", "head"]
+    env_file: [.env]
+    environment: *service-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [syntextai]
+
+  app:
+    image: syntextai:local
+    pull_policy: never
+    command: ["python", "-m", "uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "3000"]
+    env_file: [.env]
+    environment: *service-env
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - document_storage:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [syntextai]
+
+  worker:
+    image: syntextai:local
+    pull_policy: never
+    command: ["python", "-m", "api.workers.worker"]
+    env_file: [.env]
+    environment:
+      <<: *service-env
+      # Reach the app by service name for the internal notification callback.
+      API_BASE_URL: http://app:3000
+      # One document at a time: Docling holds its models in the process and peaks
+      # near 3GB on a manual with tables, so raise this only with the memory to
+      # match.
+      INGEST_CONCURRENCY: "1"
+      QUERY_CONCURRENCY: "4"
+    volumes:
+      - document_storage:/app/data
+    # The shared image's healthcheck probes port 3000, which the worker does not
+    # serve; assert liveness from the heartbeat file it writes instead.
+    healthcheck:
+      test: ["CMD-SHELL", "test $(( $(date +%s) - $(cat /tmp/worker_heartbeat 2>/dev/null || echo 0) )) -lt 180"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [syntextai]
+
+networks:
+  syntextai:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  document_storage:
