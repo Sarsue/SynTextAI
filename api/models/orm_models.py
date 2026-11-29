@@ -58,6 +58,15 @@ class Organization(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=datetime.utcnow)
 
+    # Whether this tenant may be used at all. "active" is everyone by default, so
+    # a self-hosted install and every existing org are untouched. "suspended" is
+    # the lever for the hosted service: a customer who stops paying is set
+    # suspended, which blocks sign-in for everyone in the org on their next
+    # request while leaving all their data in place, and is reversed by setting
+    # it back to "active". This is access control, not billing: no plan, no
+    # meter, no money handled here. Collecting payment lives outside the app.
+    status = Column(String, nullable=False, server_default="active")
+
     # passive_deletes lets Postgres' ON DELETE CASCADE do the work. Without it
     # SQLAlchemy tries to NULL the child foreign keys first, which fails against
     # the NOT NULL constraint on workspaces.organization_id and silently aborts

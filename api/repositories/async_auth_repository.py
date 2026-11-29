@@ -13,7 +13,13 @@ import logging
 from sqlalchemy import select, update, delete
 
 from .async_base_repository import AsyncBaseRepository
-from ..models.orm_models import User, UserSession, PasswordResetToken
+from ..models.orm_models import (
+    User,
+    UserSession,
+    PasswordResetToken,
+    Organization,
+    OrganizationMember,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +58,27 @@ class AsyncAuthRepository(AsyncBaseRepository):
                 "password_hash": row.password_hash,
             }
 
+    async def has_active_organization(self, user_id: int) -> bool:
+        """Whether the account belongs to at least one active organization.
+
+        The same question resolve_session answers per request, exposed on its own
+        for the login route, which has no session yet when it needs to decide
+        whether to let a correct password through or tell the person they are
+        paused.
+        """
+        async with self.get_async_session() as session:
+            found = (
+                await session.execute(
+                    select(OrganizationMember.id)
+                    .join(Organization, Organization.id == OrganizationMember.organization_id)
+                    .where(
+                        OrganizationMember.user_id == user_id,
+                        Organization.status == "active",
+                    )
+                )
+            ).first()
+            return found is not None
+
     async def set_password_hash(self, user_id: int, password_hash: str) -> None:
         async with self.get_async_session() as session:
             await session.execute(
@@ -74,32 +101,52 @@ class AsyncAuthRepository(AsyncBaseRepository):
     async def resolve_session(self, token_hash: str, ttl: timedelta) -> Optional[Dict[str, Any]]:
         """The account behind a live session, or None.
 
-        Returns {id, email, username} in one round trip, because every
-        authenticated request needs the email and name and a second query per
-        request is wasteful. Expired rows resolve to None (ignored, not relied on
-        to be swept). A live session has its life slid forward and last_used
-        stamped, throttled so an active user does not write a row on every
-        request.
+        Returns {id, email, username, suspended} in one round trip, because
+        every authenticated request needs the email and name and a second query
+        per request is wasteful. "suspended" is True when the account has no
+        active organization, which is how the hosted service revokes a customer:
+        the organization is set suspended and the next request this session makes
+        is refused. It rides the same query as a correlated EXISTS, so it adds no
+        round trip. Expired rows resolve to None (ignored, not relied on to be
+        swept). A live session has its life slid forward and last_used stamped,
+        throttled so an active user does not write a row on every request.
         """
         now = _now()
+        # True when this account belongs to at least one organization that is
+        # still active. Everyone normally owns one, so this is True by default;
+        # it goes False only once every org the person is in has been suspended.
+        has_active_org = (
+            select(OrganizationMember.id)
+            .join(Organization, Organization.id == OrganizationMember.organization_id)
+            .where(
+                OrganizationMember.user_id == UserSession.user_id,
+                Organization.status == "active",
+            )
+            .exists()
+        )
         async with self.get_async_session() as session:
             result = (
                 await session.execute(
-                    select(UserSession, User)
+                    select(UserSession, User, has_active_org.label("has_active_org"))
                     .join(User, User.id == UserSession.user_id)
                     .where(UserSession.token_hash == token_hash)
                 )
             ).first()
             if not result:
                 return None
-            row, user = result
+            row, user, active_org = result
             if row.expires_at <= now:
                 return None
             if row.last_used_at is None or (now - row.last_used_at) > _REFRESH_RESOLUTION:
                 row.last_used_at = now
                 row.expires_at = now + ttl
                 await session.commit()
-            return {"id": user.id, "email": user.email, "username": user.username}
+            return {
+                "id": user.id,
+                "email": user.email,
+                "username": user.username,
+                "suspended": not bool(active_org),
+            }
 
     async def revoke_session(self, token_hash: str) -> None:
         async with self.get_async_session() as session:

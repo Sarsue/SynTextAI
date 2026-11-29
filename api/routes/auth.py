@@ -19,6 +19,7 @@ routes/users.py, so a locally-registered account is indistinguishable from the
 Firebase-era ones everywhere downstream.
 """
 import logging
+import os
 import re
 import secrets
 from datetime import timedelta
@@ -51,6 +52,19 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # for an unknown email takes about as long as one for a real account and does
 # not become a timing oracle for which emails are registered.
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+
+
+def _open_registration() -> bool:
+    """Whether anyone may create an account, or only invited people.
+
+    On ("true", the default) is the self-hosted posture: a fresh install lets
+    the first person sign up and own it, exactly as before. Off is the hosted
+    service: an account exists only once an operator creates it or invites the
+    address, so strangers cannot sign themselves up for something they have not
+    arranged to pay for. Read per request so flipping the env var needs no
+    redeploy of code, only a restart.
+    """
+    return (os.getenv("OPEN_REGISTRATION", "true").strip().lower() != "false")
 
 
 def _normalize_email(email: str) -> str:
@@ -96,6 +110,16 @@ async def register(
     rejection = password_rejection(body.password)
     if rejection:
         raise HTTPException(status_code=400, detail=rejection)
+
+    # Invite-only mode (the hosted service): a stranger with no pending invite is
+    # refused before any account or organization is made. An invited colleague
+    # still gets through, because the invite is their arrangement to be here.
+    # Self-hosted installs leave OPEN_REGISTRATION on and never reach this.
+    if not _open_registration() and not await store.workspace_repo.has_pending_invite(email):
+        raise HTTPException(
+            status_code=403,
+            detail="Registration is by invitation only. Contact your administrator.",
+        )
 
     # Registration is the one endpoint that reveals an email is taken, because a
     # person must know their sign-up did not create an account. Login and reset
@@ -149,6 +173,16 @@ async def login(
 
     if new_hash:
         await store.auth_repo.set_password_hash(account["id"], new_hash)
+
+    # The password was right, so telling this person their account is paused
+    # leaks nothing to a stranger (a stranger never gets here). Refusing at the
+    # door is kinder than handing them a session that is then refused on every
+    # request. Same check the per-request path makes.
+    if not await store.auth_repo.has_active_organization(account["id"]):
+        raise HTTPException(
+            status_code=403,
+            detail="This account is paused. Contact support to restore access.",
+        )
 
     await _open_session(store, response, account["id"])
     logger.info("Signed in user %s", account["id"])

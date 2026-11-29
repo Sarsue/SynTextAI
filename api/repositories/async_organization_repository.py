@@ -66,6 +66,35 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
                 logger.error(f"Error renaming organization {organization_id}: {e}", exc_info=True)
                 return False
 
+    async def set_status(self, organization_id: int, status: str) -> bool:
+        """Set a tenant to "active" or "suspended". Caller authorizes.
+
+        Suspended blocks sign-in for every member of the org on their next
+        request (the check is live in resolve_session), while leaving all of the
+        org's data in place. Setting it back to "active" restores access with
+        nothing lost. This is the whole access switch for the hosted service.
+        """
+        if status not in ("active", "suspended"):
+            raise ValueError(f"Unknown organization status: {status!r}")
+        async with self.get_async_session() as session:
+            try:
+                org = await session.get(Organization, organization_id)
+                if not org:
+                    return False
+                org.status = status
+                await session.commit()
+                logger.info("Set organization %s status to %s", organization_id, status)
+                return True
+            except Exception as e:
+                await session.rollback()
+                logger.error(
+                    "Error setting organization %s status: %s",
+                    organization_id,
+                    e,
+                    exc_info=True,
+                )
+                return False
+
     async def delete_organization(self, organization_id: int) -> bool:
         """Delete an organization and everything cascading from it."""
         async with self.get_async_session() as session:
@@ -81,6 +110,41 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
                 await session.rollback()
                 logger.error(f"Error deleting organization {organization_id}: {e}", exc_info=True)
                 return False
+
+    async def list_organizations(self) -> List[Dict[str, Any]]:
+        """Every tenant with its status and member count, for the admin CLI.
+
+        Small-scale on purpose: this is an operator command run by hand, not a
+        request path, so a per-row count is fine.
+        """
+        async with self.get_async_session() as session:
+            try:
+                rows = (
+                    await session.execute(
+                        select(Organization).order_by(Organization.id)
+                    )
+                ).scalars().all()
+                out: List[Dict[str, Any]] = []
+                for org in rows:
+                    count = (
+                        await session.execute(
+                            select(func.count(OrganizationMember.id)).where(
+                                OrganizationMember.organization_id == org.id
+                            )
+                        )
+                    ).scalar_one()
+                    out.append(
+                        {
+                            "organization_id": org.id,
+                            "name": org.name,
+                            "status": org.status,
+                            "members": count,
+                        }
+                    )
+                return out
+            except Exception as e:
+                logger.error("Error listing organizations: %s", e, exc_info=True)
+                return []
 
     async def get_memberships(self, user_id: int) -> List[Dict[str, Any]]:
         """Every organization this user belongs to, with their role in each."""

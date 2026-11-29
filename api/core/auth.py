@@ -78,6 +78,10 @@ async def _session_user(
             "name": account["username"],
             "user_id": str(account["id"]),
         },
+        # True when every organization this account belongs to is suspended. The
+        # session itself is still valid; access is withheld at the org level, so
+        # resuming the org restores the person with nothing lost.
+        "suspended": bool(account.get("suspended")),
     }
 
 
@@ -97,6 +101,17 @@ async def authenticate_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized"
         )
+    if user.get("suspended"):
+        # The session is real, so this is 403 (known, not allowed) rather than
+        # 401 (unknown). Checked on every request, so suspending an organization
+        # takes hold on the member's very next click, and resuming it lets them
+        # straight back in. The message is the one a paused customer should see.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is paused. Contact support to restore access.",
+        )
+    # Downstream call sites read {"user_id", "user_info"}; "suspended" is only
+    # consulted here, but leaving it on the dict is harmless and self-documenting.
     return user
 
 
@@ -178,6 +193,14 @@ async def _resolve_session_principal(
     user = await _session_user(session_cookie, store)
     if user is None:
         raise _unauthorized()
+    if user.get("suspended"):
+        # Same rule as the site's own door in authenticate_user: a suspended
+        # organization withholds the cookie path too, so a paused customer
+        # cannot hold open or reopen a WebSocket.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is paused. Contact support to restore access.",
+        )
     return Principal(
         user_id=user["user_id"],
         user_info=user["user_info"],

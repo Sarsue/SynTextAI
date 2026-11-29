@@ -785,6 +785,28 @@ class AsyncWorkspaceRepository(AsyncBaseRepository):
                 logger.error(f"Error fetching invite by token: {e}", exc_info=True)
                 return None
 
+    async def has_pending_invite(self, email: str) -> bool:
+        """Whether an unexpired invite is waiting for this address.
+
+        Read-only companion to accept_pending_invites_for_email. Used by the
+        register route when registration is invite-only: a stranger with no
+        invite is refused before any account is made, while an invited colleague
+        still gets in.
+        """
+        if not email:
+            return False
+        async with self.get_async_session() as session:
+            found = (
+                await session.execute(
+                    select(WorkspaceInvite.id).where(
+                        func.lower(WorkspaceInvite.email) == email.strip().lower(),
+                        WorkspaceInvite.status == "pending",
+                        WorkspaceInvite.expires_at > datetime.utcnow(),
+                    )
+                )
+            ).first()
+            return found is not None
+
     async def accept_pending_invites_for_email(self, user_id: int, email: str) -> List[int]:
         """Accept every unexpired invite waiting for this address.
 

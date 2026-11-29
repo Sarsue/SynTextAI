@@ -91,6 +91,40 @@ Tests run against a real Postgres, in their own database:
 docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cacheprovider --rootdir /app -o asyncio_mode=auto -o asyncio_default_test_loop_scope=session -o asyncio_default_fixture_loop_scope=session
 ```
 
+## Accounts and the access switch
+
+One codebase serves both the free self-hosters and the paid hosted service at
+syntextai.com. The difference is configuration, not a fork, and there is no
+payment code in the app at all (collecting money happens in Stripe, outside it).
+
+Two levers, added 2026-11-29:
+
+- **Organization status** (`organizations.status`, "active" or "suspended",
+  default active). Suspended blocks sign-in for everyone in the org, checked live
+  on every request in `resolve_session` (one correlated EXISTS, no extra round
+  trip) and enforced in `core/auth.py` (`authenticate_user` and
+  `_resolve_session_principal`) and at the login door (`routes/auth.py`). The
+  block is 403 "This account is paused", distinct from 401 signed-out, and the
+  login helper surfaces it on the sign-in screen with no frontend change. Data is
+  untouched, so resume restores the customer exactly where they were. This is the
+  revoke lever for a customer who stops paying.
+- **OPEN_REGISTRATION** (env, default "true"). On is the self-hosted posture:
+  anyone signs up. "false" is invite-only for the hosted service: `/register`
+  refuses an address with no pending invite (`workspace_repo.has_pending_invite`),
+  so nobody signs themselves up for a paid instance, while invited colleagues
+  still get in.
+
+The operator runs `api/scripts/admin.py` (create-customer, suspend, resume,
+list) by hand, for example `docker compose exec`. create-customer reuses the
+real signup flow, so a customer made there is indistinguishable from one who
+signed up. Tests: `test_org_suspension.py`.
+
+Why not bring back billing: the old Stripe/subscription code was removed in the
+pivot and is not coming back. The hosted model is "we add you, you pay us by
+invoice, we suspend you if you stop", which needs an access switch, not a meter.
+Self-serve in-app checkout, if ever wanted, is an optional module gated on Stripe
+keys in the same repo, off by default, not a second codebase.
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and
