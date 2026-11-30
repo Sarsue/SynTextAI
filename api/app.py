@@ -51,7 +51,7 @@ async def add_coop_coep_headers(request: Request, call_next):
 # outside it are a bit.ly link href, schema.org inside a JSON-LD block, and
 # syntextai.com itself, none of which is a resource load.
 #
-# What is NOT verified: the signed-in paths. Stripe checkout, the Drive picker
+# What is NOT verified: the signed-in paths. The Drive picker
 # and the citation iframes could not be exercised from here without account
 # credentials, so report-uri is what covers them. A violation now means a
 # feature broke for a real person, and it arrives in the logs rather than in
@@ -302,7 +302,6 @@ from .routes.histories import histories_router
 from .routes.messages import messages_router
 from .routes.users import users_router
 from .routes.auth import auth_router
-from .routes.billing import billing_router
 from .routes.internal import router as internal_router  # ⬅️ Add internal router
 from .routes.search import search_router
 from .routes.workspaces import workspaces_router
@@ -318,7 +317,6 @@ app.include_router(histories_router)
 app.include_router(messages_router)
 app.include_router(users_router)
 app.include_router(auth_router)
-app.include_router(billing_router)
 app.include_router(internal_router, prefix="/api/v1/internal")  # ⬅️ Include internal router
 # Finding a passage, as opposed to being told an answer. Carries its own
 # prefix, like files/histories/messages, so nothing is added here.

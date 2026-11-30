@@ -67,15 +67,6 @@ class Organization(Base):
     # meter, no money handled here. Collecting payment lives outside the app.
     status = Column(String, nullable=False, server_default="active")
 
-    # Stripe linkage for the hosted service's automated onboarding. Both null for
-    # a self-hosted install and for any org created by hand; set only when a
-    # customer subscribed through Stripe Checkout. The customer id is how a
-    # lifecycle webhook (payment failed, subscription cancelled) finds which org
-    # to suspend. No card data is stored here or anywhere in the app; Stripe
-    # holds all of that.
-    stripe_customer_id = Column(String, nullable=True, index=True)
-    stripe_subscription_id = Column(String, nullable=True)
-
     # passive_deletes lets Postgres' ON DELETE CASCADE do the work. Without it
     # SQLAlchemy tries to NULL the child foreign keys first, which fails against
     # the NOT NULL constraint on workspaces.organization_id and silently aborts

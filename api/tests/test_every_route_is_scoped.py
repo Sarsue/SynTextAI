@@ -42,7 +42,6 @@ TENANT_CHECKS = (
     "_authorized_draft",
     "_may_see_file",
     "_reachable_workspaces",
-    "_billing_organization_id",
     "org_repo.get_role",
     "user_owns_chat_history",
     "assert_can_create_doc",
@@ -61,14 +60,6 @@ EXEMPT = {
     ("auth.py", "logout"): "revokes the caller's own session",
     ("auth.py", "reset_request"): "unauthenticated by design; answers the same either way",
     ("auth.py", "reset"): "a one-time token is the authorization; names no tenant",
-    # Hosted onboarding, before any account exists. checkout creates nothing;
-    # provision verifies the Stripe session and only mints a set-password token;
-    # the webhook verifies Stripe's signature. None names or reaches a tenant's
-    # data by a client-supplied id.
-    ("billing.py", "billing_config"): "public flag: whether a Subscribe button exists",
-    ("billing.py", "start_checkout"): "opens a Stripe checkout; creates nothing",
-    ("billing.py", "provision_from_checkout"): "authorized by a verified paid Stripe session",
-    ("billing.py", "webhook"): "authorized by Stripe's webhook signature",
     ("users.py", "delete_user"): "acts on the authenticated caller alone",
     ("users.py", "get_deletion_impact"): (
         "reads only the caller's own memberships, resolved from their user_id; "
