@@ -632,6 +632,16 @@ body {
 
 .dark-mode .home-cta-heading { color: #f0f0f0; }
 
+.home-cta-sub {
+    font-size: clamp(1rem, 2.2vw, 1.15rem);
+    line-height: 1.6;
+    color: #555;
+    margin: -8px 0 0;
+    max-width: 560px;
+}
+
+.dark-mode .home-cta-sub { color: #aaa; }
+
 /* ─── Footer ───────────────────────────────────────────────────────────── */
 .home-footer {
     padding: 24px 40px;

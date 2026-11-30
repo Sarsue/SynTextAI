@@ -131,7 +131,7 @@ const faqs = [
     },
     {
         q: 'Is my data private?',
-        a: 'You run Syntext on your own server, so your documents stay on your own infrastructure. It does not phone home, and we never see your data. Inside an install, documents are only accessible to your workspace.',
+        a: 'You run Syntext on your own server, and it sends us no telemetry, so we never see your data. The one thing that leaves your server is what Syntext sends to the language model that writes the answer: point it at a provider you trust, or run a local model so nothing leaves at all. Inside an install, documents are only accessible to your workspace.',
     },
     {
         q: 'What does it cost?',
@@ -169,8 +169,8 @@ const Home: React.FC = () => {
     return (
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
-                <title>Syntext AI: Instant answers from your company documents</title>
-                <meta name="description" content="Free, open source, self-hosted document Q&A. Upload your manuals and policies and your team gets answers cited to the page, all running on your own server." />
+                <title>Syntext: The open source RAG for your documents</title>
+                <meta name="description" content="Syntext is the open source RAG for your documents. Ask in plain English, get answers cited to the exact page, running entirely on your own server. Apache-2.0 licensed." />
             </Helmet>
 
             {/* Header */}
@@ -190,32 +190,30 @@ const Home: React.FC = () => {
 
             {/* Hero */}
             <section className="home-hero">
-                <p className="home-label">Free, open source, self-hosted</p>
+                <p className="home-label">The open source RAG</p>
                 <h1 className="home-headline">
-                    Your documents.<br />Your team's answers.
+                    Own your answers.
                 </h1>
                 <p className="home-subtext">
-                    Upload your manuals and policies. Everyone gets answers cited to the page.<br />
-                    Free and open source, running on your own server.
+                    Syntext is the open source RAG for your documents. Ask in plain English, get an answer cited to the exact page it came from, running entirely on your own server.<br />
+                    No accounts you don't control. No telemetry. No rent.
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
-                        <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'hero' })}>
-                            Get started
-                        </Link>
-                    </Button>
-                    <Button asChild variant="outline" className="home-btn-ghost home-btn-lg">
-                        <a href="https://github.com/Sarsue/SynTextAI" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click')}>
-                            View on GitHub
+                        <a href="https://github.com/Sarsue/SynTextAI" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click', { location: 'hero' })}>
+                            Get it on GitHub
                         </a>
                     </Button>
+                    <Button asChild variant="outline" className="home-btn-ghost home-btn-lg">
+                        <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'hero' })}>
+                            Try it now
+                        </Link>
+                    </Button>
                 </div>
-                {/* No price: SyntextAI is free and open source. An organization
-                    runs it on its own server; there is nothing to buy here. */}
                 <p className="home-price">
-                    <strong>Free and open source.</strong> Run it on your own server.
+                    <strong>Free and open source.</strong> Apache-2.0 licensed.
                     <span className="home-price-meta">
-                        Apache-2.0 licensed. Read every line of the code, and your documents never leave your walls.
+                        Read every line of the code. Run it on your own server. Your documents stay yours.
                     </span>
                 </p>
 
@@ -460,6 +458,39 @@ const Home: React.FC = () => {
 
             <div className="home-divider" />
 
+            {/* Open source, in plain terms. AnythingLLM makes this a whole band,
+                because for a RAG tool "you can read and run the code" is the
+                trust story. No invented star counts or user totals here: only
+                claims that are true. */}
+            <section className="home-section">
+                <p className="home-label">Apache-2.0 licensed. Built in the open.</p>
+                <h2 className="home-section-heading">You don't rent your intelligence.</h2>
+                <p className="home-section-sub">Syntext is open source, end to end. Read every line, change what you want, and run it on infrastructure you own. There is no hosted brain you depend on and no bill for the right to use it. Your documents and your answers are yours.</p>
+                <div className="home-steps">
+                    <div className="home-step">
+                        <h3 className="home-step-title">Read the code</h3>
+                        <p className="home-step-body">Every line is public. Audit how a document is read, how an answer is built, and where a citation comes from. Nothing is hidden behind a service.</p>
+                    </div>
+                    <div className="home-step">
+                        <h3 className="home-step-title">Run it anywhere</h3>
+                        <p className="home-step-body">Your laptop, your server, your cloud. Point it at a model you host or a provider you trust. It reports nothing back to us, and your documents live on infrastructure you control.</p>
+                    </div>
+                    <div className="home-step">
+                        <h3 className="home-step-title">Yours to keep</h3>
+                        <p className="home-step-body">Apache-2.0 means you can use it, change it, and build on it, for your team or your product. No seat caps, no lock-in, no taking it away.</p>
+                    </div>
+                </div>
+                <div className="home-actions">
+                    <Button asChild className="home-btn-primary home-btn-lg">
+                        <a href="https://github.com/Sarsue/SynTextAI" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click', { location: 'opensource' })}>
+                            Star it on GitHub
+                        </a>
+                    </Button>
+                </div>
+            </section>
+
+            <div className="home-divider" />
+
             {/* One signed section. Guru's homepage has a company behind it and
                 no person on it; this is the one thing they cannot copy, and it
                 costs a paragraph. Deliberately short: the product carries the
@@ -515,12 +546,22 @@ const Home: React.FC = () => {
 
             {/* Bottom CTA */}
             <section className="home-cta">
-                <h2 className="home-cta-heading">Stop answering the same questions twice.</h2>
-                <Button asChild className="home-btn-primary home-btn-lg">
-                    <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'bottom' })}>
-                        Get started
-                    </Link>
-                </Button>
+                <h2 className="home-cta-heading">Stop renting answers. Own them.</h2>
+                <p className="home-cta-sub">
+                    The open source RAG for your documents. Clone it, run it on your own server, and keep your data where it belongs.
+                </p>
+                <div className="home-actions">
+                    <Button asChild className="home-btn-primary home-btn-lg">
+                        <a href="https://github.com/Sarsue/SynTextAI" target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click', { location: 'bottom' })}>
+                            Get it on GitHub
+                        </a>
+                    </Button>
+                    <Button asChild variant="outline" className="home-btn-ghost home-btn-lg">
+                        <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'bottom' })}>
+                            Try it now
+                        </Link>
+                    </Button>
+                </div>
             </section>
 
             {/* Footer */}
