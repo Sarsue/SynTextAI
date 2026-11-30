@@ -92,3 +92,17 @@ export async function resetPassword(token: string, password: string): Promise<vo
     if (!res.ok) throw new Error(await detail(res, 'Could not reset your password.'));
 }
 
+// Whether this instance lets anyone sign up (self-hosted default) or is
+// invite-only (the hosted demo). The public pages read it to decide whether to
+// show a sign-up button. Defaults to open on any error, so a self-hosted
+// install never hides its own sign-up because a request hiccuped.
+export async function registrationOpen(): Promise<boolean> {
+    try {
+        const res = await apiFetch('/api/v1/auth/registration');
+        if (!res.ok) return true;
+        return Boolean((await res.json()).open);
+    } catch {
+        return true;
+    }
+}
+

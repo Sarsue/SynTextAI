@@ -11,6 +11,7 @@ import { useToast } from './contexts/ToastContext';
 import { useUserContext } from './UserContext';
 import { useAnalytics } from './hooks/useAnalytics';
 import { Button } from '@/components/ui/button';
+import { registrationOpen } from './api';
 
 export interface AuthRef {
   logOut: () => Promise<void>;
@@ -31,6 +32,14 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
   // honest for someone joining a team rather than starting one.
   const [invitedTo, setInvitedTo] = useState<string | null>(null);
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
+
+  // When sign-up is closed (an invite-only instance), the "Need an account?"
+  // link hides, so an uninvited visitor is not pointed at a form that refuses
+  // them. Defaults open so a self-hosted install always shows it.
+  const [signupOpen, setSignupOpen] = useState(true);
+  useEffect(() => {
+    registrationOpen().then(setSignupOpen).catch(() => setSignupOpen(true));
+  }, []);
 
   useEffect(() => {
     const token = sessionStorage.getItem('pending_invite_token');
@@ -135,7 +144,7 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
               {isSigningIn ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
-          <p className="auth-hint" hidden={hasPendingInvite}>
+          <p className="auth-hint" hidden={hasPendingInvite || !signupOpen}>
             Need an account?{' '}
             <button type="button" className="auth-link" onClick={() => navigate('/signup')}>
               Sign up

@@ -95,6 +95,18 @@ class ResetBody(BaseModel):
     password: str
 
 
+@auth_router.get("/registration")
+async def registration_status():
+    """Whether this instance lets anyone sign up, or only invited people.
+
+    Unauthenticated and tenant-free: the public pages read this one boolean to
+    decide whether to show a sign-up button, so a visitor to an invite-only
+    instance is never handed a form that will only refuse them. It reveals
+    nothing but the posture the operator already chose with OPEN_REGISTRATION.
+    """
+    return {"open": _open_registration()}
+
+
 @auth_router.post("/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit(AUTH_RATE_LIMIT)
 async def register(

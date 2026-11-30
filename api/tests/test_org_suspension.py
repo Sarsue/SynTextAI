@@ -148,3 +148,18 @@ async def test_open_registration_is_the_default(auth_client, monkeypatch):
         json={"email": _email(), "password": GOOD_PASSWORD, "company_name": "Acme"},
     )
     assert r.status_code == 201, r.text
+
+
+@pytest.mark.asyncio
+async def test_registration_status_reflects_the_env(auth_client, monkeypatch):
+    """The public flag the homepage reads matches OPEN_REGISTRATION, so the
+    sign-up button can hide itself on an invite-only instance."""
+    monkeypatch.delenv("OPEN_REGISTRATION", raising=False)
+    r = await auth_client.get("/api/v1/auth/registration")
+    assert r.status_code == 200
+    assert r.json()["open"] is True  # default is open: the self-hosted posture
+
+    monkeypatch.setenv("OPEN_REGISTRATION", "false")
+    r = await auth_client.get("/api/v1/auth/registration")
+    assert r.status_code == 200
+    assert r.json()["open"] is False

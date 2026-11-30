@@ -60,6 +60,7 @@ EXEMPT = {
     ("auth.py", "logout"): "revokes the caller's own session",
     ("auth.py", "reset_request"): "unauthenticated by design; answers the same either way",
     ("auth.py", "reset"): "a one-time token is the authorization; names no tenant",
+    ("auth.py", "registration_status"): "public flag: whether sign-up is open; names no tenant",
     ("users.py", "delete_user"): "acts on the authenticated caller alone",
     ("users.py", "get_deletion_impact"): (
         "reads only the caller's own memberships, resolved from their user_id; "

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useUserContext } from './UserContext';
 import { useToast } from './contexts/ToastContext';
 import { Button } from '@/components/ui/button';
+import { registrationOpen } from './api';
 
 /**
  * Creating an account.
@@ -24,6 +25,14 @@ const SignUp: React.FC = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [companyName, setCompanyName] = useState('');
+    // null while we are still asking the server; then true (open) or false
+    // (invite-only). We do not show the form until we know, so a closed instance
+    // never flashes a sign-up form that would be refused.
+    const [open, setOpen] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        registrationOpen().then(setOpen).catch(() => setOpen(true));
+    }, []);
 
     // Already signed in? Registration is for new accounts only, so send them in.
     useEffect(() => {
@@ -49,6 +58,40 @@ const SignUp: React.FC = () => {
             setIsWorking(false);
         }
     }, [email, password, companyName, register, navigate, addToast]);
+
+    if (open === null) {
+        return (
+            <div className={`auth-page ${darkMode ? 'dark-mode' : ''}`}>
+                <div className="auth-card">
+                    <span className="auth-loading">Loading...</span>
+                </div>
+            </div>
+        );
+    }
+
+    // Invite-only instance: creating a new company is closed. People invited to
+    // join a team come in through their invite link, not this page.
+    if (open === false) {
+        return (
+            <div className={`auth-page ${darkMode ? 'dark-mode' : ''}`}>
+                <div className="auth-card">
+                    <h1 className="auth-title">Syntext</h1>
+                    <p className="auth-sub">Sign-ups are by invitation.</p>
+                    <p className="auth-hint">
+                        New accounts on this instance are created by invitation only. If you
+                        were invited to join a team, use the invite link from your email.
+                        Otherwise, get in touch and we will set you up.
+                    </p>
+                    <p className="auth-hint">
+                        Already have an account?{' '}
+                        <button type="button" className="auth-link" onClick={() => navigate('/login')}>
+                            Sign in
+                        </button>
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className={`auth-page ${darkMode ? 'dark-mode' : ''}`}>
