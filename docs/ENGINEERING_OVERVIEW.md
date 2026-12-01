@@ -77,8 +77,8 @@ docker compose -f docker-compose.local.yml --env-file .env.dev up --build -d
 ```
 
 - **Always pass `--env-file .env.dev`.** Without it Compose reads `.env`, the
-  production file, and builds the frontend with the live Stripe key.
-- Drive the UI on **:5173**, not :3000: `window.__syntextDevSignIn(customToken)`.
+  production file, and runs against production settings.
+- Drive the UI on **:5173**, not :3000: `window.__syntextDevSignIn(email, password)`.
   `assert-no-dev-harness.mjs` fails any production build that carries it.
 - **"Permission denied" on every file under `/app/api`** means Colima's sshfs
   mount died: `colima stop && colima start`.
@@ -93,9 +93,9 @@ docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cache
 
 ## Accounts and the access switch
 
-One codebase serves both the free self-hosters and the paid hosted service at
-syntextai.com. The difference is configuration, not a fork, and there is no
-payment code in the app at all (collecting money happens in Stripe, outside it).
+One codebase serves both self-hosters and syntextai.com, which runs as an
+invite-only demo instance. The difference is configuration, not a fork. There is
+no payment code in the app: every customer runs their own copy and bills no one.
 
 Two levers, added 2026-11-29:
 
@@ -107,63 +107,26 @@ Two levers, added 2026-11-29:
   block is 403 "This account is paused", distinct from 401 signed-out, and the
   login helper surfaces it on the sign-in screen with no frontend change. Data is
   untouched, so resume restores the customer exactly where they were. This is the
-  revoke lever for a customer who stops paying.
+  lever for cutting off access to an instance.
 - **OPEN_REGISTRATION** (env, default "true"). On is the self-hosted posture:
   anyone signs up. "false" is invite-only for the hosted service: `/register`
   refuses an address with no pending invite (`workspace_repo.has_pending_invite`),
-  so nobody signs themselves up for a paid instance, while invited colleagues
-  still get in.
+  so nobody signs themselves up for the demo, while invited people still get in.
 
 The operator runs `api/scripts/admin.py` (create-customer, suspend, resume,
 list) by hand, for example `docker compose exec`. create-customer reuses the
 real signup flow, so a customer made there is indistinguishable from one who
 signed up. Tests: `test_org_suspension.py`.
 
-### Automated onboarding (hosted, optional)
+### Billing lives outside the product
 
-Self-serve signup and payment for syntextai.com, added 2026-11-30. It is the
-"optional module gated on Stripe keys" described above, now built. Off unless
-STRIPE_SECRET is set, so a self-hosted install never sees it.
-
-The flow, points at the access switch, carries no billing model:
-
-- A **Subscribe** button on the homepage (shown only when `/api/v1/billing/config`
-  reports enabled) opens a Stripe **Checkout** session (`core/billing.py`,
-  `routes/billing.py` POST /checkout) and sends the browser to Stripe's own page.
-  No card touches the app.
-- Stripe redirects back to **/activate** (frontend `Activate.tsx`), which calls
-  GET /billing/provision with the Checkout session id. The server verifies the
-  session with Stripe, creates (idempotently) the org and owner account, records
-  the Stripe customer/subscription id on the org (migration
-  20261130_org_stripe_ids), marks it active, and returns a one-time token. The
-  page sets the password through the existing /auth/password/reset and signs in.
-- POST /billing/webhook verifies Stripe's signature and follows the subscription:
-  `checkout.session.completed` provisions (backup for the activate page);
-  `customer.subscription.updated/deleted` suspends or resumes the org via the
-  same status switch, using the subscription's own status as authoritative
-  (active/trialing = resume, anything else = suspend). It never 500s on a handled
-  event, so Stripe does not retry-storm.
-
-Reused from the removed billing code (git `7f8d274^:api/routes/subscriptions.py`):
-the webhook signature-verification and never-fail discipline, and the tolerant
-field reader (`billing.read`, because Stripe objects break `.get`). NOT reused:
-the subscriptions/card_details tables, per-seat plans, and 3D Secure card
-collection. Checkout handles SCA itself, so none of that is needed.
-
-Env: STRIPE_SECRET, STRIPE_PRICE_ID (falls back to the old STRIPE_PRICE_ID_STARTER),
-STRIPE_WEBHOOK_SECRET (falls back to the old STRIPE_ENDPOINT_SECRET). The `stripe`
-package is back in requirements but imported lazily, so a self-host build that
-never configures it need not install it. Tests: `test_billing.py` (9), with only
-the Stripe boundary mocked so provisioning, the token, and the switch run for
-real. Verified live against the dev test keys that /checkout creates a real
-`cs_test_...` session; the full card-payment and webhook callback need Stripe
-test keys plus the Stripe CLI to forward webhooks to localhost.
-
-Why not bring back billing: the old Stripe/subscription code was removed in the
-pivot and is not coming back. The hosted model is "we add you, you pay us by
-invoice, we suspend you if you stop", which needs an access switch, not a meter.
-Self-serve in-app checkout, if ever wanted, is an optional module gated on Stripe
-keys in the same repo, off by default, not a second codebase.
+Automated onboarding and billing (Stripe Checkout, an /activate page, webhooks
+driving the access switch) were built inside the app on 2026-11-30 and taken
+back out the same day (59f5391). In the locked model every customer deploys their
+own Syntext, so billing has no place in what they deploy. It belongs in a
+separate control plane, built only when we run instances for customers. The
+Stripe work is preserved on the `hosted-control-plane` branch to seed it. Do not
+add payment code back into this repo.
 
 ## Measure before believing
 
