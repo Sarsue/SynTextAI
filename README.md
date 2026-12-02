@@ -1,50 +1,122 @@
-# SyntextAI
+# Syntext
 
-Turn your company's documents into an instant, cited knowledge base your whole
-team can ask questions of. Upload your PDFs, manuals, contracts and notes, and
-get back answers that point to the exact page they came from.
+Answers from your company's documents, on your own server.
 
-SyntextAI is free and open source, and it runs on your own server. Your
-documents, your database and your accounts stay with you. There is no sign-up,
-no per-seat pricing, and nothing phones home.
+Your team asks a question in natural language and gets an answer with the page it
+came from. Syntext is free, open source software (Apache-2.0) that a company runs
+on its own infrastructure with the AI model it chooses. Documents, accounts and
+answers stay on that server. There is no sign-up with us, no per-seat price, and
+nothing phones home.
 
 ## What it does
 
-- **Ask questions across all your documents** and get an answer with its sources
-  linked, so you can click straight to the page it is quoting.
-- **Reads real documents**, including scanned PDFs and the tables inside them,
-  using [Docling](https://github.com/DS4SD/docling).
-- **Hybrid search** (meaning, keywords and exact matches together), so a question
-  phrased differently from the document still finds it.
-- **Teams and workspaces**, so a company can keep different sets of documents
-  separate and invite colleagues.
-- **Local email and password accounts.** No external identity provider.
+- **Cited answers.** Ask across all your documents; every answer links to the
+  page it quotes. If the documents do not cover the question, it says so instead
+  of guessing.
+- **Reads real documents.** PDF, Word (DOCX), Markdown and text files, including
+  scanned pages (OCR) and the tables inside them, using
+  [Docling](https://github.com/docling-project/docling).
+- **Hybrid search.** Finds passages by meaning and by exact words, including
+  identifiers such as error codes, part numbers and figures, then ranks them
+  together.
+- **Answers across documents.** A coordinator plans the search, a worker reads
+  each relevant document, a writer composes the answer, and a verifier checks
+  that each cited page says what the answer claims.
+- **Write.** Drafts a checklist, procedure or summary from your own documents.
+  Anything the documents do not support is marked `TO BE COMPLETED` rather than
+  invented. Download as Word or PDF.
+- **Replaced documents.** Mark an old policy as replaced by a new one and it stops
+  answering questions.
+- **Your team, by invitation.** One company per install. The owner invites people
+  from Settings and chooses each person's role and which workspaces they see.
+- **Your language.** Each person chooses the language answers come back in, or
+  leaves it to match the language of the question.
+- **Works with your AI assistant.** An MCP connector lets Claude and other
+  assistants search your documents, never with more access than the person who
+  connected them.
+
+## How it works
+
+### The pieces
+
+`docker compose` runs five containers from one image built from this repository:
+
+| Container | What it does |
+| --- | --- |
+| `postgres` | PostgreSQL 16 with pgvector. Stores accounts, workspaces, document text, the search index and chat history. |
+| `redis` | Carries notifications between the worker and the app: document status and answer progress. |
+| `migrate` | Runs once on start: brings the database schema up to date, then exits. The app waits for it. |
+| `app` | The API (FastAPI) and the web interface (React, built into the image), on port 3000. |
+| `worker` | Reads uploaded documents and runs answers in the background. Given 4 GB of memory, because reading a large PDF peaks near 3 GB. |
+
+Uploaded files are stored on local disk in a Docker volume, or in any
+S3-compatible store. The only outside service is the language model you point it
+at, which can be one you run yourself.
+
+### Reading a document
+
+1. A file is uploaded to a workspace and queued as a job.
+2. The worker reads it with Docling: text, headings, tables and OCR for scanned
+   pages, page by page.
+3. The text is split into passages, each embedded (turned into a vector of
+   numbers that captures its meaning) by your embedding model.
+4. Passages, vectors and a full-text index are stored in Postgres. The document
+   shows as Ready.
+
+### Answering a question
+
+1. The question goes to the worker as a job.
+2. A coordinator model decides which documents to search and what to look for.
+3. Search runs three ranked lists in Postgres, scoped to the workspaces the person
+   may see:
+    - meaning: the question's vector against passage vectors (pgvector)
+    - words: Postgres full-text search
+    - identifiers: exact tokens such as `E4` or `251`
+4. The lists are fused by rank position, not by score, because the three scores
+   share no scale.
+5. A worker per document reads the best passages; a writer composes the answer
+   with citations; a verifier checks each cited page.
+6. The answer streams to the browser with links to the pages it cites.
+
+### The code
+
+| Path | What lives there |
+| --- | --- |
+| `api/search/` | Search, behind the `SearchIndex` interface. `base.py` is the contract every engine keeps; `postgres.py` is the engine. |
+| `api/agents/` | The answer graph: coordinator, document workers, writer, verifier. |
+| `api/processors/` | Document reading (`docling_processor.py`). |
+| `api/workers/worker.py` | The background job worker for reading documents and answering. |
+| `api/routes/` | The HTTP API, including `mcp.py` and `oauth.py` for the assistant connector. |
+| `api/services/llm_service.py` | Every model call. |
+| `api/evals/` | Measurement: answer benchmarks, retrieval checks, search parity. |
+| `frontend/src/` | The web app. |
+
+`docs/ENGINEERING_OVERVIEW.md` is the one-page map of how it fits together and
+why: decisions, measurements, and what was tried and dropped.
 
 ## Requirements
 
-- A server (or a laptop, to try it) with [Docker](https://docs.docker.com/get-docker/)
-  and the Docker Compose plugin.
-- 8 GB of memory (16 GB is comfortable), 4 CPU cores (2 will work) and 30 GB of
-  disk. Reading PDFs is the heavy part: text, tables and scanned pages are
-  extracted on your own server, and a large document takes about 3 GB of memory
-  while it is read. No GPU is needed unless you run the AI model on the same
-  machine.
-- An API key for a language model provider that speaks the OpenAI API. This can
-  be a hosted one such as [DeepInfra](https://deepinfra.com/) or OpenAI, or your
-  own on-premise model server (vLLM, Ollama, LM Studio, and so on). This is the
-  one outside service the app needs, and it is one you choose and point it at.
+- A server, or a laptop to try it, with
+  [Docker](https://docs.docker.com/get-docker/) and the Docker Compose plugin.
+- **8 GB of memory** (16 GB is comfortable), **4 CPU cores** (2 will work) and
+  **30 GB of disk**. Reading PDFs is the heavy part: text, tables and scanned
+  pages are extracted on your own server, and a large document takes about 3 GB
+  of memory while it is read. The first build needs most of the disk. No GPU is
+  needed unless you run the AI model on the same machine.
+- An OpenAI-compatible model endpoint for answers and one for embeddings: a
+  provider such as [DeepInfra](https://deepinfra.com/) or OpenAI, or your own
+  model server (vLLM, Ollama, LM Studio and so on).
 
-## Quick start
+## Deploy
 
 ```bash
-git clone <this-repository> syntextai
-cd syntextai
+git clone https://github.com/Sarsue/SynTextAI.git syntext
+cd syntext
 cp env.example .env
 ```
 
-Open `.env` and set the handful of required values (see **Configuration** below).
-At minimum you need a database password, a secret key, the public URL, and your
-model provider's key. Add the owner of this install there too:
+Open `.env` and set the required values (see **Configuration**). Add the owner of
+this install there too:
 
 ```
 OWNER_EMAIL=you@yourcompany.com
@@ -61,23 +133,26 @@ docker compose -f docker-compose.selfhost.yml up -d --build
 The first build takes a while: it compiles the web interface and downloads the
 document-reading models into the image. On its first start Syntext creates your
 company and your owner account from those three lines. Open
-**http://localhost:3000** (or whatever `APP_URL` you set) and sign in with that
-email and password. Everyone else joins by invitation from **Settings > Team**;
-nobody can sign themselves up.
+**http://localhost:3000** (or whatever `APP_URL` you set) and sign in.
 
-`OWNER_PASSWORD` is only a starting password. The first time you sign in,
-Syntext asks you to choose your own, and from then on your password lives only in
-Syntext's database. `.env` is never read for it again, so you can delete
-`OWNER_PASSWORD` from it. Change your password any time in **Settings > Password**.
+`OWNER_PASSWORD` is only a starting password. Your first sign-in asks you to
+choose your own, and the server refuses every other request until you do. From
+then on your password lives only in Syntext's database, hashed, and `.env` is
+never read for it again, so delete `OWNER_PASSWORD` from it. Change your password
+any time in **Settings > Password**.
 
-Invite your team from **Settings > Team**. If email is not set up, Team shows each
-invite link for you to copy and send yourself, so nothing depends on email.
+Then invite your team from **Settings > Team**. Nobody can sign themselves up. If
+email is not set up, Team shows each invite link for you to copy and send.
 
 To follow along while it starts:
 
 ```bash
 docker compose -f docker-compose.selfhost.yml logs -f app
 ```
+
+Behind a public domain, put a reverse proxy (Caddy, nginx, Traefik) in front for
+HTTPS and point it at port 3000. Set `APP_URL` to the `https://` address so
+sign-in cookies are marked secure.
 
 ## Configuration
 
@@ -88,35 +163,49 @@ app at its own PostgreSQL and Redis, so you do not configure those.
 
 | Variable | What it is |
 | --- | --- |
+| `OWNER_EMAIL`, `OWNER_PASSWORD`, `COMPANY_NAME` | The owner and company created on first start. Read once; afterwards they are ignored. |
 | `DATABASE_PASSWORD` | The password for the bundled database. Choose a strong one. |
-| `INTERNAL_API_SECRET` | A random secret the app signs internal links and document URLs with. Generate one with `openssl rand -hex 32`. |
-| `APP_URL` | The URL people reach the app at, e.g. `http://localhost:3000` while testing or `https://syntext.yourcompany.com` in production. |
+| `INTERNAL_API_SECRET` | A random secret for signing internal links and document URLs. Generate one with `openssl rand -hex 32`. |
+| `APP_URL` | The URL people reach the app at, e.g. `http://localhost:3000` or `https://syntext.yourcompany.com`. |
 | `CORS_ORIGINS` | The same origin(s) as `APP_URL`, comma separated. |
-| `MODEL_ACCESS_KEY` | Your language-model provider's API key. |
-| `INFERENCE_BASE_URL` | Your provider's OpenAI-compatible base URL (e.g. `https://api.deepinfra.com/v1/openai`). |
-| `MODEL_CHAT_ID`, `MODEL_VISION_ID`, `MODEL_EMBEDDING_ID` | The model names to use for answering, reading figures, and search. `env.example` ships with sensible defaults. |
+| `INFERENCE_BASE_URL`, `MODEL_ACCESS_KEY`, `MODEL_CHAT_ID` | Your OpenAI-compatible model endpoint, its key, and the model that answers. |
+| `DO_EMBEDDINGS_URL`, `MODEL_EMBEDDING_ID` | The embedding endpoint and model. Defaults to `Qwen/Qwen3-Embedding-0.6B` (multilingual, 1024 dimensions). |
 
 **Optional**
 
-- **Email** (`SMTP_*`): set these to send invite and password-reset emails. Left
-  unset, invitations still work: Team shows the invite link for you to copy and
-  send yourself, and the app does not depend on email at all.
-- **Object storage** (`STORAGE_BACKEND=s3` plus `S3_*`): by default documents are
-  stored on disk in a Docker volume. Set these to use an S3-compatible store
-  instead (MinIO, Garage, Amazon S3). See the Storage section of `env.example`.
+- **Email** (`SMTP_*`): sends invite and password-reset emails. Without it, invite
+  links are shown for you to copy, and nothing else depends on email.
+- **Object storage** (`STORAGE_BACKEND=s3` plus `S3_*`): use an S3-compatible
+  store (MinIO, Garage, Amazon S3) instead of local disk.
+- **A separate embedding provider** (`EMBEDDING_API_KEY`): defaults to
+  `MODEL_ACCESS_KEY`.
 
-Behind a public domain, put a reverse proxy (Caddy, nginx, Traefik) in front for
-HTTPS and point it at the app on port 3000. Set `APP_URL` to the `https://` address
-so sign-in cookies are marked secure.
+## Roles and security
+
+- **Owner:** everything. **Admin:** everything except ownership; uploads and
+  deletes documents, invites and removes people. **Staff:** reads and asks.
+- Access can be limited per person to chosen workspaces.
+- Accounts are by invitation only. Removing a person in Team ends their access on
+  their next request, including the live-updates connection.
+- Passwords are hashed with argon2. Sign-in uses an httpOnly session cookie.
+  Failed sign-ins and password-reset requests answer the same way whether or not
+  the account exists, and all of them are rate limited.
+- The starting owner password from `.env` must be replaced before anything else
+  works.
+- Search enforces workspace access inside the search engine, and a test fails the
+  build if any route reaches documents without a workspace check.
+- The web app sends no analytics. The only data that leaves the server is what
+  goes to the model endpoints you configure: questions and passages to the chat
+  model, passages to the embedding model. Run both yourself and nothing leaves.
 
 ## Your data and backups
 
 Two Docker volumes hold everything that matters:
 
-- `postgres_data` — your accounts, workspaces, documents' text and search index.
-- `document_storage` — the original uploaded files (when using disk storage).
+- `postgres_data`: accounts, workspaces, document text, the search index, chats.
+- `document_storage`: the original uploaded files (with disk storage).
 
-Back up those two and you have backed up the whole install. Nothing else is state.
+Back up those two and you have backed up the whole install.
 
 ## Updating
 
@@ -125,26 +214,51 @@ git pull
 docker compose -f docker-compose.selfhost.yml up -d --build
 ```
 
-The migration step runs automatically on start and brings the database schema up
-to date before the app serves. Back up `postgres_data` first, as with any upgrade.
+The migration step runs on start and brings the database up to date before the
+app serves. Back up `postgres_data` first, as with any upgrade.
+
+## Limitations
+
+- **One company per install.** Syntext is not built to host many companies on one
+  server.
+- **Diagrams and drawings are not read.** Docling reads text, tables and scanned
+  text, not vector diagrams such as wiring schematics. Questions answered only by a
+  diagram are missed. On our HVAC service-manual benchmark, Syntext answers 14 to
+  15 of 20 questions correctly; the gap is diagram pages.
+- **Answer quality depends on your model and your documents.** On our
+  small-business benchmark it answers 13 to 14 of 27 cited questions; we publish
+  these numbers rather than claim more.
+- **Exact-word search is tuned for English.** Meaning search works across
+  languages and answers can come back in any language the model writes, but word
+  matching uses English rules. Chinese, Japanese, Korean and Thai get meaning
+  search only.
+- **Changing the embedding model means re-uploading documents.** Stored vectors
+  belong to the model that made them, and the index expects 1024 dimensions.
+- **No email, no self-service reset.** Without SMTP, an owner who forgets their
+  password cannot reset it, and a staff member must be removed and invited again.
+- **One server.** Postgres and the worker run on the same machine. The worker
+  reads up to two documents at once, and files of 8 MB or more one at a time, so
+  a large batch of uploads takes a while to become searchable.
+- **Postgres only, for now.** A SQLite option for a desktop app is planned; the
+  search engine already sits behind an interface for it.
+- **No built-in HTTPS.** Put your own reverse proxy in front.
 
 ## Support and sponsorship
 
-SyntextAI is free, and keeping it that way is the point. Two ways to help:
+Syntext is free, and keeping it that way is the point.
 
-- **Need it set up, secured, or integrated for your team?** That is what I do.
-  Setup, self-hosting, and support consulting is available through
-  [Osas Inc](https://osas-inc.com).
-- **Want to support the project directly?** Get in touch through
-  [Osas Inc](https://osas-inc.com) to sponsor the work and help keep it free.
+- **Need it set up, secured or integrated for your team?** Setup, self-hosting and
+  support consulting is available through [Osas Inc](https://osas-inc.com).
+- **Want to support the project?** Get in touch through
+  [Osas Inc](https://osas-inc.com) to sponsor the work.
 
 ## Contributing
 
 Issues and pull requests are welcome. For development, `docker-compose.local.yml`
-runs the stack with hot reload; `docs/ENGINEERING_OVERVIEW.md` is the one-page map
-of how the system fits together.
+runs the stack with hot reload. Read `docs/ENGINEERING_OVERVIEW.md` first: it
+records why things are the way they are, including what was measured and dropped.
 
 ## License
 
-[Apache License 2.0](LICENSE). You are free to use, modify, and run SyntextAI,
+[Apache License 2.0](LICENSE). You are free to use, modify and run Syntext,
 including commercially. See the LICENSE file for the full terms.

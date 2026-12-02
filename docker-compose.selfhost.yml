@@ -1,4 +1,4 @@
-# Self-hosting SyntextAI. One file, one `docker compose up`.
+# Self-hosting Syntext. One file, one `docker compose up`.
 #
 # What this runs:
 #   postgres   PostgreSQL with the pgvector extension (stores everything)
@@ -10,9 +10,10 @@
 # Everything is built from this repository; there is no image to pull.
 #
 # Quick start:
-#   1. cp env.example .env   and fill in the required values (see README.md)
+#   1. cp env.example .env   and fill in the required values, including
+#      OWNER_EMAIL, OWNER_PASSWORD and COMPANY_NAME (see README.md)
 #   2. docker compose -f docker-compose.selfhost.yml up -d --build
-#   3. open http://localhost:3000 and register the first account
+#   3. open http://localhost:3000 and sign in as the owner
 #
 # Your documents live in the `document_storage` volume and your data in
 # `postgres_data`. Back up those two volumes and you have backed up the install.
