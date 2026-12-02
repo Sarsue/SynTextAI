@@ -148,7 +148,7 @@ const AcceptInvite: React.FC = () => {
                     Join <strong>{inviteInfo?.organization_name || inviteInfo?.workspace_name}</strong> on Syntext
                 </p>
                 {!user && (
-                    <p className="invite-hint">You'll be asked to sign in first. No account needed, and nothing to pay: your team's plan covers you.</p>
+                    <p className="invite-hint">New here? You will create your account next, with the email this invite was sent to. Already have one? Just sign in.</p>
                 )}
                 <Button
                     variant="outline"

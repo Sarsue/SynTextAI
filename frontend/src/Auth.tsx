@@ -11,7 +11,7 @@ import { useToast } from './contexts/ToastContext';
 import { useUserContext } from './UserContext';
 import { useAnalytics } from './hooks/useAnalytics';
 import { Button } from '@/components/ui/button';
-import { registrationOpen } from './api';
+import { installNeedsSetup } from './api';
 
 export interface AuthRef {
   logOut: () => Promise<void>;
@@ -33,12 +33,11 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
   const [invitedTo, setInvitedTo] = useState<string | null>(null);
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
 
-  // When sign-up is closed (an invite-only instance), the "Need an account?"
-  // link hides, so an uninvited visitor is not pointed at a form that refuses
-  // them. Defaults open so a self-hosted install always shows it.
-  const [signupOpen, setSignupOpen] = useState(true);
+  // A fresh install whose .env has no owner yet has no account to sign in to,
+  // so say what to add instead of showing a form nobody can use.
+  const [needsSetup, setNeedsSetup] = useState(false);
   useEffect(() => {
-    registrationOpen().then(setSignupOpen).catch(() => setSignupOpen(true));
+    installNeedsSetup().then(setNeedsSetup);
   }, []);
 
   useEffect(() => {
@@ -111,6 +110,26 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
     return <div className="auth-page"><span className="auth-loading">Loading...</span></div>;
   }
 
+  if (needsSetup && !user) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <h1 className="auth-title">Syntext</h1>
+          <p className="auth-sub">This install is not set up yet.</p>
+          <p className="auth-hint">
+            Add these three lines to the <code>.env</code> file on the server, then restart
+            Syntext. You will sign in with that email and password.
+          </p>
+          <pre className="auth-hint" style={{ textAlign: 'left', whiteSpace: 'pre-wrap' }}>
+{`OWNER_EMAIL=you@yourcompany.com
+OWNER_PASSWORD=at least 10 characters
+COMPANY_NAME=Your Company`}
+          </pre>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="auth-page">
       {!user ? (
@@ -144,10 +163,13 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
               {isSigningIn ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
-          <p className="auth-hint" hidden={hasPendingInvite || !signupOpen}>
-            Need an account?{' '}
+          {/* Accounts are by invitation, so this is how an invited person who
+              has never signed in gets one. It used to hide exactly when they
+              arrived from an invite link, which left them no way in. */}
+          <p className="auth-hint">
+            {hasPendingInvite ? 'New to Syntext?' : 'Were you invited?'}{' '}
             <button type="button" className="auth-link" onClick={() => navigate('/signup')}>
-              Sign up
+              Create your account
             </button>
           </p>
         </div>

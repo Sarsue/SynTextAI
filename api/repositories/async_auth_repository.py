@@ -17,7 +17,6 @@ from ..models.orm_models import (
     User,
     UserSession,
     PasswordResetToken,
-    Organization,
     OrganizationMember,
 )
 
@@ -58,23 +57,18 @@ class AsyncAuthRepository(AsyncBaseRepository):
                 "password_hash": row.password_hash,
             }
 
-    async def has_active_organization(self, user_id: int) -> bool:
-        """Whether the account belongs to at least one active organization.
+    async def belongs_to_a_company(self, user_id: int) -> bool:
+        """Whether the account is still a member of any company.
 
-        The same question resolve_session answers per request, exposed on its own
-        for the login route, which has no session yet when it needs to decide
-        whether to let a correct password through or tell the person they are
-        paused.
+        Somebody removed in Team keeps their user row but belongs to nothing, and
+        must not get back in. The same question resolve_session answers per
+        request, exposed on its own for the login route, which has no session yet
+        when it decides whether a correct password is let through.
         """
         async with self.get_async_session() as session:
             found = (
                 await session.execute(
-                    select(OrganizationMember.id)
-                    .join(Organization, Organization.id == OrganizationMember.organization_id)
-                    .where(
-                        OrganizationMember.user_id == user_id,
-                        Organization.status == "active",
-                    )
+                    select(OrganizationMember.id).where(OrganizationMember.user_id == user_id)
                 )
             ).first()
             return found is not None
@@ -101,40 +95,33 @@ class AsyncAuthRepository(AsyncBaseRepository):
     async def resolve_session(self, token_hash: str, ttl: timedelta) -> Optional[Dict[str, Any]]:
         """The account behind a live session, or None.
 
-        Returns {id, email, username, suspended} in one round trip, because
+        Returns {id, email, username, no_company} in one round trip, because
         every authenticated request needs the email and name and a second query
-        per request is wasteful. "suspended" is True when the account has no
-        active organization, which is how the hosted service revokes a customer:
-        the organization is set suspended and the next request this session makes
-        is refused. It rides the same query as a correlated EXISTS, so it adds no
-        round trip. Expired rows resolve to None (ignored, not relied on to be
+        per request is wasteful. "no_company" is True once the account belongs to
+        no company, which is what removing somebody in Team leaves: their next
+        request is refused even though their browser still holds a session. It
+        rides the same query as a correlated EXISTS, so it adds no round trip. Expired rows resolve to None (ignored, not relied on to be
         swept). A live session has its life slid forward and last_used stamped,
         throttled so an active user does not write a row on every request.
         """
         now = _now()
-        # True when this account belongs to at least one organization that is
-        # still active. Everyone normally owns one, so this is True by default;
-        # it goes False only once every org the person is in has been suspended.
-        has_active_org = (
+        # True while this account is a member of at least one company.
+        in_a_company = (
             select(OrganizationMember.id)
-            .join(Organization, Organization.id == OrganizationMember.organization_id)
-            .where(
-                OrganizationMember.user_id == UserSession.user_id,
-                Organization.status == "active",
-            )
+            .where(OrganizationMember.user_id == UserSession.user_id)
             .exists()
         )
         async with self.get_async_session() as session:
             result = (
                 await session.execute(
-                    select(UserSession, User, has_active_org.label("has_active_org"))
+                    select(UserSession, User, in_a_company.label("in_a_company"))
                     .join(User, User.id == UserSession.user_id)
                     .where(UserSession.token_hash == token_hash)
                 )
             ).first()
             if not result:
                 return None
-            row, user, active_org = result
+            row, user, member = result
             if row.expires_at <= now:
                 return None
             if row.last_used_at is None or (now - row.last_used_at) > _REFRESH_RESOLUTION:
@@ -145,7 +132,7 @@ class AsyncAuthRepository(AsyncBaseRepository):
                 "id": user.id,
                 "email": user.email,
                 "username": user.username,
-                "suspended": not bool(active_org),
+                "no_company": not bool(member),
             }
 
     async def revoke_session(self, token_hash: str) -> None:

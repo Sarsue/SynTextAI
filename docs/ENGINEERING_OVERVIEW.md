@@ -91,42 +91,80 @@ Tests run against a real Postgres, in their own database:
 docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cacheprovider --rootdir /app -o asyncio_mode=auto -o asyncio_default_test_loop_scope=session -o asyncio_default_fixture_loop_scope=session
 ```
 
-## Accounts and the access switch
+## Accounts: one company per install, invitation only
 
-One codebase serves both self-hosters and syntextai.com, which runs as an
-invite-only demo instance. The difference is configuration, not a fork. There is
-no payment code in the app: every customer runs their own copy and bills no one.
+Decided 2026-12-01, narrowed 2026-12-02: **Syntext is self-hosted only.** No
+hosted version, no payments, no control plane, no many-companies deployment. A
+company installs it, sets it up once, and invites its people. syntextai.com is
+just Osas's own install. The people running an install are not technical, so
+everything after `docker compose up` happens in the app: no config flags, no
+operator script.
 
-Two levers, added 2026-11-29:
+- **The owner comes from `.env`** (decided 2026-12-02). `OWNER_EMAIL`,
+  `OWNER_PASSWORD` and `COMPANY_NAME` are read on the first start
+  (`create_owner_from_env` in `routes/auth.py`, called from the app's startup)
+  and become the owner account and the company. `instance_settings` (one row,
+  id 1) records that setup is done and which organization is home; the claim is
+  a conditional UPDATE (`claim_setup`), so several workers starting together
+  create the owner once, and a failure gives it back. After that the values are
+  ignored, so the password can be changed or removed from `.env`. Missing or
+  invalid values create nothing and log why; `/auth/registration` reports
+  `needs_setup` and the sign-in page shows the three lines to add. The migration
+  (`20261201_instance_settings`) marks an install that already has organizations
+  as set up, with its oldest organization as home.
+- **Tried and replaced the same day: a setup page.** First a `/setup` page where
+  the first visitor created the company (anyone reaching a fresh public server
+  first could claim it), then the same page behind a one-time code printed in
+  the server log (the Jenkins/Metabase pattern). Osas did not want anyone
+  searching logs, and the installer already edits `.env`, so the owner moved
+  there and the page, the `/auth/setup` route and the code were deleted. Trade-
+  off accepted: the first password sits in `.env` until removed.
+- **Invitation only.** `/auth/register` creates an account only for an address
+  with a pending invite, and it no longer creates a company for anyone: it
+  accepts the invites, which put the person in with the role and reach the
+  inviter chose. An uninvited address is refused before anything is made. The
+  refusal is checked before "email taken" and worded for both ("No invitation
+  is waiting for this email. If you already have an account, sign in..."), so
+  the form cannot be used to learn who has an account. Before setup, register
+  answers 409. `OPEN_REGISTRATION` is gone.
+- **Tried and dropped the same day:** sign-up open to approved email domains.
+  On a one-company install every sign-up joins the company and reads its
+  documents, so the only safe open mode needed a domain allowlist, a public-
+  domain blocklist and an admin settings page. Osas chose invitation only:
+  simpler, and the admin approves every person.
+- **Invites without email.** Many installs have no SMTP. Team now shows the
+  invite link with a Copy button when the email could not be sent (it used to
+  say "Link copied below" and only log the link to the console). Invites are the
+  only way in, so this is load-bearing.
+- **Fixed in passing:** the sign-in page hid "create your account" exactly when
+  an invited person arrived from an invite link, leaving a new invitee no way
+  in. And any 422 on the invite form blanked the whole app, because a FastAPI
+  validation `detail` is a list of objects and the toast rendered it raw;
+  `ToastContext.toSentence` now turns anything into a sentence for every caller.
+- **Recovery.** `api/scripts/admin.py` has one command, `reset-password`, for a
+  locked-out sole owner on an install with no email. It prompts for the password
+  (never in shell history) and signs the account out everywhere. Everything else
+  the script did (create-customer, suspend, resume, list) was removed.
+- **Taking access away = removing the person in Team.** Somebody who belongs to
+  no company is refused on their next request (`resolve_session` returns
+  `no_company`, 403 in `core/auth.py`) and at login (`belongs_to_a_company`),
+  with "You do not have access to Syntext right now. Ask your administrator."
+  The hosted-era company pause (`organizations.status`, the suspend/resume
+  switch) was removed 2026-12-02 (migration `20261202_drop_org_status`), along
+  with `SETUP_TOKEN`: both existed only for a control plane that will not be
+  built.
 
-- **Organization status** (`organizations.status`, "active" or "suspended",
-  default active). Suspended blocks sign-in for everyone in the org, checked live
-  on every request in `resolve_session` (one correlated EXISTS, no extra round
-  trip) and enforced in `core/auth.py` (`authenticate_user` and
-  `_resolve_session_principal`) and at the login door (`routes/auth.py`). The
-  block is 403 "This account is paused", distinct from 401 signed-out, and the
-  login helper surfaces it on the sign-in screen with no frontend change. Data is
-  untouched, so resume restores the customer exactly where they were. This is the
-  lever for cutting off access to an instance.
-- **OPEN_REGISTRATION** (env, default "true"). On is the self-hosted posture:
-  anyone signs up. "false" is invite-only for the hosted service: `/register`
-  refuses an address with no pending invite (`workspace_repo.has_pending_invite`),
-  so nobody signs themselves up for the demo, while invited people still get in.
+Tests: `test_first_run_setup.py`, `test_auth_local.py` (the `invite` fixture in
+conftest invites an address before registering it).
 
-The operator runs `api/scripts/admin.py` (create-customer, suspend, resume,
-list) by hand, for example `docker compose exec`. create-customer reuses the
-real signup flow, so a customer made there is indistinguishable from one who
-signed up. Tests: `test_org_suspension.py`.
+### No billing, no hosting
 
-### Billing lives outside the product
-
-Automated onboarding and billing (Stripe Checkout, an /activate page, webhooks
-driving the access switch) were built inside the app on 2026-11-30 and taken
-back out the same day (59f5391). In the locked model every customer deploys their
-own Syntext, so billing has no place in what they deploy. It belongs in a
-separate control plane, built only when we run instances for customers. The
-Stripe work is preserved on the `hosted-control-plane` branch to seed it. Do not
-add payment code back into this repo.
+Automated onboarding and billing (Stripe Checkout, an /activate page, webhooks)
+were built inside the app on 2026-11-30 and taken back out the same day
+(59f5391). On 2026-12-02 hosting was dropped altogether, so there is no control
+plane for them to move to either. The old Stripe work sits on the local
+`hosted-control-plane` branch as history only. Do not add payment or hosting
+code back into this repo.
 
 ## Measure before believing
 

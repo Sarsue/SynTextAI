@@ -52,14 +52,13 @@ export async function login(email: string, password: string): Promise<AuthUser> 
     return res.json();
 }
 
-export async function register(
-    email: string,
-    password: string,
-    companyName?: string,
-): Promise<AuthUser> {
+// Create the account for somebody who was invited. Accounts are by invitation
+// only: the server joins them to the company that invited them, and refuses an
+// address nobody invited.
+export async function register(email: string, password: string): Promise<AuthUser> {
     const res = await apiFetch('/api/v1/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password, company_name: companyName }),
+        body: JSON.stringify({ email, password }),
     });
     if (!res.ok) throw new Error(await detail(res, 'Could not create your account.'));
     return res.json();
@@ -92,17 +91,16 @@ export async function resetPassword(token: string, password: string): Promise<vo
     if (!res.ok) throw new Error(await detail(res, 'Could not reset your password.'));
 }
 
-// Whether this instance lets anyone sign up (self-hosted default) or is
-// invite-only (the hosted demo). The public pages read it to decide whether to
-// show a sign-up button. Defaults to open on any error, so a self-hosted
-// install never hides its own sign-up because a request hiccuped.
-export async function registrationOpen(): Promise<boolean> {
+// Whether this install has no owner yet (OWNER_EMAIL and friends missing from
+// .env). The sign-in page explains what to add. False on any error, so a hiccup
+// never hides the sign-in form.
+export async function installNeedsSetup(): Promise<boolean> {
     try {
         const res = await apiFetch('/api/v1/auth/registration');
-        if (!res.ok) return true;
-        return Boolean((await res.json()).open);
+        if (!res.ok) return false;
+        return Boolean((await res.json()).needs_setup);
     } catch {
-        return true;
+        return false;
     }
 }
 

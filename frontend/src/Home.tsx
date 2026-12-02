@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import './Home.css';
 import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { registrationOpen } from './api';
+import { installNeedsSetup } from './api';
 
 interface Vertical {
     id: string;
@@ -142,17 +142,17 @@ const faqs = [
 const Home: React.FC = () => {
     const { darkMode } = useUserContext();
     const posthog = usePostHog();
+    const navigate = useNavigate();
     const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
     const [activeVertical, setActiveVertical] = useState<string>(verticals[0].id);
 
-    // On this instance, can anyone sign up, or is it invite-only? When closed
-    // (the hosted demo), the self-serve sign-up buttons hide themselves, so a
-    // visitor is never sent to a form that will refuse them. Defaults open so a
-    // self-hosted install shows sign-up immediately.
-    const [signupOpen, setSignupOpen] = useState(true);
+    // A fresh install with no owner yet goes to the sign-in page, which says
+    // what to add to .env.
     useEffect(() => {
-        registrationOpen().then(setSignupOpen).catch(() => setSignupOpen(true));
-    }, []);
+        installNeedsSetup().then((needed) => {
+            if (needed) navigate('/login', { replace: true });
+        });
+    }, [navigate]);
 
 
     const vertical = verticals.find(v => v.id === activeVertical)!;
@@ -171,13 +171,6 @@ const Home: React.FC = () => {
                     <Link to="/login" className="home-link" onClick={() => posthog.capture('homepage_sign_in_click')}>
                         Sign in
                     </Link>
-                    {signupOpen && (
-                        <Button asChild className="home-btn-primary">
-                            <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'header' })}>
-                                Sign up
-                            </Link>
-                        </Button>
-                    )}
                 </div>
             </header>
 
@@ -197,13 +190,6 @@ const Home: React.FC = () => {
                             Get it on GitHub
                         </a>
                     </Button>
-                    {signupOpen && (
-                        <Button asChild variant="outline" className="home-btn-ghost home-btn-lg">
-                            <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'hero' })}>
-                                Try it now
-                            </Link>
-                        </Button>
-                    )}
                 </div>
                 <p className="home-price">
                     <strong>Free and open source.</strong> Apache-2.0 licensed.
@@ -545,13 +531,6 @@ const Home: React.FC = () => {
                             Get it on GitHub
                         </a>
                     </Button>
-                    {signupOpen && (
-                        <Button asChild variant="outline" className="home-btn-ghost home-btn-lg">
-                            <Link to="/signup" onClick={() => posthog.capture('homepage_get_started_click', { location: 'bottom' })}>
-                                Try it now
-                            </Link>
-                        </Button>
-                    )}
                 </div>
             </section>
 

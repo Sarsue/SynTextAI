@@ -40,17 +40,36 @@ cp env.example .env
 
 Open `.env` and set the handful of required values (see **Configuration** below).
 At minimum you need a database password, a secret key, the public URL, and your
-model provider's key. Then:
+model provider's key. Add the owner of this install there too:
+
+```
+OWNER_EMAIL=you@yourcompany.com
+OWNER_PASSWORD=choose-at-least-10-characters
+COMPANY_NAME=Your Company
+```
+
+Then:
 
 ```bash
 docker compose -f docker-compose.selfhost.yml up -d --build
 ```
 
 The first build takes a while: it compiles the web interface and downloads the
-document-reading models into the image. When it finishes, open
-**http://localhost:3000** (or whatever `APP_URL` you set), click **Sign up**, and
-create the first account. That account owns the first organization; everyone else
-joins by invitation.
+document-reading models into the image. On its first start Syntext creates your
+company and your owner account from those three lines. Open
+**http://localhost:3000** (or whatever `APP_URL` you set) and sign in with that
+email and password. Everyone else joins by invitation from **Settings > Team**;
+nobody can sign themselves up.
+
+The owner lines are read once, on the first start, and ignored after that. Once
+you have signed in you can delete `OWNER_PASSWORD` from `.env`.
+
+If the only owner ever forgets their password and email is not set up, reset it
+from the server:
+
+```bash
+docker compose -f docker-compose.selfhost.yml exec app python -m api.scripts.admin reset-password --email you@yourcompany.com
+```
 
 To follow along while it starts:
 
@@ -78,8 +97,8 @@ app at its own PostgreSQL and Redis, so you do not configure those.
 **Optional**
 
 - **Email** (`SMTP_*`): set these to send invite and password-reset emails. Left
-  unset, invitations still work by copying the link, and the app does not depend
-  on email at all.
+  unset, invitations still work: Team shows the invite link for you to copy and
+  send yourself, and the app does not depend on email at all.
 - **Object storage** (`STORAGE_BACKEND=s3` plus `S3_*`): by default documents are
   stored on disk in a Docker volume. Set these to use an S3-compatible store
   instead (MinIO, Garage, Amazon S3). See the Storage section of `env.example`.

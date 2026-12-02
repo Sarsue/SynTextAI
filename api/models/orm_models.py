@@ -58,15 +58,6 @@ class Organization(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=datetime.utcnow)
 
-    # Whether this tenant may be used at all. "active" is everyone by default, so
-    # a self-hosted install and every existing org are untouched. "suspended" is
-    # the lever for the hosted service: a customer who stops paying is set
-    # suspended, which blocks sign-in for everyone in the org on their next
-    # request while leaving all their data in place, and is reversed by setting
-    # it back to "active". This is access control, not billing: no plan, no
-    # meter, no money handled here. Collecting payment lives outside the app.
-    status = Column(String, nullable=False, server_default="active")
-
     # passive_deletes lets Postgres' ON DELETE CASCADE do the work. Without it
     # SQLAlchemy tries to NULL the child foreign keys first, which fails against
     # the NOT NULL constraint on workspaces.organization_id and silently aborts
@@ -83,6 +74,31 @@ class Organization(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+
+class InstanceSettings(Base):
+    """The install itself. Exactly one row (id = 1).
+
+    A self-hosted install is one company, created on first start from
+    OWNER_EMAIL, OWNER_PASSWORD and COMPANY_NAME in .env; it becomes the home
+    organization. Everyone after that
+    joins it by invitation from Team; nobody signs themselves up. Syntext is
+    self-hosted only: there is no hosted, many-companies version.
+    """
+    __tablename__ = "instance_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_instance_settings_single_row"),
+    )
+
+    id = Column(Integer, primary_key=True, default=1)
+    # SET NULL so deleting the company does not take this row with it.
+    home_organization_id = Column(
+        Integer, ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True
+    )
+    # NULL until the owner is created. Claimed with a conditional UPDATE, so
+    # worker processes starting together create the owner exactly once.
+    setup_completed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=datetime.utcnow)
 
 
 class OrganizationMember(Base):

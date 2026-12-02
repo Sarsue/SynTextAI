@@ -48,11 +48,14 @@ def _email() -> str:
 GOOD_PASSWORD = "correct-horse-battery"  # comfortably over the length floor
 
 
-async def test_register_creates_an_account_a_session_and_an_org(auth_client, store):
+async def test_register_creates_an_account_and_a_session_in_the_inviting_company(
+    auth_client, store, invite
+):
     email = _email()
+    org_id = await invite(email)
     r = await auth_client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": GOOD_PASSWORD, "company_name": "Acme"},
+        json={"email": email, "password": GOOD_PASSWORD},
     )
     assert r.status_code == 201, r.text
     body = r.json()
@@ -68,14 +71,17 @@ async def test_register_creates_an_account_a_session_and_an_org(auth_client, sto
     assert me.status_code == 200
     assert me.json()["email"] == email
 
-    # Registration started the organization this person owns.
+    # They joined the company that invited them, and got no company of their
+    # own: a self-hosted install is one company.
     uid = await store.user_repo.get_user_id_from_email(email)
     memberships = await store.org_repo.get_memberships(uid)
-    assert any(m["role"] == "owner" for m in memberships)
+    assert [m["organization_id"] for m in memberships] == [org_id]
+    assert not any(m["role"] == "owner" for m in memberships)
 
 
-async def test_a_duplicate_registration_is_refused(auth_client):
+async def test_a_duplicate_registration_is_refused(auth_client, invite):
     email = _email()
+    await invite(email)
     first = await auth_client.post(
         "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
     )
@@ -83,7 +89,10 @@ async def test_a_duplicate_registration_is_refused(auth_client):
     again = await auth_client.post(
         "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
     )
-    assert again.status_code == 409
+    # The invite was used up, so the second attempt is refused the same way a
+    # stranger is: the form does not reveal that the account exists.
+    assert again.status_code == 403
+    assert "sign in" in again.json()["detail"].lower()
 
 
 async def test_registration_validates_email_and_password(auth_client):
@@ -98,8 +107,9 @@ async def test_registration_validates_email_and_password(auth_client):
     assert weak.status_code == 400
 
 
-async def test_login_then_logout(auth_client):
+async def test_login_then_logout(auth_client, invite):
     email = _email()
+    await invite(email)
     await auth_client.post(
         "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
     )
@@ -118,8 +128,9 @@ async def test_login_then_logout(auth_client):
     assert (await auth_client.get("/api/v1/auth/me")).status_code == 401
 
 
-async def test_wrong_password_and_unknown_email_are_indistinguishable(auth_client):
+async def test_wrong_password_and_unknown_email_are_indistinguishable(auth_client, invite):
     email = _email()
+    await invite(email)
     await auth_client.post(
         "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
     )
@@ -141,8 +152,9 @@ async def test_me_without_a_session_is_401(auth_client):
     assert (await auth_client.get("/api/v1/auth/me")).status_code == 401
 
 
-async def test_reset_request_answers_the_same_for_known_and_unknown(auth_client):
+async def test_reset_request_answers_the_same_for_known_and_unknown(auth_client, invite):
     email = _email()
+    await invite(email)
     await auth_client.post(
         "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
     )
@@ -156,11 +168,12 @@ async def test_reset_request_answers_the_same_for_known_and_unknown(auth_client)
     assert known.json() == unknown.json()
 
 
-async def test_a_valid_reset_sets_a_new_password_and_ends_every_session(auth_client, store):
+async def test_a_valid_reset_sets_a_new_password_and_ends_every_session(auth_client, store, invite):
     from datetime import timedelta
     from api.core.sessions import hash_token
 
     email = _email()
+    await invite(email)
     reg = await auth_client.post(
         "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
     )
@@ -200,3 +213,32 @@ async def test_a_valid_reset_sets_a_new_password_and_ends_every_session(auth_cli
             "/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD}
         )
     ).status_code == 401
+
+
+async def test_someone_removed_in_team_loses_access_at_once(auth_client, store, invite, tenant):
+    """Removing a person in Team is how a self-hosted owner takes access away.
+    Their browser still holds a session, so the very next request must refuse
+    it (403, distinct from 401 signed-out), and a correct password must not
+    let them back in."""
+    email = _email()
+    org_id = await invite(email)
+    r = await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert r.status_code == 201, r.text
+    assert (await auth_client.get("/api/v1/auth/me")).status_code == 200
+
+    uid = await store.user_repo.get_user_id_from_email(email)
+    assert await store.org_repo.remove_member(
+        org_id, uid, actor_user_id=tenant.owner, subject_email=email
+    )
+
+    blocked = await auth_client.get("/api/v1/auth/me")
+    assert blocked.status_code == 403, blocked.text
+    assert "do not have access" in blocked.json()["detail"].lower()
+
+    auth_client.cookies.clear()
+    again = await auth_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert again.status_code == 403, again.text

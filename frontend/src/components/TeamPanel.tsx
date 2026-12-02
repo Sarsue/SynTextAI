@@ -116,6 +116,10 @@ const TeamPanel: React.FC = () => {
     const [inviteScope, setInviteScope] = useState<'organization' | 'workspace'>('organization');
     const [inviteWorkspaceIds, setInviteWorkspaceIds] = useState<number[]>([]);
     const [isSendingInvite, setIsSendingInvite] = useState(false);
+    // The link for an invite whose email could not be sent. A self-hosted
+    // install often has no mail server, and invites are the only way in, so the
+    // admin has to be able to see and copy the link to send it themselves.
+    const [unsentInvite, setUnsentInvite] = useState<{ email: string; url: string } | null>(null);
     const [nextSeatCents, setNextSeatCents] = useState<number | null>(null);
 
     // The workspace list, for the per-person access checkboxes. Fetched here
@@ -345,9 +349,10 @@ const TeamPanel: React.FC = () => {
                 // used to always claim success, so a refused send still read as
                 // 'Invite sent' and the invite sat there unmentioned.
                 if (data.email_sent === false && data.invite_url) {
-                    addToast('Invite created, but the email could not be sent. Link copied below.', 'warning');
-                    console.info('Invite link:', data.invite_url);
+                    setUnsentInvite({ email: inviteEmail.trim(), url: data.invite_url });
+                    addToast('Invite created. Email is not set up, so send the link yourself.', 'warning');
                 } else {
+                    setUnsentInvite(null);
                     addToast(`Invite sent to ${inviteEmail}`, 'success');
                 }
                 setInviteEmail('');
@@ -477,6 +482,37 @@ const TeamPanel: React.FC = () => {
                     <p className="text-xs text-muted-foreground mt-2">
                         You can change both from the list below at any time.
                     </p>
+
+                    {unsentInvite && (
+                        <div className="mt-3 rounded-md border p-3 text-sm">
+                            <p className="mb-2">
+                                Send this link to {unsentInvite.email}. It lets them create their account.
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    readOnly
+                                    value={unsentInvite.url}
+                                    onFocus={(e) => e.currentTarget.select()}
+                                    className="flex-1 rounded border px-2 py-1 text-xs font-mono"
+                                    aria-label="Invite link"
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={async () => {
+                                        try {
+                                            await navigator.clipboard.writeText(unsentInvite.url);
+                                            addToast('Link copied', 'success');
+                                        } catch {
+                                            addToast('Could not copy. Select the link and copy it.', 'error');
+                                        }
+                                    }}
+                                >
+                                    Copy
+                                </Button>
+                            </div>
+                        </div>
+                    )}
 
                     {nextSeatCents !== null && (
                         <p className="text-xs text-muted-foreground mt-2">

@@ -213,6 +213,35 @@ async def startup_event():
         listen_for_events(CLIENT_CHANNEL, _relay)
     )
 
+    await _set_up_from_env()
+
+
+async def _set_up_from_env() -> None:
+    """Create the company and its owner from .env on a fresh install.
+
+    OWNER_EMAIL, OWNER_PASSWORD and COMPANY_NAME, read once on the first start
+    and ignored after that. See create_owner_from_env.
+    """
+    from .routes.auth import create_owner_from_env
+
+    try:
+        result = await create_owner_from_env(
+            app.state.store,
+            os.getenv("OWNER_EMAIL", ""),
+            os.getenv("OWNER_PASSWORD", ""),
+            os.getenv("COMPANY_NAME", ""),
+        )
+    except Exception:
+        # Never stop the app from starting over this. The sign-in page says the
+        # install is not set up, and the next start tries again.
+        logger.exception("Could not check or create the owner from .env")
+        return
+    if result == "missing":
+        logger.warning(
+            "This install is not set up yet. Add OWNER_EMAIL, OWNER_PASSWORD and "
+            "COMPANY_NAME to .env and restart."
+        )
+
 @app.on_event("shutdown")
 async def shutdown_event():
     """

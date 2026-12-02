@@ -146,6 +146,26 @@ async def tenant(store):
 
 
 @pytest_asyncio.fixture(loop_scope="session")
+async def invite(store, tenant):
+    """Invite an address into a test company, so /register will take it.
+
+    Accounts on a self-hosted install are by invitation only, so any test that
+    registers somebody invites them first. Also makes sure the install counts as
+    set up, which a freshly migrated test database does not until somebody
+    completes first-run setup. Returns the organization they will join.
+    """
+    if not (await store.org_repo.get_instance_settings())["setup_complete"]:
+        await store.org_repo.claim_setup()
+
+    async def _invite(email: str) -> int:
+        token = await store.workspace_repo.create_invite(email=email, organization_id=tenant.org)
+        assert token, "expected the invite to be created"
+        return tenant.org
+
+    return _invite
+
+
+@pytest_asyncio.fixture(loop_scope="session")
 async def client(store):
     """An HTTP client for the real app, with authentication stubbed.
 

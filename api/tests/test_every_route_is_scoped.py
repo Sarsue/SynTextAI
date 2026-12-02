@@ -54,13 +54,13 @@ EXEMPT = {
     # Local sign-in. register/login/reset run before there is a session to
     # scope by (they create one or act on an email); me/logout act on the
     # caller's own session alone. None of them reaches another tenant's data.
-    ("auth.py", "register"): "signup, before any organization exists",
+    ("auth.py", "register"): "creates an invited account; the invite names the tenant it joins",
     ("auth.py", "login"): "verifies a password; names no tenant",
     ("auth.py", "me"): "returns the caller's own identity",
     ("auth.py", "logout"): "revokes the caller's own session",
     ("auth.py", "reset_request"): "unauthenticated by design; answers the same either way",
     ("auth.py", "reset"): "a one-time token is the authorization; names no tenant",
-    ("auth.py", "registration_status"): "public flag: whether sign-up is open; names no tenant",
+    ("auth.py", "registration_status"): "public flag: whether the install is set up; names no tenant",
     ("users.py", "delete_user"): "acts on the authenticated caller alone",
     ("users.py", "get_deletion_impact"): (
         "reads only the caller's own memberships, resolved from their user_id; "

@@ -19,7 +19,6 @@ routes/users.py, so a locally-registered account is indistinguishable from the
 Firebase-era ones everywhere downstream.
 """
 import logging
-import os
 import re
 import secrets
 from datetime import timedelta
@@ -54,19 +53,6 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
-def _open_registration() -> bool:
-    """Whether anyone may create an account, or only invited people.
-
-    On ("true", the default) is the self-hosted posture: a fresh install lets
-    the first person sign up and own it, exactly as before. Off is the hosted
-    service: an account exists only once an operator creates it or invites the
-    address, so strangers cannot sign themselves up for something they have not
-    arranged to pay for. Read per request so flipping the env var needs no
-    redeploy of code, only a restart.
-    """
-    return (os.getenv("OPEN_REGISTRATION", "true").strip().lower() != "false")
-
-
 def _normalize_email(email: str) -> str:
     return (email or "").strip().lower()
 
@@ -78,7 +64,6 @@ def _user_payload(user_id: int, email: str, name: str) -> dict:
 class RegisterBody(BaseModel):
     email: str
     password: str
-    company_name: Optional[str] = None
 
 
 class LoginBody(BaseModel):
@@ -96,15 +81,96 @@ class ResetBody(BaseModel):
 
 
 @auth_router.get("/registration")
-async def registration_status():
-    """Whether this instance lets anyone sign up, or only invited people.
+async def registration_status(store: RepositoryManager = Depends(get_store)):
+    """Whether this install has been set up yet.
 
-    Unauthenticated and tenant-free: the public pages read this one boolean to
-    decide whether to show a sign-up button, so a visitor to an invite-only
-    instance is never handed a form that will only refuse them. It reveals
-    nothing but the posture the operator already chose with OPEN_REGISTRATION.
+    Unauthenticated and tenant-free: the sign-in page reads it so a fresh install
+    whose .env has no owner yet explains what to add, instead of showing a
+    sign-in form nobody can use. Reveals nothing else.
     """
-    return {"open": _open_registration()}
+    settings = await store.org_repo.get_instance_settings()
+    return {"needs_setup": not settings["setup_complete"]}
+
+
+def _validate_credentials(email: str, password: str) -> None:
+    if not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Enter a valid email address.")
+    rejection = password_rejection(password)
+    if rejection:
+        raise HTTPException(status_code=400, detail=rejection)
+
+
+async def _create_account(store: RepositoryManager, email: str, password: str):
+    """Make the user row and set its password. Returns (user_id, name)."""
+    # Reached only by somebody holding an invite, so saying the email is taken
+    # tells a stranger nothing.
+    if await store.user_repo.get_user_id_from_email(email):
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists. Sign in instead.",
+        )
+    name = email.split("@")[0] or email
+    user_id = await store.user_repo.add_user(email, name)
+    if not user_id:
+        # add_user is idempotent under a race; a falsy result after the check
+        # above means a genuine failure.
+        raise HTTPException(status_code=500, detail="Could not create the account.")
+    await store.auth_repo.set_password_hash(user_id, hash_password(password))
+    return user_id, name
+
+
+async def create_owner_from_env(store: RepositoryManager, email: str, password: str, company: str) -> str:
+    """First start of a fresh install: create the company and its owner from .env.
+
+    The person installing Syntext already edits .env, so OWNER_EMAIL,
+    OWNER_PASSWORD and COMPANY_NAME go there too, and the first start turns them
+    into the owner account and the company. There is no setup page, no code to
+    find and nothing for a stranger to race: the values are only readable on the
+    server. After the first start they are ignored, so changing the password
+    later (or deleting OWNER_PASSWORD from .env) is safe.
+
+    Returns what happened, for the startup log: "already", "missing", "invalid",
+    "created", or "failed". Never raises: a bad .env must not stop the app from
+    starting; the sign-in page then says the install is not set up.
+    """
+    settings = await store.org_repo.get_instance_settings()
+    if settings["setup_complete"]:
+        return "already"
+    email = _normalize_email(email)
+    company = (company or "").strip()
+    if not (email and password and company):
+        return "missing"
+    if not _EMAIL_RE.match(email) or password_rejection(password):
+        logger.error(
+            "Not set up: OWNER_EMAIL must be an email address and OWNER_PASSWORD at "
+            "least 10 characters. %s",
+            password_rejection(password) or "",
+        )
+        return "invalid"
+    if await store.user_repo.get_user_id_from_email(email):
+        logger.error("Not set up: an account for OWNER_EMAIL already exists in this database.")
+        return "invalid"
+
+    # Conditional claim, so several worker processes starting together create
+    # the owner exactly once.
+    if not await store.org_repo.claim_setup():
+        return "already"
+    try:
+        name = email.split("@")[0] or email
+        user_id = await store.user_repo.add_user(email, name)
+        if not user_id:
+            raise RuntimeError("could not create the owner account")
+        await store.auth_repo.set_password_hash(user_id, hash_password(password))
+        organization_id = await _start_organization(store, user_id, email, company)
+        if not organization_id:
+            raise RuntimeError("could not create the company")
+        await store.org_repo.set_home_organization(organization_id)
+    except Exception:
+        logger.exception("Not set up: creating the owner from .env failed")
+        await store.org_repo.release_setup()
+        return "failed"
+    logger.info("Set up %s with owner %s", company, email)
+    return "created"
 
 
 @auth_router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -115,51 +181,42 @@ async def register(
     response: Response,
     store: RepositoryManager = Depends(get_store),
 ):
-    """Create an account, start its organization, and sign it in."""
+    """Create the account for somebody who was invited, and sign it in.
+
+    A self-hosted install is one company and people join it by invitation only,
+    so this never creates a company. It accepts the invites waiting for this
+    address, which puts the person in with the role and access the inviter chose.
+    An address nobody invited is refused before any account is made.
+    """
     email = _normalize_email(body.email)
-    if not _EMAIL_RE.match(email):
-        raise HTTPException(status_code=400, detail="Enter a valid email address.")
-    rejection = password_rejection(body.password)
-    if rejection:
-        raise HTTPException(status_code=400, detail=rejection)
+    _validate_credentials(email, body.password)
 
-    # Invite-only mode (the hosted service): a stranger with no pending invite is
-    # refused before any account or organization is made. An invited colleague
-    # still gets through, because the invite is their arrangement to be here.
-    # Self-hosted installs leave OPEN_REGISTRATION on and never reach this.
-    if not _open_registration() and not await store.workspace_repo.has_pending_invite(email):
-        raise HTTPException(
-            status_code=403,
-            detail="Registration is by invitation only. Contact your administrator.",
-        )
-
-    # Registration is the one endpoint that reveals an email is taken, because a
-    # person must know their sign-up did not create an account. Login and reset
-    # below never reveal it.
-    if await store.user_repo.get_user_id_from_email(email):
+    settings = await store.org_repo.get_instance_settings()
+    if not settings["setup_complete"]:
         raise HTTPException(
             status_code=409,
-            detail="An account with this email already exists. Sign in instead.",
+            detail="This install has not been set up yet. Open it to set it up.",
         )
 
-    name = email.split("@")[0] or email
-    user_id = await store.user_repo.add_user(email, name)
-    if not user_id:
-        # add_user is idempotent under a race; a falsy result after the check
-        # above means a genuine failure.
-        raise HTTPException(status_code=500, detail="Could not create the account.")
+    # Checked before whether the email is taken, and worded for both cases, so
+    # this form cannot be used to learn who has an account: someone who already
+    # signed up and a stranger nobody invited get the same answer.
+    if not await store.workspace_repo.has_pending_invite(email):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "No invitation is waiting for this email. If you already have an "
+                "account, sign in. Otherwise, ask your administrator to invite you."
+            ),
+        )
 
-    await store.auth_repo.set_password_hash(user_id, hash_password(body.password))
-
-    # Same as the old signup: accept any invite waiting for this address, and
-    # start the organization this person owns.
+    user_id, name = await _create_account(store, email, body.password)
     joined = await store.workspace_repo.accept_pending_invites_for_email(user_id, email)
     if joined:
         await _record_joins(store, joined, user_id, email)
-    await _start_organization(store, user_id, email, body.company_name)
 
     await _open_session(store, response, user_id)
-    logger.info("Registered and signed in user %s", user_id)
+    logger.info("Registered invited user %s", user_id)
     return _user_payload(user_id, email, name)
 
 
@@ -186,14 +243,14 @@ async def login(
     if new_hash:
         await store.auth_repo.set_password_hash(account["id"], new_hash)
 
-    # The password was right, so telling this person their account is paused
-    # leaks nothing to a stranger (a stranger never gets here). Refusing at the
+    # The password was right, so telling this person they no longer have access
+    # (they were removed in Team) leaks nothing to a stranger, who never gets here. Refusing at the
     # door is kinder than handing them a session that is then refused on every
     # request. Same check the per-request path makes.
-    if not await store.auth_repo.has_active_organization(account["id"]):
+    if not await store.auth_repo.belongs_to_a_company(account["id"]):
         raise HTTPException(
             status_code=403,
-            detail="This account is paused. Contact support to restore access.",
+            detail="You do not have access to Syntext right now. Ask your administrator.",
         )
 
     await _open_session(store, response, account["id"])

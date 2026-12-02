@@ -143,7 +143,7 @@ interface UserContextType {
     /** Sign in with email and password. Throws with a message on failure. */
     login: (email: string, password: string) => Promise<void>;
     /** Create an account (and its organization), then sign in. Throws on failure. */
-    register: (email: string, password: string, companyName?: string) => Promise<void>;
+    register: (email: string, password: string) => Promise<void>;
     /** End the session and clear local state. */
     logout: () => Promise<void>;
     socket: WebSocket | null;
@@ -632,8 +632,8 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         await afterSignedIn();
     }, [afterSignedIn]);
 
-    const register = useCallback(async (email: string, password: string, companyName?: string) => {
-        const u = await apiRegister(email, password, companyName);
+    const register = useCallback(async (email: string, password: string) => {
+        const u = await apiRegister(email, password);
         userRef.current = u;
         setUser(u);
         await afterSignedIn();

@@ -8,11 +8,15 @@ they are an invitee" proxy did.
 from typing import Any, Dict, List, Optional
 import logging
 
-from sqlalchemy import select, func
+from datetime import datetime
+
+from sqlalchemy import select, func, update, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import aliased
 
 from .async_base_repository import AsyncBaseRepository
 from ..models.orm_models import (
+    InstanceSettings,
     Organization,
     OrganizationEvent,
     OrganizationMember,
@@ -66,35 +70,6 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
                 logger.error(f"Error renaming organization {organization_id}: {e}", exc_info=True)
                 return False
 
-    async def set_status(self, organization_id: int, status: str) -> bool:
-        """Set a tenant to "active" or "suspended". Caller authorizes.
-
-        Suspended blocks sign-in for every member of the org on their next
-        request (the check is live in resolve_session), while leaving all of the
-        org's data in place. Setting it back to "active" restores access with
-        nothing lost. This is the whole access switch for the hosted service.
-        """
-        if status not in ("active", "suspended"):
-            raise ValueError(f"Unknown organization status: {status!r}")
-        async with self.get_async_session() as session:
-            try:
-                org = await session.get(Organization, organization_id)
-                if not org:
-                    return False
-                org.status = status
-                await session.commit()
-                logger.info("Set organization %s status to %s", organization_id, status)
-                return True
-            except Exception as e:
-                await session.rollback()
-                logger.error(
-                    "Error setting organization %s status: %s",
-                    organization_id,
-                    e,
-                    exc_info=True,
-                )
-                return False
-
     async def delete_organization(self, organization_id: int) -> bool:
         """Delete an organization and everything cascading from it."""
         async with self.get_async_session() as session:
@@ -110,41 +85,6 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
                 await session.rollback()
                 logger.error(f"Error deleting organization {organization_id}: {e}", exc_info=True)
                 return False
-
-    async def list_organizations(self) -> List[Dict[str, Any]]:
-        """Every tenant with its status and member count, for the admin CLI.
-
-        Small-scale on purpose: this is an operator command run by hand, not a
-        request path, so a per-row count is fine.
-        """
-        async with self.get_async_session() as session:
-            try:
-                rows = (
-                    await session.execute(
-                        select(Organization).order_by(Organization.id)
-                    )
-                ).scalars().all()
-                out: List[Dict[str, Any]] = []
-                for org in rows:
-                    count = (
-                        await session.execute(
-                            select(func.count(OrganizationMember.id)).where(
-                                OrganizationMember.organization_id == org.id
-                            )
-                        )
-                    ).scalar_one()
-                    out.append(
-                        {
-                            "organization_id": org.id,
-                            "name": org.name,
-                            "status": org.status,
-                            "members": count,
-                        }
-                    )
-                return out
-            except Exception as e:
-                logger.error("Error listing organizations: %s", e, exc_info=True)
-                return []
 
     async def get_memberships(self, user_id: int) -> List[Dict[str, Any]]:
         """Every organization this user belongs to, with their role in each."""
@@ -740,3 +680,80 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
             except Exception as e:
                 logger.error(f"Error resolving org for workspace {workspace_id}: {e}", exc_info=True)
                 return None
+
+
+    # ------------------------------------------------------------------
+    # The install: one row of settings (instance_settings, id = 1).
+    # ------------------------------------------------------------------
+
+    async def _ensure_instance_row(self, session) -> None:
+        """Create the settings row if it is missing.
+
+        The migration seeds it, so this only matters for a database built some
+        other way. Seeded the same way the migration does it: an install that
+        already has organizations counts as set up, with the oldest as home.
+        """
+        await session.execute(
+            pg_insert(InstanceSettings)
+            .from_select(
+                ["id", "home_organization_id", "setup_completed_at"],
+                select(
+                    text("1"),
+                    select(func.min(Organization.id)).scalar_subquery(),
+                    text(
+                        "CASE WHEN EXISTS (SELECT 1 FROM organizations) "
+                        "THEN now() ELSE NULL END"
+                    ),
+                ),
+            )
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
+
+    async def get_instance_settings(self) -> Dict[str, Any]:
+        """Whether first-run setup is done, and which company is home."""
+        async with self.get_async_session() as session:
+            row = await session.get(InstanceSettings, 1)
+            if row is None:
+                await self._ensure_instance_row(session)
+                await session.commit()
+                row = await session.get(InstanceSettings, 1)
+            return {
+                "setup_complete": row.setup_completed_at is not None,
+                "home_organization_id": row.home_organization_id,
+            }
+
+    async def claim_setup(self) -> bool:
+        """Take first-run setup. True for exactly one caller.
+
+        A conditional UPDATE rather than read-then-write, so several worker
+        processes starting a fresh install together create the owner once.
+        """
+        async with self.get_async_session() as session:
+            await self._ensure_instance_row(session)
+            result = await session.execute(
+                update(InstanceSettings)
+                .where(InstanceSettings.id == 1, InstanceSettings.setup_completed_at.is_(None))
+                .values(setup_completed_at=datetime.utcnow())
+            )
+            await session.commit()
+            return result.rowcount == 1
+
+    async def release_setup(self) -> None:
+        """Give setup back after a claimed attempt failed part way."""
+        async with self.get_async_session() as session:
+            await session.execute(
+                update(InstanceSettings)
+                .where(InstanceSettings.id == 1, InstanceSettings.home_organization_id.is_(None))
+                .values(setup_completed_at=None)
+            )
+            await session.commit()
+
+    async def set_home_organization(self, organization_id: int) -> None:
+        """Record the company first-run setup created."""
+        async with self.get_async_session() as session:
+            await session.execute(
+                update(InstanceSettings)
+                .where(InstanceSettings.id == 1)
+                .values(home_organization_id=organization_id)
+            )
+            await session.commit()
