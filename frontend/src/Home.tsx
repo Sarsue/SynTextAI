@@ -28,7 +28,7 @@ const Home: React.FC = () => {
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
                 <title>Syntext: Answers from your documents, on your own server</title>
-                <meta name="description" content="Syntext is the open source RAG for your documents. Ask in plain English, get answers cited to the exact page, running entirely on your own server. Apache-2.0 licensed." />
+                <meta name="description" content="Syntext is the open source RAG for your documents. Ask in natural language, get answers cited to the exact page, running entirely on your own server. Apache-2.0 licensed." />
             </Helmet>
 
             {/* Header */}
@@ -50,7 +50,7 @@ const Home: React.FC = () => {
                     Answers from your documents. On your own server.
                 </h1>
                 <p className="home-subtext">
-                    Your team asks a question in plain English and gets the answer with the page it came from.
+                    Your team asks in natural language and gets the answer with the page it came from.
                     Syntext runs on your infrastructure with the AI model you choose, so your documents never leave.
                 </p>
                 <div className="home-actions">
@@ -60,6 +60,12 @@ const Home: React.FC = () => {
                         </a>
                     </Button>
                 </div>
+                {/* True as of the code: meaning search uses a multilingual
+                    embedding model by default (Qwen3), the exact-word search is
+                    Postgres 'english', and the answer is the chosen model's. */}
+                <p className="home-footnote">
+                    Works in the languages your AI model supports. Exact-word search is tuned for English.
+                </p>
             </section>
 
             <section className="home-shot home-shot--hero">
