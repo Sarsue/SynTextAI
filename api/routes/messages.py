@@ -32,7 +32,10 @@ class MessageBody(BaseModel):
 
     """
     message: str
-    language: str = "English"
+    # Ignored: the answer language is each person's setting (Settings >
+    # Language), read on the server. Kept so an older client's field is not a
+    # validation error.
+    language: str | None = None
     comprehension_level: str = "beginner"
     history_id: int | None = None
     workspace_id: int | None = None
@@ -73,7 +76,8 @@ async def create_message(
 ):
     try:
         message = body.message
-        language = body.language
+        # The person's own setting, or None for "same language as the question".
+        language = await store.user_repo.get_answer_language(int(user_data["user_id"]))
         comprehension_level = body.comprehension_level
         history_id = body.history_id
         workspace_id = body.workspace_id

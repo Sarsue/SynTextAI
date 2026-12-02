@@ -38,6 +38,11 @@ class User(Base):
     # Cleared whenever the person sets a password themselves.
     must_change_password = Column(Boolean, nullable=False, server_default=text("false"))
 
+    # The language this person's answers and written documents come back in,
+    # chosen in Settings > Language. NULL means "the same language as the
+    # question". See core/answer_language.py.
+    answer_language = Column(String, nullable=True)
+
     # Relationships
     chat_histories = relationship("ChatHistory", back_populates="user", cascade="all, delete-orphan")
     # No delete cascade, and passive_deletes so Postgres' ON DELETE SET NULL is

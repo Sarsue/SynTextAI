@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel
 from typing import Dict, Optional
 from ..core.auth import authenticate_user, get_store
+from ..core.answer_language import SUPPORTED_LANGUAGES, normalize_language
 from api.workflows.tasks import delete_user_task
 from api.repositories.repository_manager import RepositoryManager
 import logging
@@ -192,3 +193,33 @@ async def get_user_quota(
     except Exception as e:
         logger.error(f"Error fetching quota for user {user_data.get('user_id')}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Could not fetch quota")
+
+class AnswerLanguageBody(BaseModel):
+    # A name from SUPPORTED_LANGUAGES, or null for "same as the question".
+    language: Optional[str] = None
+
+
+@users_router.get("/me/language")
+async def get_my_language(
+    user_data: Dict = Depends(authenticate_user),
+    store: RepositoryManager = Depends(get_store),
+):
+    """Your answer language (null = same as your question) and the choices."""
+    return {
+        "language": await store.user_repo.get_answer_language(user_data["user_id"]),
+        "options": list(SUPPORTED_LANGUAGES),
+    }
+
+
+@users_router.put("/me/language")
+async def set_my_language(
+    body: AnswerLanguageBody,
+    user_data: Dict = Depends(authenticate_user),
+    store: RepositoryManager = Depends(get_store),
+):
+    """Choose the language your answers and written documents come back in."""
+    language = normalize_language(body.language)
+    if body.language and not language:
+        raise HTTPException(status_code=400, detail="Choose a language from the list.")
+    await store.user_repo.set_answer_language(user_data["user_id"], language)
+    return {"language": language}

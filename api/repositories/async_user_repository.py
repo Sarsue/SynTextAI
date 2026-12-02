@@ -93,6 +93,22 @@ class AsyncUserRepository(AsyncBaseRepository):
                 logger.error(f"Error getting user ID for email {email}: {e}", exc_info=True)
                 return None
 
+    async def get_answer_language(self, user_id: int) -> Optional[str]:
+        """This person's answer language, or None for "same as the question"."""
+        async with self.get_async_session() as session:
+            return (
+                await session.execute(select(UserORM.answer_language).where(UserORM.id == user_id))
+            ).scalar_one_or_none()
+
+    async def set_answer_language(self, user_id: int, language: Optional[str]) -> None:
+        from sqlalchemy import update
+
+        async with self.get_async_session() as session:
+            await session.execute(
+                update(UserORM).where(UserORM.id == user_id).values(answer_language=language)
+            )
+            await session.commit()
+
     async def get_email_from_user_id(self, user_id: int) -> Optional[str]:
         """The address for an id, for records that must outlive the row.
 

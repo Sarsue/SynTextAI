@@ -481,7 +481,8 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
             user_id = payload.get("user_id")
             history_id = payload.get("history_id")
             message = payload.get("message")
-            language = payload.get("language") or "English"
+            # None means "answer in the language of the question".
+            language = payload.get("language") or None
             comprehension_level = payload.get("comprehension_level") or "beginner"
             workspace_id = payload.get("workspace_id")
             file_id = payload.get("file_id")
@@ -515,7 +516,7 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
                     result = await run_query_pipeline(
                         user_id=int(user_id),
                         message=str(message),
-                        language=str(language),
+                        language=language,
                         comprehension_level=str(comprehension_level),
                         formatted_history=formatted_history,
                         workspace_id=int(workspace_id) if workspace_id is not None else None,

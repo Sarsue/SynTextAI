@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
+from ..core.answer_language import document_language_instruction
 from ..core.auth import authenticate_user, get_store
 from ..core.limits import assert_can_create_doc
 from ..core.permissions import Capability, assert_workspace_capability
@@ -190,7 +191,10 @@ async def generate_draft(
 
     numbered, sources = _context_and_sources(passages)
     content = await gradient_chat(
-        _draft_prompt(body.prompt, numbered, history_text),
+        _draft_prompt(
+            body.prompt, numbered, history_text,
+            await store.user_repo.get_answer_language(user_id),
+        ),
         max_tokens=DRAFT_MAX_TOKENS,
         reasoning_effort=DRAFT_REASONING_EFFORT,
     )
@@ -515,7 +519,9 @@ def _context_and_sources(passages: List[Dict[str, Any]]):
     return "\n\n".join(numbered_parts), sources
 
 
-def _draft_prompt(request_text: str, numbered_context: str, history_text: str) -> str:
+def _draft_prompt(
+    request_text: str, numbered_context: str, history_text: str, language: Optional[str] = None
+) -> str:
     """The grounding contract first, the formatting after.
 
     Same order and the same reason as the chat prompt: retrieval returns its
@@ -551,7 +557,8 @@ def _draft_prompt(request_text: str, numbered_context: str, history_text: str) -
         "Use the business's own terms, figures and dates exactly as the "
         "segments give them. Write plainly, for somebody doing the job, not for "
         "a manager reading about it. No preamble, no closing summary, no note "
-        "about being an AI: output the document itself and nothing else.\n\n"
+        "about being an AI: output the document itself and nothing else. "
+        f"{document_language_instruction(language)}\n\n"
         f"WHAT TO WRITE:\n{request_text}\n"
         f"{history_block}\n"
         f"SEGMENTS:\n{numbered_context}\n"

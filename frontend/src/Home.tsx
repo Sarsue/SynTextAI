@@ -64,7 +64,8 @@ const Home: React.FC = () => {
                     embedding model by default (Qwen3), the exact-word search is
                     Postgres 'english', and the answer is the chosen model's. */}
                 <p className="home-footnote">
-                    Works in the languages your AI model supports. Exact-word search is tuned for English.
+                    Works in the languages your AI model supports. Each person chooses their answer language
+                    in Settings. Exact-word search is tuned for English.
                 </p>
             </section>
 

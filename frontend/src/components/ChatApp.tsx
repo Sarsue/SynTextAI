@@ -737,7 +737,6 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         const response = await callApiWithToken('api/v1/messages', 'POST', {
             message,
             history_id: target,
-            language: 'english',
             ...(currentWorkspaceId != null ? { workspace_id: currentWorkspaceId } : {}),
         });
 

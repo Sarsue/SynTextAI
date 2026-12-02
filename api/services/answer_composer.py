@@ -1,4 +1,5 @@
 import os
+from ..core.answer_language import answer_language_instruction
 import re
 import logging
 from urllib.parse import urlparse
@@ -291,7 +292,7 @@ class AnswerComposer:
         query: str,
         convo_history: str,
         top_k_results: List[Dict],
-        language: str,
+        language: Optional[str],
         comprehension_level: str,
         model: Optional[str] = None,
         sink: Any = None,
@@ -386,7 +387,7 @@ class AnswerComposer:
                 # Step 5: Create the full prompt with all components
                 full_prompt = (
                     f"{citation_instruction}\n\n"
-                    f"Respond in {language}. {detail_instruction}\n"
+                    f"{answer_language_instruction(language)} {detail_instruction}\n"
                     f"{history_prompt}"
                     f"User Question: {query}\n\n"
                     f"Provided Context Segments:\n"
@@ -425,7 +426,7 @@ class AnswerComposer:
                     # Rebuild prompt with reduced context
                     full_prompt = (
                         f"{citation_instruction}\n\n"
-                        f"Respond in {language}. {detail_instruction}\n"
+                        f"{answer_language_instruction(language)} {detail_instruction}\n"
                         f"{history_prompt}"
                         f"User Question: {query}\n\n"
                         f"Provided Context Segments (reduced due to length):\n"

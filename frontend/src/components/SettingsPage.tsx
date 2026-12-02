@@ -9,6 +9,7 @@ import { useUserContext } from '../UserContext';
 import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
 import ChangePasswordForm from './ChangePasswordForm';
+import LanguageSetting from './LanguageSetting';
 import TeamPanel from './TeamPanel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +38,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         { id: 'team', label: 'Team', when: !!orgContext?.can_manage_members },
         { id: 'usage', label: 'Usage', when: !!orgContext?.can_manage_members },
         { id: 'connections', label: 'Connections', when: !!orgContext?.can_manage_members },
+        { id: 'language', label: 'Language', when: true },
         { id: 'password', label: 'Password', when: true },
         { id: 'theme', label: 'Theme', when: true },
         { id: 'account', label: 'Delete Account', when: true },
@@ -353,6 +355,15 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                     <ConnectionsPanel />
                                 </div>
                         </>
+                    )}
+
+                    {active === 'language' && (
+                            <div className="settings-section">
+                                <h2 className="section-title">Language</h2>
+                                <div className="section-content" style={{ maxWidth: 360 }}>
+                                    <LanguageSetting />
+                                </div>
+                            </div>
                     )}
 
                     {active === 'password' && (

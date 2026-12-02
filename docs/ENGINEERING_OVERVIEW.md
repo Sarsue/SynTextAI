@@ -173,6 +173,26 @@ operator script.
 Tests: `test_first_run_setup.py`, `test_auth_local.py` (the `invite` fixture in
 conftest invites an address before registering it).
 
+### Language
+
+Added 2026-12-02. Each person chooses their answer language in **Settings >
+Language** (`users.answer_language`, migration `20261202_user_answer_language`,
+`GET/PUT /api/v1/users/me/language`). Unset, the default, means "the same
+language as the question". The server reads it for every question
+(`routes/messages.py`) and for Write (`routes/drafts.py`); the client no longer
+sends a language, and a `language` field from an older client is ignored. The
+prompt sentence comes from `core/answer_language.py`. Settings used to have a
+Language menu until the Vite rebuild (`bf5f1cf`) dropped it, after which every
+question was sent as "english" and every answer came back in English.
+
+Search is not per person and cannot be: meaning search already works across
+languages (the default embedding, Qwen3, is multilingual), and exact-word search
+is built over the documents with Postgres `'english'`, so a per-person search
+language would mismatch the index and match nothing. Making exact-word search
+handle documents in other languages means detecting each document's language at
+ingest and indexing it accordingly; not built, and it needs measuring.
+Document upload still receives a `language` that does nothing to extraction.
+
 ### No billing, no hosting
 
 Automated onboarding and billing (Stripe Checkout, an /activate page, webhooks)
