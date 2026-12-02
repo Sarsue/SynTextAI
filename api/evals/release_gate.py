@@ -87,9 +87,17 @@ MIN_REPEAT = 3
 # pages come back in the top 5 of a search for the question. Deterministic (no
 # model runs), so the floor is the measured value, not 3 below it: a drop of
 # one is a real change. Measured 2026-10-16 at 1a4da14, corpora re-ingested.
+#
+# Reset 2026-12-02 to 17 and 18, approved by Osas. The 19s predate Docling
+# replacing the document reader (accepted 2026-11-27, live on master since
+# 2026-11-30): with it, HVAC misses questions 13, 14 and 16 (vector diagram
+# pages Docling cannot read as text) and the citation set lands 18. Production
+# was already at these values, and search_parity showed the SearchIndex move
+# changed no search at all, so the reset records where retrieval stands, not a
+# regression. Raise them when vision for diagrams lands.
 RETRIEVAL_FLOORS = {
-    "hvac_benchmark.yaml": 19,
-    "citation_benchmark.yaml": 19,
+    "hvac_benchmark.yaml": 17,
+    "citation_benchmark.yaml": 18,
 }
 
 FLOORS = {
