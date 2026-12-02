@@ -85,16 +85,33 @@ async def _session_user(
     }
 
 
-async def authenticate_user(
+MUST_CHANGE_PASSWORD_DETAIL = "Choose your own password before continuing."
+
+
+def _refuse_pending_password_change(user: Dict[str, Any]) -> None:
+    """403 while the caller still holds a password somebody else chose.
+
+    The owner created from OWNER_PASSWORD in .env signs in with a password that
+    sits in a file. Until they replace it, the server answers nothing except
+    who-am-I, sign-out and change-password, so the starting password cannot be
+    used to read or change a single document, even by calling the API directly
+    instead of going through the app's forced screen.
+    """
+    if user["user_info"].get("must_change_password"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=MUST_CHANGE_PASSWORD_DETAIL
+        )
+
+
+async def authenticate_user_pending_password_change(
     session_cookie: Optional[str] = Cookie(None, alias=COOKIE_NAME),
     store: RepositoryManager = Depends(get_store),
 ) -> Dict[str, Any]:
-    """Resolve the caller to a user row from their session cookie, or refuse.
+    """authenticate_user without the password-change gate.
 
-    Returns {"user_id": int, "user_info": dict}. The cookie is httpOnly and
-    carries a random session token; the token itself is never read here, only
-    its hash looked up. A missing or dead session is 401, the one answer a
-    signed-out browser gets.
+    Only for the two routes a person must reach while that gate is shut:
+    /auth/me (so the app knows to show the change screen) and
+    /auth/password/change itself. Everything else uses authenticate_user.
     """
     user = await _session_user(session_cookie, store)
     if user is None:
@@ -109,8 +126,23 @@ async def authenticate_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to Syntext right now. Ask your administrator.",
         )
-    # Downstream call sites read {"user_id", "user_info"}; "no_company" is only
-    # consulted here, but leaving it on the dict is harmless and self-documenting.
+    return user
+
+
+async def authenticate_user(
+    session_cookie: Optional[str] = Cookie(None, alias=COOKIE_NAME),
+    store: RepositoryManager = Depends(get_store),
+) -> Dict[str, Any]:
+    """Resolve the caller to a user row from their session cookie, or refuse.
+
+    Returns {"user_id": int, "user_info": dict}. The cookie is httpOnly and
+    carries a random session token; the token itself is never read here, only
+    its hash looked up. A missing or dead session is 401, the one answer a
+    signed-out browser gets. Somebody removed from their company, or still on a
+    starting password they must replace, is 403.
+    """
+    user = await authenticate_user_pending_password_change(session_cookie, store)
+    _refuse_pending_password_change(user)
     return user
 
 
@@ -199,6 +231,8 @@ async def _resolve_session_principal(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to Syntext right now. Ask your administrator.",
         )
+    # Same gate as authenticate_user: no WebSocket, no API on a starting password.
+    _refuse_pending_password_change(user)
     return Principal(
         user_id=user["user_id"],
         user_info=user["user_info"],

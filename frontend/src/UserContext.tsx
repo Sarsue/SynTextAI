@@ -352,7 +352,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, []);
 
     const initializeWebSocket = useCallback(async () => {
-        if (!user || socketRef.current || connectingRef.current) return;
+        if (!user || user.must_change_password || socketRef.current || connectingRef.current) return;
         connectingRef.current = true;
         setWebSocketStatus('connecting');
 
@@ -631,7 +631,10 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const u = await apiLogin(email, password);
         userRef.current = u;
         setUser(u);
-        await afterSignedIn();
+        // On a starting password the server refuses everything but changing it,
+        // so loading data now would only collect refusals. It loads once the
+        // password is changed.
+        if (!u.must_change_password) await afterSignedIn();
     }, [afterSignedIn]);
 
     const register = useCallback(async (email: string, password: string) => {
@@ -642,10 +645,13 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, [afterSignedIn]);
 
     const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+        const wasPending = !!userRef.current?.must_change_password;
         const u = await apiChangePassword(currentPassword, newPassword);
         userRef.current = u;
         setUser(u);
-    }, []);
+        // The server opens up only now, so this is the first moment data loads.
+        if (wasPending) await afterSignedIn();
+    }, [afterSignedIn]);
 
     const logout = useCallback(async () => {
         await apiLogout();
@@ -691,7 +697,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 if (me) {
                     userRef.current = me;
                     setUser(me);
-                    await afterSignedIn();
+                    if (!me.must_change_password) await afterSignedIn();
                 } else {
                     userRef.current = null;
                     setUser(null);
@@ -727,7 +733,10 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, [user, activeOrganizationId]);
 
     useEffect(() => {
-        if (user) {
+        // Not while a starting password is pending: the server refuses the
+        // connection until it is changed, and retrying only shows "Connection
+        // lost" over the change-password screen.
+        if (user && !user.must_change_password) {
             initializeWebSocket();
         } else {
             disconnectWebSocket();

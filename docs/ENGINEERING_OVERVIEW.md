@@ -109,7 +109,15 @@ operator script.
   create the owner once, and a failure gives it back. `OWNER_PASSWORD` is only a
   starting password: the owner is flagged `must_change_password`, login and
   `/auth/me` return the flag, and the app sends them to `/change-password`
-  (`ForcePasswordChange` in `App.tsx`) until they choose their own. After the
+  (`ForcePasswordChange` in `App.tsx`) until they choose their own. The server
+  enforces it too: `authenticate_user` answers 403 "Choose your own password
+  before continuing." to every route, the session principal and the WebSocket,
+  so the starting password cannot read anything even through the API. Only
+  `/auth/me` and `/auth/password/change` use
+  `authenticate_user_pending_password_change`, pinned by a test. Building this
+  found that the WebSocket read its cookie itself and skipped the "removed from
+  the company" refusal too, so a removed member kept getting live updates;
+  `app.py` now refuses both. After the
   first start `.env` is never read for passwords: they live only in the database,
   hashed, and change only in the app.
   invalid values create nothing and log why; `/auth/registration` reports

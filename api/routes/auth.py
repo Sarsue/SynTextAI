@@ -28,7 +28,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from ..core.auth import authenticate_user, get_store
+from ..core.auth import (
+    authenticate_user,
+    authenticate_user_pending_password_change,
+    get_store,
+)
 from ..core.passwords import hash_password, verify_password, password_rejection
 from ..core import sessions as sessions_mod
 from ..core.rate_limit import limiter, AUTH_RATE_LIMIT
@@ -280,7 +284,7 @@ async def login(
 
 
 @auth_router.get("/me")
-async def me(user_data: Dict = Depends(authenticate_user)):
+async def me(user_data: Dict = Depends(authenticate_user_pending_password_change)):
     """The signed-in user, or 401. The frontend calls this on load to learn
     whether anyone is signed in; authenticate_user does the cookie work."""
     info = user_data["user_info"]
@@ -305,7 +309,7 @@ async def change_password(
     request: Request,
     body: ChangePasswordBody,
     response: Response,
-    user_data: Dict = Depends(authenticate_user),
+    user_data: Dict = Depends(authenticate_user_pending_password_change),
     store: RepositoryManager = Depends(get_store),
 ):
     """Change your own password, from the app. Needs the current one.

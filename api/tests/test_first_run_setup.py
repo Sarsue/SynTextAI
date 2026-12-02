@@ -106,6 +106,12 @@ async def test_first_start_creates_the_owner_from_env_once(auth_client, store, f
     assert signed_in.json()["must_change_password"] is True
     assert (await auth_client.get("/api/v1/auth/me")).json()["must_change_password"] is True
 
+    # The server itself refuses everything else until it is replaced, so the
+    # starting password cannot read anything even by calling the API directly.
+    refused = await auth_client.get("/api/v1/organizations")
+    assert refused.status_code == 403, refused.text
+    assert "choose your own password" in refused.json()["detail"].lower()
+
     # Choosing their own clears it, and the .env password stops working: from
     # here the password lives only in the database.
     chosen = "the-owners-own-password"
@@ -116,6 +122,7 @@ async def test_first_start_creates_the_owner_from_env_once(auth_client, store, f
     assert changed.status_code == 200, changed.text
     assert changed.json()["must_change_password"] is False
     assert (await auth_client.get("/api/v1/auth/me")).json()["must_change_password"] is False
+    assert (await auth_client.get("/api/v1/organizations")).status_code == 200
     auth_client.cookies.clear()
     stale = await auth_client.post("/api/v1/auth/login", json={"email": owner, "password": GOOD_PASSWORD})
     assert stale.status_code == 401
@@ -149,3 +156,20 @@ async def test_an_address_nobody_invited_cannot_register(auth_client, store, inv
     assert "no invitation" in r.json()["detail"].lower()
     # Refused before anything was made.
     assert await store.user_repo.get_user_id_from_email(stranger) is None
+
+
+def test_only_me_and_change_password_skip_the_password_gate():
+    """authenticate_user_pending_password_change lets a caller through while they
+    still hold a starting password. Any route that used it by mistake would be
+    readable with the password from .env, so it is pinned to the two routes
+    that must work before the change."""
+    import pathlib
+    import re
+
+    routes = pathlib.Path(__file__).resolve().parent.parent / "routes"
+    users = []
+    for path in routes.glob("*.py"):
+        src = path.read_text()
+        for m in re.finditer(r"async def (\w+)\((?:[^()]|\([^()]*\))*?Depends\(authenticate_user_pending_password_change\)", src, re.S):
+            users.append((path.name, m.group(1)))
+    assert sorted(users) == [("auth.py", "change_password"), ("auth.py", "me")]

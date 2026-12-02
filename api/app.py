@@ -297,6 +297,13 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         if not account:
             await websocket.close(code=1008, reason="Invalid session")
             return
+        # The same two refusals the HTTP door applies (core/auth.py). This
+        # endpoint reads the cookie itself, so without them somebody removed in
+        # Team kept receiving their company's live updates, and an owner still
+        # on the starting password from .env got a connection the API refuses.
+        if account.get("no_company") or account.get("must_change_password"):
+            await websocket.close(code=1008, reason="Not allowed")
+            return
 
         try:
             db_user_id = str(account["id"])
