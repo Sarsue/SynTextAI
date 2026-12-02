@@ -242,3 +242,46 @@ async def test_someone_removed_in_team_loses_access_at_once(auth_client, store, 
         "/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD}
     )
     assert again.status_code == 403, again.text
+
+
+async def test_changing_your_password_in_the_app(auth_client, store, invite):
+    email = _email()
+    await invite(email)
+    r = await auth_client.post(
+        "/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD}
+    )
+    assert r.status_code == 201
+    # An invited person chose their own password, so nothing is forced.
+    assert r.json()["must_change_password"] is False
+
+    async def change(current, new):
+        return await auth_client.post(
+            "/api/v1/auth/password/change",
+            json={"current_password": current, "new_password": new},
+        )
+
+    assert (await change("wrong-" + GOOD_PASSWORD, "another-long-password")).status_code == 400
+    assert (await change(GOOD_PASSWORD, "short")).status_code == 400
+    assert (await change(GOOD_PASSWORD, GOOD_PASSWORD)).status_code == 400
+
+    new_password = "another-long-password"
+    done = await change(GOOD_PASSWORD, new_password)
+    assert done.status_code == 200, done.text
+    # This browser stays signed in with its fresh session.
+    assert (await auth_client.get("/api/v1/auth/me")).status_code == 200
+
+    auth_client.cookies.clear()
+    assert (
+        await auth_client.post("/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD})
+    ).status_code == 401
+    assert (
+        await auth_client.post("/api/v1/auth/login", json={"email": email, "password": new_password})
+    ).status_code == 200
+
+
+async def test_changing_a_password_needs_a_session(auth_client):
+    r = await auth_client.post(
+        "/api/v1/auth/password/change",
+        json={"current_password": GOOD_PASSWORD, "new_password": "another-long-password"},
+    )
+    assert r.status_code == 401

@@ -58,6 +58,7 @@ EXEMPT = {
     ("auth.py", "login"): "verifies a password; names no tenant",
     ("auth.py", "me"): "returns the caller's own identity",
     ("auth.py", "logout"): "revokes the caller's own session",
+    ("auth.py", "change_password"): "changes the caller's own password; names no tenant",
     ("auth.py", "reset_request"): "unauthenticated by design; answers the same either way",
     ("auth.py", "reset"): "a one-time token is the authorization; names no tenant",
     ("auth.py", "registration_status"): "public flag: whether the install is set up; names no tenant",

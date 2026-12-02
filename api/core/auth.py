@@ -77,6 +77,7 @@ async def _session_user(
             "email": account["email"],
             "name": account["username"],
             "user_id": str(account["id"]),
+            "must_change_password": bool(account.get("must_change_password")),
         },
         # True once the account belongs to no company: somebody removed in
         # Team. Their session cookie still exists, so this is what stops it.

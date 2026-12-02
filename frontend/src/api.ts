@@ -15,6 +15,9 @@ export interface AuthUser {
     id: number;
     email: string;
     name: string;
+    // True until somebody signed in with a password another person chose (the
+    // owner's starting password from .env) replaces it with their own.
+    must_change_password?: boolean;
 }
 
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
@@ -81,6 +84,17 @@ export async function requestPasswordReset(email: string): Promise<void> {
         method: 'POST',
         body: JSON.stringify({ email }),
     });
+}
+
+// Change your own password. Needs the current one. Every other session ends;
+// this browser gets a fresh one.
+export async function changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+    const res = await apiFetch('/api/v1/auth/password/change', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+    if (!res.ok) throw new Error(await detail(res, 'Could not change your password.'));
+    return res.json();
 }
 
 export async function resetPassword(token: string, password: string): Promise<void> {

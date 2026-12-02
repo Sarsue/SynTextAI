@@ -1,10 +1,11 @@
 import React, { useCallback } from 'react';
-import { HashRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import { HashRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { useUserContext } from './UserContext';
 import Home from './Home';
 import Connect from './Connect';
 import Auth, { AuthRef } from './Auth';
 import SignUp from './SignUp';
+import ChangePassword from './ChangePassword';
 import Welcome from './Welcome';
 import ChatApp from './components/ChatApp';
 import SettingsPage from './components/SettingsPage';
@@ -13,6 +14,19 @@ import OAuthConsent from './components/OAuthConsent';
 import SelectOrganization from './components/SelectOrganization';
 import DocumentPage from './components/DocumentPage';
 import AnalyticsProvider from './components/AnalyticsProvider';
+
+/**
+ * Until somebody replaces a password another person chose for them (the owner's
+ * starting password from .env), every page sends them to /change-password.
+ */
+const ForcePasswordChange: React.FC = () => {
+    const { user } = useUserContext();
+    const location = useLocation();
+    if (user?.must_change_password && location.pathname !== '/change-password') {
+        return <Navigate to="/change-password" replace />;
+    }
+    return null;
+};
 
 const App: React.FC = () => {
     const { user, orgContext, authLoading, activeOrganizationId } = useUserContext();
@@ -51,6 +65,7 @@ const App: React.FC = () => {
             }}>
                 <Router>
                     <div className="app-container">
+                        <ForcePasswordChange />
                         <Routes>
                         <Route path="/" element={<Home />} />
                         {/* Public on purpose. Half its job is answering "does
@@ -64,6 +79,7 @@ const App: React.FC = () => {
                             already-signed-in person saw only a sign out button
                             and could not reach sign up at all. */}
                         <Route path="/signup" element={<SignUp />} />
+                        <Route path="/change-password" element={requireUser(<ChangePassword />)} />
                         {/* Which tenant am I in? Auto-resolves and skips itself
                             when the user belongs to exactly one organization. */}
                         <Route

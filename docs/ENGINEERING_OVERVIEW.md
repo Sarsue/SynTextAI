@@ -106,8 +106,12 @@ operator script.
   and become the owner account and the company. `instance_settings` (one row,
   id 1) records that setup is done and which organization is home; the claim is
   a conditional UPDATE (`claim_setup`), so several workers starting together
-  create the owner once, and a failure gives it back. After that the values are
-  ignored, so the password can be changed or removed from `.env`. Missing or
+  create the owner once, and a failure gives it back. `OWNER_PASSWORD` is only a
+  starting password: the owner is flagged `must_change_password`, login and
+  `/auth/me` return the flag, and the app sends them to `/change-password`
+  (`ForcePasswordChange` in `App.tsx`) until they choose their own. After the
+  first start `.env` is never read for passwords: they live only in the database,
+  hashed, and change only in the app.
   invalid values create nothing and log why; `/auth/registration` reports
   `needs_setup` and the sign-in page shows the three lines to add. The migration
   (`20261201_instance_settings`) marks an install that already has organizations
@@ -141,10 +145,14 @@ operator script.
   in. And any 422 on the invite form blanked the whole app, because a FastAPI
   validation `detail` is a list of objects and the toast rendered it raw;
   `ToastContext.toSentence` now turns anything into a sentence for every caller.
-- **Recovery.** `api/scripts/admin.py` has one command, `reset-password`, for a
-  locked-out sole owner on an install with no email. It prompts for the password
-  (never in shell history) and signs the account out everywhere. Everything else
-  the script did (create-customer, suspend, resume, list) was removed.
+- **Passwords change only in the app.** `POST /auth/password/change` (current
+  plus new; ends every other session and gives this browser a fresh one) backs
+  the forced first-sign-in screen and **Settings > Password**. A reset link by
+  email still works when SMTP is set up. `api/scripts/admin.py` was deleted
+  2026-12-02: no operator commands. A `.env` password reset on restart was built
+  and dropped the same day, because it let a file overwrite the database's
+  password. Accepted gap: an owner who forgets their password on an install with
+  no email has no way back in; a staff member can be removed and invited again.
 - **Taking access away = removing the person in Team.** Somebody who belongs to
   no company is refused on their next request (`resolve_session` returns
   `no_company`, 403 in `core/auth.py`) and at login (`belongs_to_a_company`),

@@ -61,15 +61,13 @@ company and your owner account from those three lines. Open
 email and password. Everyone else joins by invitation from **Settings > Team**;
 nobody can sign themselves up.
 
-The owner lines are read once, on the first start, and ignored after that. Once
-you have signed in you can delete `OWNER_PASSWORD` from `.env`.
+`OWNER_PASSWORD` is only a starting password. The first time you sign in,
+Syntext asks you to choose your own, and from then on your password lives only in
+Syntext's database. `.env` is never read for it again, so you can delete
+`OWNER_PASSWORD` from it. Change your password any time in **Settings > Password**.
 
-If the only owner ever forgets their password and email is not set up, reset it
-from the server:
-
-```bash
-docker compose -f docker-compose.selfhost.yml exec app python -m api.scripts.admin reset-password --email you@yourcompany.com
-```
+Invite your team from **Settings > Team**. If email is not set up, Team shows each
+invite link for you to copy and send yourself, so nothing depends on email.
 
 To follow along while it starts:
 

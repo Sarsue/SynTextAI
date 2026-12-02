@@ -57,8 +57,15 @@ def _normalize_email(email: str) -> str:
     return (email or "").strip().lower()
 
 
-def _user_payload(user_id: int, email: str, name: str) -> dict:
-    return {"id": user_id, "email": email, "name": name}
+def _user_payload(user_id: int, email: str, name: str, must_change_password: bool = False) -> dict:
+    # must_change_password tells the app to send this person to choose their own
+    # password before anything else (the owner created from .env).
+    return {
+        "id": user_id,
+        "email": email,
+        "name": name,
+        "must_change_password": bool(must_change_password),
+    }
 
 
 class RegisterBody(BaseModel):
@@ -73,6 +80,11 @@ class LoginBody(BaseModel):
 
 class ResetRequestBody(BaseModel):
     email: str
+
+
+class ChangePasswordBody(BaseModel):
+    current_password: str
+    new_password: str
 
 
 class ResetBody(BaseModel):
@@ -124,14 +136,18 @@ async def create_owner_from_env(store: RepositoryManager, email: str, password: 
 
     The person installing Syntext already edits .env, so OWNER_EMAIL,
     OWNER_PASSWORD and COMPANY_NAME go there too, and the first start turns them
-    into the owner account and the company. There is no setup page, no code to
-    find and nothing for a stranger to race: the values are only readable on the
-    server. After the first start they are ignored, so changing the password
-    later (or deleting OWNER_PASSWORD from .env) is safe.
+    into the owner account and the company. There is no setup page and nothing
+    for a stranger to race: the values are only readable on the server.
 
-    Returns what happened, for the startup log: "already", "missing", "invalid",
-    "created", or "failed". Never raises: a bad .env must not stop the app from
-    starting; the sign-in page then says the install is not set up.
+    OWNER_PASSWORD is only a starting password. It is hashed into the database
+    like any other, and the account is flagged must_change_password, so the
+    owner's first sign-in makes them choose their own before anything else.
+    After the first start .env is never read again: passwords live in the
+    database and change only in the app.
+
+    Returns what happened, for the startup log: "already", "missing",
+    "invalid", "created" or "failed". Never raises: a bad .env must not stop the
+    app from starting; the sign-in page then says the install is not set up.
     """
     settings = await store.org_repo.get_instance_settings()
     if settings["setup_complete"]:
@@ -161,6 +177,9 @@ async def create_owner_from_env(store: RepositoryManager, email: str, password: 
         if not user_id:
             raise RuntimeError("could not create the owner account")
         await store.auth_repo.set_password_hash(user_id, hash_password(password))
+        # A starting password from a file, not one the owner chose: their first
+        # sign-in makes them replace it.
+        await store.auth_repo.require_password_change(user_id)
         organization_id = await _start_organization(store, user_id, email, company)
         if not organization_id:
             raise RuntimeError("could not create the company")
@@ -255,7 +274,9 @@ async def login(
 
     await _open_session(store, response, account["id"])
     logger.info("Signed in user %s", account["id"])
-    return _user_payload(account["id"], account["email"], account["username"])
+    return _user_payload(
+        account["id"], account["email"], account["username"], account["must_change_password"]
+    )
 
 
 @auth_router.get("/me")
@@ -263,7 +284,9 @@ async def me(user_data: Dict = Depends(authenticate_user)):
     """The signed-in user, or 401. The frontend calls this on load to learn
     whether anyone is signed in; authenticate_user does the cookie work."""
     info = user_data["user_info"]
-    return _user_payload(user_data["user_id"], info.get("email"), info.get("name"))
+    return _user_payload(
+        user_data["user_id"], info.get("email"), info.get("name"), info.get("must_change_password")
+    )
 
 
 @auth_router.post("/logout")
@@ -274,6 +297,41 @@ async def logout(request: Request, response: Response, store: RepositoryManager 
         await store.auth_repo.revoke_session(sessions_mod.hash_token(raw))
     sessions_mod.clear_session_cookie(response)
     return {"ok": True}
+
+
+@auth_router.post("/password/change")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def change_password(
+    request: Request,
+    body: ChangePasswordBody,
+    response: Response,
+    user_data: Dict = Depends(authenticate_user),
+    store: RepositoryManager = Depends(get_store),
+):
+    """Change your own password, from the app. Needs the current one.
+
+    This is the only way a password changes once set (besides a reset link by
+    email): passwords live in the database, never in .env. It is also how the
+    owner replaces the starting password from .env on their first sign-in.
+    Every other session ends, and this browser gets a fresh one, so a stolen
+    session dies with the old password.
+    """
+    user_id = user_data["user_id"]
+    account = await store.auth_repo.get_auth_by_email(user_data["user_info"].get("email") or "")
+    ok, _ = verify_password(body.current_password, account["password_hash"] if account else None)
+    if not account or account["id"] != user_id or not ok:
+        raise HTTPException(status_code=400, detail="Your current password is not right.")
+    rejection = password_rejection(body.new_password)
+    if rejection:
+        raise HTTPException(status_code=400, detail=rejection)
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=400, detail="Choose a password different from your current one.")
+
+    await store.auth_repo.set_chosen_password(user_id, hash_password(body.new_password))
+    await store.auth_repo.revoke_all_sessions(user_id)
+    await _open_session(store, response, user_id)
+    logger.info("User %s changed their password", user_id)
+    return _user_payload(user_id, account["email"], account["username"], False)
 
 
 @auth_router.post("/password/reset-request")
@@ -325,7 +383,7 @@ async def reset(request: Request, body: ResetBody, store: RepositoryManager = De
             status_code=400, detail="This reset link is invalid or has expired."
         )
 
-    await store.auth_repo.set_password_hash(user_id, hash_password(body.password))
+    await store.auth_repo.set_chosen_password(user_id, hash_password(body.password))
     # A reset is also the fix for a stolen session: drop every one, so a thief is
     # logged out the moment the real owner resets.
     await store.auth_repo.revoke_all_sessions(user_id)

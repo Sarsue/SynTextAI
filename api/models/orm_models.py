@@ -32,6 +32,12 @@ class User(Base):
     # password sign-in rather than a way in.
     password_hash = Column(String, nullable=True)
 
+    # True for an account whose password somebody else chose: the owner created
+    # from OWNER_PASSWORD in .env. Their first sign-in sends them to choose their
+    # own before anything else, so the starting password does not stay in use.
+    # Cleared whenever the person sets a password themselves.
+    must_change_password = Column(Boolean, nullable=False, server_default=text("false"))
+
     # Relationships
     chat_histories = relationship("ChatHistory", back_populates="user", cascade="all, delete-orphan")
     # No delete cascade, and passive_deletes so Postgres' ON DELETE SET NULL is

@@ -98,11 +98,30 @@ async def test_first_start_creates_the_owner_from_env_once(auth_client, store, f
     assert settings["home_organization_id"] == memberships[0]["organization_id"]
     assert (await auth_client.get("/api/v1/auth/registration")).json() == {"needs_setup": False}
 
-    # They sign in with exactly what was in .env.
+    # They sign in with exactly what was in .env, and are told to replace it.
     signed_in = await auth_client.post(
         "/api/v1/auth/login", json={"email": owner, "password": GOOD_PASSWORD}
     )
     assert signed_in.status_code == 200, signed_in.text
+    assert signed_in.json()["must_change_password"] is True
+    assert (await auth_client.get("/api/v1/auth/me")).json()["must_change_password"] is True
+
+    # Choosing their own clears it, and the .env password stops working: from
+    # here the password lives only in the database.
+    chosen = "the-owners-own-password"
+    changed = await auth_client.post(
+        "/api/v1/auth/password/change",
+        json={"current_password": GOOD_PASSWORD, "new_password": chosen},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["must_change_password"] is False
+    assert (await auth_client.get("/api/v1/auth/me")).json()["must_change_password"] is False
+    auth_client.cookies.clear()
+    stale = await auth_client.post("/api/v1/auth/login", json={"email": owner, "password": GOOD_PASSWORD})
+    assert stale.status_code == 401
+    assert (
+        await auth_client.post("/api/v1/auth/login", json={"email": owner, "password": chosen})
+    ).status_code == 200
 
     # Every later start ignores .env, even with different values.
     other = _email()

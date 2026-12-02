@@ -55,6 +55,7 @@ class AsyncAuthRepository(AsyncBaseRepository):
                 "email": row.email,
                 "username": row.username,
                 "password_hash": row.password_hash,
+                "must_change_password": bool(row.must_change_password),
             }
 
     async def belongs_to_a_company(self, user_id: int) -> bool:
@@ -74,9 +75,29 @@ class AsyncAuthRepository(AsyncBaseRepository):
             return found is not None
 
     async def set_password_hash(self, user_id: int, password_hash: str) -> None:
+        """Store a hash without touching must_change_password: login uses this to
+        upgrade an old hash, which says nothing about who chose the password."""
         async with self.get_async_session() as session:
             await session.execute(
                 update(User).where(User.id == user_id).values(password_hash=password_hash)
+            )
+            await session.commit()
+
+    async def set_chosen_password(self, user_id: int, password_hash: str) -> None:
+        """The person chose this password themselves: store it and clear the
+        must-change flag."""
+        async with self.get_async_session() as session:
+            await session.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(password_hash=password_hash, must_change_password=False)
+            )
+            await session.commit()
+
+    async def require_password_change(self, user_id: int) -> None:
+        async with self.get_async_session() as session:
+            await session.execute(
+                update(User).where(User.id == user_id).values(must_change_password=True)
             )
             await session.commit()
 
@@ -133,6 +154,7 @@ class AsyncAuthRepository(AsyncBaseRepository):
                 "email": user.email,
                 "username": user.username,
                 "no_company": not bool(member),
+                "must_change_password": bool(user.must_change_password),
             }
 
     async def revoke_session(self, token_hash: str) -> None:

@@ -17,6 +17,7 @@ import {
     login as apiLogin,
     register as apiRegister,
     logout as apiLogout,
+    changePassword as apiChangePassword,
     apiFetch,
 } from './api';
 import { KnownWebSocketMessage, FileStatusUpdatePayload } from './types/websocketTypes';
@@ -142,6 +143,7 @@ interface UserContextType {
     setSubscriptionData: (data: SubscriptionData | null) => void;
     /** Sign in with email and password. Throws with a message on failure. */
     login: (email: string, password: string) => Promise<void>;
+    changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
     /** Create an account (and its organization), then sign in. Throws on failure. */
     register: (email: string, password: string) => Promise<void>;
     /** End the session and clear local state. */
@@ -639,6 +641,12 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         await afterSignedIn();
     }, [afterSignedIn]);
 
+    const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+        const u = await apiChangePassword(currentPassword, newPassword);
+        userRef.current = u;
+        setUser(u);
+    }, []);
+
     const logout = useCallback(async () => {
         await apiLogout();
         userRef.current = null;
@@ -757,6 +765,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         subscriptionData,
         setSubscriptionData,
         login,
+        changePassword,
         register,
         logout,
         socket,

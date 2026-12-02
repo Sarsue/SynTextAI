@@ -8,6 +8,7 @@ import './SettingsPage.css'; // Import the CSS file
 import { useUserContext } from '../UserContext';
 import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
+import ChangePasswordForm from './ChangePasswordForm';
 import TeamPanel from './TeamPanel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,6 +37,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         { id: 'team', label: 'Team', when: !!orgContext?.can_manage_members },
         { id: 'usage', label: 'Usage', when: !!orgContext?.can_manage_members },
         { id: 'connections', label: 'Connections', when: !!orgContext?.can_manage_members },
+        { id: 'password', label: 'Password', when: true },
         { id: 'theme', label: 'Theme', when: true },
         { id: 'account', label: 'Delete Account', when: true },
     ];
@@ -351,6 +353,15 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                     <ConnectionsPanel />
                                 </div>
                         </>
+                    )}
+
+                    {active === 'password' && (
+                            <div className="settings-section">
+                                <h2 className="section-title">Password</h2>
+                                <div className="section-content" style={{ maxWidth: 360 }}>
+                                    <ChangePasswordForm />
+                                </div>
+                            </div>
                     )}
 
                     {active === 'theme' && (
