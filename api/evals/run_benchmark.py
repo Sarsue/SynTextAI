@@ -186,9 +186,19 @@ class Client:
         self.base = base_url.rstrip("/")
         # Sign-in is the local session cookie now, not a bearer token, so the
         # minted token rides as the cookie a browser would send.
-        self.headers = {"Cookie": f"sx_session={token}"}
+        self.set_token(token)
         self.workspace_id = workspace_id
         self.last_history_id: Optional[int] = None
+
+    def set_token(self, token: str) -> None:
+        """Sign every later request in with this session token.
+
+        The one place the credential's shape lives. The two refresh paths below
+        used to set an `Authorization: Bearer` header, the Firebase-era shape,
+        which the server reads as an API key and refuses: on 2026-12-02 every
+        --repeat 3 kept only its first pass, because passes 2 and 3 got a 401.
+        """
+        self.headers = {"Cookie": f"sx_session={token}"}
 
     def upload(self, path: Path) -> Optional[int]:
         with path.open("rb") as fh:
@@ -466,7 +476,7 @@ def main() -> int:
         if args.token_command and run_index > 1:
             token = fresh_token()
             if token:
-                client.headers = {"Authorization": f"Bearer {token}"}
+                client.set_token(token)
 
         # A session token lasts an hour, and a --repeat 3 run outlives one.
         # Expiry used to surface as every question failing to cite, which reads
@@ -509,7 +519,7 @@ def main() -> int:
                 code = e.response.status_code if e.response is not None else None
                 token = fresh_token() if code == 401 and args.token_command else None
                 if token:
-                    client.headers = {"Authorization": f"Bearer {token}"}
+                    client.set_token(token)
                     try:
                         answer = client.ask(q["question"])
                     except Exception as e2:

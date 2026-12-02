@@ -59,6 +59,9 @@ WATCHED = [
     # Chunking (core/utils.py) decides what a search can find at all. It was
     # missing until 2026-10-15, so a chunker change passed this gate unmeasured.
     "api/core",
+    # Search moved here from api/repositories on 2026-12-02 (the SearchIndex
+    # interface). Unlisted, a change to ranking would have passed unmeasured.
+    "api/search",
     "api/agents",
     "api/rag",
     "api/services",
