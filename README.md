@@ -24,7 +24,11 @@ no per-seat pricing, and nothing phones home.
 
 - A server (or a laptop, to try it) with [Docker](https://docs.docker.com/get-docker/)
   and the Docker Compose plugin.
-- About 4 GB of RAM free for the worker that reads documents, and a few GB of disk.
+- 8 GB of memory (16 GB is comfortable), 4 CPU cores (2 will work) and 30 GB of
+  disk. Reading PDFs is the heavy part: text, tables and scanned pages are
+  extracted on your own server, and a large document takes about 3 GB of memory
+  while it is read. No GPU is needed unless you run the AI model on the same
+  machine.
 - An API key for a language model provider that speaks the OpenAI API. This can
   be a hosted one such as [DeepInfra](https://deepinfra.com/) or OpenAI, or your
   own on-premise model server (vLLM, Ollama, LM Studio, and so on). This is the
