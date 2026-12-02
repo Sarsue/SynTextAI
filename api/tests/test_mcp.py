@@ -196,7 +196,7 @@ async def test_search_returns_passages_a_model_can_cite(
             }
         ]
 
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
     key = await issue(store, workspace, paying.owner)
 
     response = await client.as_(paying.owner).post(
@@ -229,7 +229,7 @@ async def test_a_figure_page_carries_its_caution_into_the_passage(
             }
         ]
 
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
     key = await issue(store, workspace, paying.owner)
 
     response = await client.as_(paying.owner).post(
@@ -250,7 +250,7 @@ async def test_nothing_found_tells_the_model_not_to_invent(
     async def fake_search(**_kwargs):
         return []
 
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
     key = await issue(store, workspace, paying.owner)
 
     response = await client.as_(paying.owner).post(

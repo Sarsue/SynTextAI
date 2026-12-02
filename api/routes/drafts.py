@@ -29,7 +29,7 @@ from ..core.permissions import Capability, assert_workspace_capability
 from ..core.rate_limit import limiter, UPLOAD_RATE_LIMIT
 from ..core.utils import store_document_bytes
 from ..core.websocket_manager import websocket_manager
-from ..repositories.async_file_repository import SearchUnavailable
+from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
 from ..services.document_export import markdown_to_docx, markdown_to_pdf, safe_filename
 from ..services.llm_service import gradient_chat
@@ -157,7 +157,7 @@ async def generate_draft(
         )
 
     try:
-        passages = await store.file_repo.hybrid_search(
+        passages = await store.search_index.search(
             user_id=user_id,
             query=body.prompt,
             query_embedding=embedding,

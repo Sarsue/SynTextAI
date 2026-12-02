@@ -321,7 +321,7 @@ async def run_query_pipeline(
             accessible_ids = None
             if workspace_id is None:
                 accessible_ids = await store.workspace_repo.accessible_workspace_ids(user_id)
-            topK_chunks = await store.file_repo.hybrid_search(
+            topK_chunks = await store.search_index.search(
                 user_id=user_id,
                 query=message,
                 query_embedding=query_embedding,

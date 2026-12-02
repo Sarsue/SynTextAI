@@ -53,4 +53,8 @@ class RepositoryManager:
         self.api_key_repo = AsyncApiKeyRepository(database_url)
         self.oauth_repo = AsyncOAuthRepository(database_url)
         self.auth_repo = AsyncAuthRepository(database_url)
+        # Search sits behind SearchIndex so the engine can change (SQLite for the
+        # desktop app). Every caller searches through this, never a repository.
+        from ..search.postgres import PostgresSearchIndex
+        self.search_index = PostgresSearchIndex(database_url)
         logger.info("All async repositories initialized successfully")

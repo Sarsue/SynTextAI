@@ -61,14 +61,14 @@ async def test_a_question_about_one_file_cannot_read_another(store, tenant):
 
 async def test_a_database_error_during_search_is_raised_not_returned_as_empty(store, tenant):
     """An empty list means "nothing matched". A failed query must not look like one."""
-    from api.repositories.async_file_repository import SearchUnavailable
+    from api.search import SearchUnavailable
 
     workspace = await tenant.workspace("Docs")
     with pytest.raises(SearchUnavailable):
         # An empty vector is rejected when Postgres reads the query, rows or
         # no rows. (A wrong-length one is not: in an empty workspace nothing
         # is ever compared, so nothing fails.)
-        await store.file_repo.hybrid_search(
+        await store.search_index.search(
             user_id=tenant.owner, query="anything", query_embedding=[],
             workspace_id=workspace, top_k=5,
         )

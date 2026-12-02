@@ -46,7 +46,7 @@ from ..core.limits import assert_can_ask
 from ..core.permissions import Capability
 from ..core.rate_limit import limiter, CHAT_RATE_LIMIT
 from ..core.urls import public_app_url
-from ..repositories.async_file_repository import SearchUnavailable
+from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
 from ..services.llm_service import get_text_embedding
 
@@ -241,7 +241,7 @@ async def _search_knowledge(
 
     embedding = await get_text_embedding(query)
     try:
-        chunks = await store.file_repo.hybrid_search(
+        chunks = await store.search_index.search(
             user_id=principal.user_id,
             query=query,
             query_embedding=embedding,

@@ -97,7 +97,7 @@ async def test_a_draft_cannot_answer_a_question(store, tenant, workspace, draft)
     a hit, a generated document has become its own source and the feature is
     actively harmful rather than merely incomplete.
     """
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="autoclave at 999 degrees for 42 minutes",
         query_embedding=QUERY_VEC,
@@ -277,7 +277,7 @@ async def test_generating_refuses_when_no_document_covers_the_request(
     against: fluent, confident, and sourced from the model's training data."""
     async def no_hits(**kwargs):
         return []
-    monkeypatch.setattr(store.file_repo, "hybrid_search", no_hits)
+    monkeypatch.setattr(store.search_index, "search", no_hits)
     async def fake_embedding(text):
         return QUERY_VEC
     monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
@@ -309,7 +309,7 @@ async def test_a_generated_draft_is_saved_but_not_retrievable(
     assert body["status"] == "draft"
     assert body["sources"], "a draft with no recorded sources cannot be checked"
 
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="extinguishers checked every 77 months",
         query_embedding=QUERY_VEC,

@@ -56,12 +56,12 @@ def _rank_of(rows, file_name: str, pages) -> int | None:
 
 
 async def check(spec: Path, workspace_id: int) -> dict:
-    repo = RepositoryManager().file_repo
+    repo = RepositoryManager().search_index
     questions = [q for q in yaml.safe_load(spec.read_text())["questions"] if q.get("citations")]
     per_question = []
     for q in questions:
         emb = await get_text_embedding(q["question"])
-        rows = await repo.hybrid_search(
+        rows = await repo.search(
             user_id=0, query=q["question"], query_embedding=emb,
             workspace_id=workspace_id, top_k=DEPTH,
         ) or []

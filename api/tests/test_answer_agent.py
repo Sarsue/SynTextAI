@@ -38,7 +38,7 @@ class FakeRepo:
     def __init__(self):
         self.calls: List[Any] = []
 
-    async def hybrid_search(self, *, file_id=None, query=None, **kw):
+    async def search(self, *, file_id=None, query=None, **kw):
         self.calls.append((file_id, query))
         if file_id == 1:
             return HANDBOOK
@@ -62,6 +62,9 @@ class FakeRepo:
 class FakeStore:
     def __init__(self):
         self.file_repo = FakeRepo()
+        # The same fake answers search too: search_index.search is the one
+        # search the app calls now.
+        self.search_index = self.file_repo
 
         class W:
             async def accessible_workspace_ids(self, user_id):
@@ -441,7 +444,7 @@ async def test_a_failed_search_is_reported_as_an_outage_not_as_not_found(agents,
     """Until 2026-09-29 a database error came back as an empty list, and the
     customer was told their documents did not cover the question."""
     from api.agents.answer_agent import SEARCH_UNAVAILABLE
-    from api.repositories.async_file_repository import SearchUnavailable
+    from api.search import SearchUnavailable
 
     agents["coordinator"] = [
         turn(("search", {"query": "vacation"})),
@@ -452,7 +455,7 @@ async def test_a_failed_search_is_reported_as_an_outage_not_as_not_found(agents,
     async def broken(**kw):
         raise SearchUnavailable("connection reset")
 
-    store.file_repo.hybrid_search = broken
+    store.search_index.search = broken
     out = await _ask(store, composer)
     assert out["response"] == SEARCH_UNAVAILABLE
     assert composer.seen == []  # never asked to write "not in your documents"
@@ -520,14 +523,14 @@ async def test_a_busy_model_hands_its_turn_to_the_fallback(monkeypatch, agents, 
 async def test_a_failure_inside_a_worker_reaches_the_answer_step():
     from dataclasses import replace
     from api.agents.tools import Scope
-    from api.repositories.async_file_repository import SearchUnavailable
+    from api.search import SearchUnavailable
 
     class Broken:
-        async def hybrid_search(self, **kw):
+        async def search(self, **kw):
             raise SearchUnavailable("down")
 
     class S:
-        file_repo = Broken()
+        search_index = Broken()
 
     parent = Scope(store=S(), user_id=1, workspace_id=1)
     worker = replace(parent, file_id=7)

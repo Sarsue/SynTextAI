@@ -64,7 +64,8 @@ against 15-16/27) but costs about 50 times more, so it is not used.
 
 ## Where things live
 
-`api/agents/` the answer graph; `api/services/llm_service.py` every model call
+`api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
+`postgres.py` the engine); `api/agents/` the answer graph; `api/services/llm_service.py` every model call
 and the cost ledger; `api/processors/docling_processor.py` ingestion
 (Docling + HybridChunker for PDF, DOCX, Markdown, text); `api/workers/worker.py` the ingest and answer job worker;
 `api/routes/` the HTTP API, with `mcp.py` and `oauth.py` for the Claude
@@ -202,6 +203,27 @@ plane for them to move to either. The old Stripe work sits on the local
 `hosted-control-plane` branch as history only. Do not add payment or hosting
 code back into this repo.
 
+## Search engine boundary
+
+Added 2026-12-02. All search goes through `store.search_index.search(...)`, a
+`SearchIndex` (`api/search/base.py`), so the engine can change: Postgres for the
+web image today, SQLite (FTS5 + sqlite-vec) planned for a desktop app from the
+same code. The contract: scope is enforced inside the engine, replaced documents
+do not answer unless named, failure raises `SearchUnavailable` (never `[]`), and
+results carry chunk_id, file_id, segment_id, content, file_name, file_url,
+page_number, meta_data, hybrid_score. The Postgres engine is
+`AsyncFileRepository.hybrid_search` moved unchanged into `api/search/postgres.py`;
+`search_parity.py` showed 153 of 153 searches identical after the move.
+`test_search_is_contained.py` fails the build if search SQL appears outside
+`api/search/`. Indexing is deliberately not in the interface yet: in Postgres
+(and SQLite as the whole database) the index lives in the document tables;
+add/remove hooks come with the first engine that keeps its own copy.
+
+Next on this path: the other Postgres-only pieces (the worker's `SKIP LOCKED`
+job queue, Redis for live updates and rate limits, migrations), then a SQLite
+engine measured with `search_parity.py` against Postgres before any desktop app.
+Per-document language for exact-word search belongs inside each engine.
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and
@@ -211,7 +233,13 @@ code back into this repo.
   A single run moves by about ±3; compare several. At 143774b (corpora
   re-ingested): HVAC 19, 18, 19 of 20; small-business 16, 13, 14 of 31.
 - `api/evals/retrieval_check.py`: cited page in a search's top 5, no model
-  (HVAC 19/20, SMB 20/27); it can still move by 1.
+  (HVAC 19/20, SMB 20/27 when written; on the dev corpus as of 2026-12-02 HVAC
+  is 17/20, missing 13, 14 and 16, the vector-diagram pages Docling cannot read
+  as text); it can still move by 1.
+- `api/evals/search_parity.py`: the full ranked list for 153 searches (51
+  benchmark questions in three scopes), recorded once with saved embeddings and
+  compared chunk by chunk. Use it to prove a change alters nothing, and to
+  measure a second engine against Postgres.
 - Locally: cache off (on, 20 of 60 answers were replays), `--token-command`,
   `caffeinate -i -s` (sleep froze Colima). `api/scripts/reingest.py` re-reads
   a local file; production is not re-processed (Osas 10-15).

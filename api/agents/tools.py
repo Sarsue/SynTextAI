@@ -31,7 +31,7 @@ from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 
 from api.agents.progress import NO_PROGRESS, Progress
-from api.repositories.async_file_repository import SearchUnavailable
+from api.search import SearchUnavailable
 from api.services.llm_service import get_text_embedding
 
 logger = logging.getLogger(__name__)
@@ -145,7 +145,7 @@ class Scope:
             file_id = self.file_id
         try:
             emb = await get_text_embedding(query)
-            found = await self.store.file_repo.hybrid_search(
+            found = await self.store.search_index.search(
                 user_id=self.user_id,
                 query=query,
                 query_embedding=emb,

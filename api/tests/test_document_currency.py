@@ -72,7 +72,7 @@ async def policies(store, tenant):
 
 async def test_both_policies_answer_before_anything_is_marked(store, tenant, policies):
     """The bug, put back. Without this the next test cannot fail."""
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="what is the cancellation policy",
         query_embedding=QUERY_VEC,
@@ -88,7 +88,7 @@ async def test_a_replaced_document_leaves_the_results(store, tenant, policies):
         policies["old"], superseded_by_id=policies["new"], set_superseded_by=True,
     )
 
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="what is the cancellation policy",
         query_embedding=QUERY_VEC,
@@ -112,7 +112,7 @@ async def test_asking_about_the_replaced_document_by_name_still_reads_it(
         policies["old"], superseded_by_id=policies["new"], set_superseded_by=True,
     )
 
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="what is the cancellation policy",
         query_embedding=QUERY_VEC,
@@ -130,7 +130,7 @@ async def test_clearing_the_link_brings_the_document_back(store, tenant, policie
         policies["old"], superseded_by_id=None, set_superseded_by=True,
     )
 
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="what is the cancellation policy",
         query_embedding=QUERY_VEC,
@@ -156,7 +156,7 @@ async def test_deleting_the_replacement_brings_the_older_one_back(
     assert still_there is not None, "deleting the replacement deleted the original"
     assert still_there["superseded_by_id"] is None
 
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="what is the cancellation policy",
         query_embedding=QUERY_VEC,

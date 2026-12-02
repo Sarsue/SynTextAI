@@ -105,7 +105,7 @@ async def test_somebody_with_no_workspaces_gets_nothing_rather_than_an_error(
         return []
 
     monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(tenant.owner).get("/api/v1/search?q=anything")
 
@@ -117,7 +117,7 @@ async def test_a_search_that_could_not_run_says_so(
     store, tenant, client, paying, monkeypatch
 ):
     """503, not an empty result: "nothing matched" would be a false answer."""
-    from api.repositories.async_file_repository import SearchUnavailable
+    from api.search import SearchUnavailable
 
     async def fake_embed(_text):
         return [0.01] * 1024
@@ -126,7 +126,7 @@ async def test_a_search_that_could_not_run_says_so(
         raise SearchUnavailable("connection reset")
 
     monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
-    monkeypatch.setattr(store.file_repo, "hybrid_search", broken_search)
+    monkeypatch.setattr(store.search_index, "search", broken_search)
 
     response = await client.as_(tenant.owner).get("/api/v1/search?q=anything")
 
@@ -157,7 +157,7 @@ async def test_chunks_are_grouped_into_the_pages_a_person_opens(
         ]
 
     monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(tenant.owner).get(
         f"/api/v1/search?q=refund&workspace_id={workspace}"
@@ -192,7 +192,7 @@ async def test_the_score_never_reaches_the_browser(store, tenant, client, paying
                  "content": "text", "hybrid_score": 0.87}]
 
     monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(tenant.owner).get(
         f"/api/v1/search?q=refund&workspace_id={workspace}"
@@ -218,7 +218,7 @@ async def test_the_search_is_scoped_to_the_workspace_it_was_given(
         return []
 
     monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
 
     await client.as_(tenant.owner).get(f"/api/v1/search?q=refund&workspace_id={workspace}")
 
@@ -270,7 +270,7 @@ async def test_a_member_of_the_workspace_is_not_refused(store, tenant, client, p
         return []
 
     monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
-    monkeypatch.setattr(store.file_repo, "hybrid_search", fake_search)
+    monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(member).get(
         f"/api/v1/search?q=anything&workspace_id={workspace}"

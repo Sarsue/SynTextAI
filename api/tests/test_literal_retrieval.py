@@ -44,7 +44,7 @@ import uuid
 import pytest
 import pytest_asyncio
 
-from api.repositories.async_file_repository import literal_tokens
+from api.search import literal_tokens
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -145,7 +145,7 @@ async def test_the_chunk_holding_the_rare_token_wins(store, tenant, corpus):
     Before the literal arm the decoy won, because it repeats every common word
     in the question and the ranker had no notion that 251 is rarer than "liquid".
     """
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="liquid pressure is 251 psig and subcooling is 10 degrees, "
               "what should the liquid line temperature be",
@@ -168,7 +168,7 @@ async def test_a_question_with_no_identifiers_still_works(store, tenant, corpus)
     An empty tsquery is a runtime error in Postgres, so this also guards the
     placeholder that stands in when there are no tokens.
     """
-    hits = await store.file_repo.hybrid_search(
+    hits = await store.search_index.search(
         user_id=tenant.owner,
         query="how should liquid line temperature be measured",
         query_embedding=corpus["query_vec"],
