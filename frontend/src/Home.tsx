@@ -27,8 +27,8 @@ const Home: React.FC = () => {
     return (
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
-                <title>Syntext: Answers from your documents, on your own server</title>
-                <meta name="description" content="Syntext is the open source RAG for your documents. Ask in natural language, get answers cited to the exact page, running entirely on your own server. Apache-2.0 licensed." />
+                <title>Syntext: Answers your firm can trust, on your own server</title>
+                <meta name="description" content="Free, open source knowledge assistant for accounting, law and professional-services firms. Ask in natural language, get answers cited to the exact page and checked, running on your own server with your choice of AI model. Apache-2.0 licensed." />
             </Helmet>
 
             {/* Header */}
@@ -41,17 +41,20 @@ const Home: React.FC = () => {
                 </div>
             </header>
 
-            {/* Hero: the problem and the answer, in one screen. Simple on
-                purpose: no feature tour, no industry tabs. What it solves, where
-                it runs, what it needs, how to start. */}
+            {/* Hero: who it is for and what it promises, in one screen. The niche
+                and the differentiator come from the strategy (Product Evolution
+                doc, 2026-12-02): accounting and professional-services firms,
+                evidence-first answers. Simple on purpose: what it solves, why it
+                can be trusted, where it runs, what it needs, how to start. */}
             <section className="home-hero">
                 <p className="home-label">Free and open source</p>
                 <h1 className="home-headline">
-                    Answers from your documents. On your own server.
+                    Answers your firm can trust. On your own server.
                 </h1>
                 <p className="home-subtext">
-                    Your team asks in natural language and gets the answer with the page it came from.
-                    Syntext runs on your infrastructure with the AI model you choose, so your documents never leave.
+                    For accounting, law and professional-services firms. Your team asks in natural language and gets
+                    the answer with the exact page it came from, checked before it reaches them. Syntext runs on your
+                    infrastructure with the AI model you choose, so client and firm documents never leave.
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
@@ -80,6 +83,50 @@ const Home: React.FC = () => {
                 <p className="home-shot-caption">
                     A real answer, cited to the page it came from.
                 </p>
+            </section>
+
+            <div className="home-divider" />
+
+            {/* The free software's features, each one built and true today:
+                citations to the page (the /doc viewer), the verifier, refusal
+                when not covered, replaced documents, workspaces with access per
+                person, and Write with TO BE COMPLETED gaps. */}
+            <section className="home-section">
+                <p className="home-label">Built on evidence</p>
+                <h2 className="home-section-heading">An answer is only useful if you can check it.</h2>
+                <div className="home-steps home-steps--three">
+                    {[
+                        { title: 'The page, not a guess', body: 'Every answer cites the document and page it came from. One click opens that page.' },
+                        { title: 'Checked before you see it', body: 'A second pass checks that each cited page actually says what the answer claims.' },
+                        { title: 'Honest when it does not know', body: 'If your documents do not cover the question, it says so instead of inventing an answer.' },
+                        { title: 'Old policies stop answering', body: 'Mark a document as replaced and its successor answers from then on. Nobody follows last year\'s procedure.' },
+                        { title: 'Each person sees their part', body: 'Group documents into workspaces and choose who sees each: firm procedures for everyone, HR files for a few.' },
+                        { title: 'Write from your own files', body: 'Draft a checklist or procedure from your documents. Anything they do not support is marked to be completed, not made up.' },
+                    ].map(f => (
+                        <div key={f.title} className="home-step">
+                            <h3 className="home-step-title">{f.title}</h3>
+                            <p className="home-step-body">{f.body}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <div className="home-divider" />
+
+            <section className="home-section">
+                <h2 className="home-section-heading">The questions your team asks each other.</h2>
+                <p className="home-section-sub">Asked of your own policies and procedures, answered with the page.</p>
+                <div className="home-steps home-steps--three">
+                    {[
+                        'What is our procedure for onboarding a new client?',
+                        'Which policy governs expense approvals?',
+                        'What do we need from a client before filing?',
+                    ].map(q => (
+                        <div key={q} className="home-step">
+                            <h3 className="home-step-title">"{q}"</h3>
+                        </div>
+                    ))}
+                </div>
             </section>
 
             <div className="home-divider" />
@@ -163,8 +210,9 @@ const Home: React.FC = () => {
                     </Button>
                 </div>
                 <p className="home-footnote">
-                    Apache-2.0 licensed. Want help setting it up?{' '}
-                    <a className="home-link" href="mailto:osas@osas-inc.com?subject=Syntext%20setup">Email me</a>.
+                    Apache-2.0 licensed. Want it set up for your firm? Osas Inc installs, configures and supports
+                    Syntext on your own infrastructure.{' '}
+                    <a className="home-link" href="mailto:osas@osas-inc.com?subject=Syntext%20for%20our%20firm">Email me</a>.
                 </p>
             </section>
 
