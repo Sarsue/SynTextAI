@@ -128,6 +128,11 @@ ENV HF_HUB_OFFLINE=1 \
 # Copy the rest of the backend files
 COPY api/ ./api/
 
+# The backup and restore script. It runs on the host, not in here; it ships in
+# the image so a server that only pulls the image (production) still gets it.
+# deploy.sh copies it out after pulling.
+COPY syntext ./syntext
+
 # Copy the frontend build from the first stage
 COPY --from=build-step /app/frontend/build ./frontend/build
 

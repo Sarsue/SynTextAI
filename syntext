@@ -1,0 +1,276 @@
+#!/usr/bin/env bash
+# Back up and restore a Syntext install: the database, the uploaded files and
+# the settings, in one dated file.
+#
+#   ./syntext backup                    write backups/syntext-backup-<date>.tar.gz
+#   ./syntext restore <backup file>     put an install back from one of those
+#
+# Works on the self-hosted setup (docker-compose.selfhost.yml) as it is. For
+# another layout, point it at the compose file and service names:
+#
+#   ./syntext --compose docker-compose.yml --app syntextaiapp --worker worker backup
+#
+# HOW IT REACHES THE DATA
+#
+# It reads the database connection from the app container's own settings and
+# runs pg_dump / pg_restore in a throwaway Postgres container on the app's
+# network, so it reaches exactly the database the app reaches: the bundled one,
+# or a managed database elsewhere. Files are read through the app container's
+# own volume. Nothing needs installing on the server besides Docker.
+#
+# WHY A SCRIPT AND NOT A BUTTON
+#
+# A backup has to work when the app itself will not start, and a restore has to
+# stop the app while it runs. Both are things only the server can do.
+#
+# A database dump taken this way is consistent while people keep working:
+# pg_dump reads one snapshot. Copying Postgres's data folder while it runs is
+# not, and can look fine until the day it fails to restore.
+set -euo pipefail
+
+COMPOSE_FILE="docker-compose.selfhost.yml"
+ENV_FILE=""
+APP_SERVICE="app"
+WORKER_SERVICE="worker"
+BACKUP_DIR="backups"
+ASSUME_YES=0
+
+# Every temporary folder is removed when the script exits, however it exits.
+# (A trap set inside a function would keep firing on every later function
+# return in bash, which could delete a folder a restore is still using.)
+TMPDIRS=()
+cleanup() { [ ${#TMPDIRS[@]} -eq 0 ] || rm -rf "${TMPDIRS[@]}"; }
+trap cleanup EXIT
+new_tmp() { local d; d="$(mktemp -d)"; TMPDIRS+=("$d"); printf '%s' "$d"; }
+
+say() { printf '%s\n' "$*" >&2; }
+die() { say "error: $*"; exit 1; }
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --compose) COMPOSE_FILE="$2"; shift 2 ;;
+        --env-file) ENV_FILE="$2"; shift 2 ;;
+        --app) APP_SERVICE="$2"; shift 2 ;;
+        --worker) WORKER_SERVICE="$2"; shift 2 ;;
+        --dir) BACKUP_DIR="$2"; shift 2 ;;
+        --yes) ASSUME_YES=1; shift ;;
+        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) break ;;
+    esac
+done
+COMMAND="${1:-}"; shift || true
+
+cd "$(dirname "$0")"
+command -v docker >/dev/null || die "docker is not installed"
+[ -f "$COMPOSE_FILE" ] || die "no $COMPOSE_FILE here; pass --compose <file>"
+
+compose() {
+    if [ -n "$ENV_FILE" ]; then
+        docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
+    else
+        docker compose -f "$COMPOSE_FILE" "$@"
+    fi
+}
+
+# The app container, running or stopped. Its settings and its volume are the
+# install's settings and files.
+app_container() {
+    local id
+    id="$(compose ps -a -q "$APP_SERVICE" 2>/dev/null | head -1)"
+    [ -n "$id" ] || die "no '$APP_SERVICE' container for $COMPOSE_FILE; start Syntext first"
+    printf '%s' "$id"
+}
+
+# One setting from the app container's environment ("" when unset).
+app_env() {
+    docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$APP" \
+        | sed -n "s/^$1=//p" | head -1
+}
+
+load_db_settings() {
+    APP="$(app_container)"
+    NETWORK="$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$APP")"
+    local url
+    url="$(app_env DATABASE_URL)"
+    if [ -n "$url" ]; then
+        # The app's async driver prefix is not a libpq one.
+        DB_URL="$(printf '%s' "$url" | sed 's#^postgresql+[a-z]*://#postgresql://#')"
+    else
+        local host port name user pass
+        host="$(app_env DATABASE_HOST)"; port="$(app_env DATABASE_PORT)"
+        name="$(app_env DATABASE_NAME)"; user="$(app_env DATABASE_USER)"
+        pass="$(app_env DATABASE_PASSWORD)"
+        [ -n "$host" ] && [ -n "$name" ] && [ -n "$user" ] || die "the app has no database settings"
+        DB_URL="postgresql://${user}:${pass}@${host}:${port:-5432}/${name}"
+    fi
+    # require encrypts without needing the CA file, which lives inside the app
+    # image, not in the throwaway client.
+    case "$(app_env DATABASE_SSLMODE)" in
+        verify-ca|verify-full|require) SSLMODE="require" ;;
+        *) SSLMODE="$(app_env DATABASE_SSLMODE)"; SSLMODE="${SSLMODE:-prefer}" ;;
+    esac
+    STORAGE="$(app_env STORAGE_BACKEND)"; STORAGE="${STORAGE:-local}"
+    # pg_dump refuses a server newer than itself, so match the server's major.
+    PG_IMAGE="postgres:16-alpine"
+    local major
+    major="$(pg 'psql' -At -c 'SHOW server_version_num' 2>/dev/null | cut -c1-2 || true)"
+    [ -n "$major" ] || die "cannot reach the database the app uses"
+    PG_IMAGE="postgres:${major}-alpine"
+}
+
+# Run a Postgres client tool against the app's database, in a throwaway
+# container on the app's network. stdin is attached only when data is piped in
+# (pg_in): attached everywhere, the container swallowed what the person typed
+# at the RESTORE prompt.
+pg() {
+    local tool="$1"; shift
+    docker run --rm --network "$NETWORK" -e PGSSLMODE="$SSLMODE" \
+        "${PG_IMAGE:-postgres:16-alpine}" "$tool" "$@" "$DB_URL" </dev/null
+}
+pg_in() {
+    local tool="$1"; shift
+    docker run --rm -i --network "$NETWORK" -e PGSSLMODE="$SSLMODE" \
+        "${PG_IMAGE:-postgres:16-alpine}" "$tool" "$@" "$DB_URL"
+}
+
+sql() { pg psql -At -v ON_ERROR_STOP=1 -c "$1"; }
+
+# Files: through the app container's own volume, with any small image.
+files_out() { docker run --rm --volumes-from "$APP" "$PG_IMAGE" sh -c "$1" </dev/null; }
+files_in() { docker run --rm -i --volumes-from "$APP" "$PG_IMAGE" sh -c "$1"; }
+
+backup() {
+    load_db_settings
+    mkdir -p "$BACKUP_DIR"
+    chmod 700 "$BACKUP_DIR"
+    local stamp work out
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    work="$(new_tmp)"
+    out="$BACKUP_DIR/syntext-backup-$stamp.tar.gz"
+    umask 077
+
+    say "Backing up the database..."
+    pg pg_dump --format=custom --no-owner --no-privileges > "$work/database.dump"
+    [ -s "$work/database.dump" ] || die "the database dump is empty"
+
+    if [ "$STORAGE" = "local" ]; then
+        say "Backing up the uploaded files..."
+        files_out 'cd /app/data && tar -cf - .' > "$work/files.tar"
+    else
+        say "Files are in S3 storage: not included (back up the bucket with your provider's versioning or snapshots)."
+    fi
+
+    if [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ]; then
+        cp "$ENV_FILE" "$work/settings.env"
+    elif [ -f .env ]; then
+        cp .env "$work/settings.env"
+    fi
+
+    local revision companies users documents commit
+    revision="$(sql 'SELECT version_num FROM alembic_version' || true)"
+    companies="$(sql 'SELECT count(*) FROM organizations' || echo '?')"
+    users="$(sql 'SELECT count(*) FROM users' || echo '?')"
+    documents="$(sql 'SELECT count(*) FROM files' || echo '?')"
+    commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    cat > "$work/manifest.txt" <<EOF
+created=$stamp
+code_commit=$commit
+schema_revision=$revision
+storage=$STORAGE
+companies=$companies
+users=$users
+documents=$documents
+EOF
+
+    tar -C "$work" -czf "$out" .
+    chmod 600 "$out"
+    say ""
+    say "Backup written: $out ($(du -h "$out" | cut -f1))"
+    say "  $companies companies, $users people, $documents documents, schema $revision"
+    say "It contains your settings, including secrets. Keep it somewhere safe and off this server."
+    printf '%s\n' "$out"
+}
+
+restore() {
+    local archive="${1:-}"
+    [ -n "$archive" ] && [ -f "$archive" ] || die "usage: ./syntext restore <backup file>"
+    local work
+    work="$(new_tmp)"
+    tar -C "$work" -xzf "$archive"
+    [ -s "$work/database.dump" ] && [ -f "$work/manifest.txt" ] || die "$archive is not a Syntext backup"
+
+    local revision image
+    revision="$(sed -n 's/^schema_revision=//p' "$work/manifest.txt")"
+    load_db_settings
+    # A backup from newer code than this install runs has a schema this code
+    # cannot run; restoring it would leave an app that refuses to start. Asked
+    # of the app's own image, because that is the code that will run (and a
+    # production server has no checkout of the repository, only the image).
+    image="$(docker inspect -f '{{.Config.Image}}' "$APP")"
+    if [ -n "$revision" ] && ! docker run --rm --entrypoint grep "$image" \
+            -rqs "^revision = \"$revision\"" /app/api/alembic/versions </dev/null; then
+        die "this backup comes from a newer version of Syntext (schema $revision). Update this install first, then restore."
+    fi
+
+    say "This replaces everything in this install with the backup:"
+    sed 's/^/  /' "$work/manifest.txt" >&2
+    if [ "$ASSUME_YES" != 1 ]; then
+        printf 'Type RESTORE to continue: ' >&2
+        local answer=""; read -r answer || true
+        [ "$answer" = "RESTORE" ] || die "cancelled; nothing changed"
+    fi
+
+    # The way back if this restore goes wrong.
+    say "Taking a safety backup of the current install first..."
+    local safety
+    safety="$(backup | tail -1)"
+    say "Safety backup: $safety"
+    load_db_settings
+
+    say "Stopping Syntext..."
+    compose stop "$WORKER_SERVICE" "$APP_SERVICE" >/dev/null
+
+    say "Restoring the database..."
+    # One transaction: if the restore fails, the database is left as it was.
+    {
+        printf 'BEGIN;\nDROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n'
+        docker run --rm -i "$PG_IMAGE" pg_restore --no-owner --no-privileges -f - < "$work/database.dump"
+        printf 'COMMIT;\n'
+    } | pg_in psql -q -v ON_ERROR_STOP=1 >/dev/null
+
+    if [ -f "$work/files.tar" ]; then
+        say "Restoring the uploaded files..."
+        files_in 'find /app/data -mindepth 1 -delete && cd /app/data && tar -xf -' < "$work/files.tar"
+    fi
+
+    if [ -f "$work/settings.env" ]; then
+        local target="${ENV_FILE:-.env}"
+        if [ ! -f "$target" ]; then
+            cp "$work/settings.env" "$target"; chmod 600 "$target"
+            say "Settings restored to $target."
+        elif ! cmp -s "$work/settings.env" "$target"; then
+            cp "$work/settings.env" "$target.from-backup"; chmod 600 "$target.from-backup"
+            say "Your current $target was kept. The backup's settings are in $target.from-backup; compare them."
+        fi
+    fi
+
+    say "Starting Syntext..."
+    if compose config --services | grep -qx migrate; then
+        compose up -d >/dev/null
+    else
+        compose start "$APP_SERVICE" "$WORKER_SERVICE" >/dev/null
+        compose exec -T -w /app/api "$APP_SERVICE" alembic upgrade head >/dev/null
+    fi
+
+    APP="$(app_container)"
+    say ""
+    say "Restored from $archive:"
+    say "  $(sql 'SELECT count(*) FROM organizations') companies, $(sql 'SELECT count(*) FROM users') people, $(sql 'SELECT count(*) FROM files') documents"
+    say "If anything is wrong, restore the safety backup: ./syntext restore $safety"
+}
+
+case "$COMMAND" in
+    backup) backup >/dev/null ;;
+    restore) restore "$@" ;;
+    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

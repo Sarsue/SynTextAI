@@ -242,3 +242,4 @@ do_github_actions*
 # Benchmark runs are working output, not source. The runner recreates the
 # folder; keep the numbers that matter in the commit that acts on them.
 api/evals/results/
+backups/

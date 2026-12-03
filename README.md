@@ -198,14 +198,40 @@ app at its own PostgreSQL and Redis, so you do not configure those.
   goes to the model endpoints you configure: questions and passages to the chat
   model, passages to the embedding model. Run both yourself and nothing leaves.
 
-## Your data and backups
+## Backup and restore
 
-Two Docker volumes hold everything that matters:
+One command backs up everything that makes up your install, in one dated file:
 
-- `postgres_data`: accounts, workspaces, document text, the search index, chats.
-- `document_storage`: the original uploaded files (with disk storage).
+```bash
+./syntext backup
+```
 
-Back up those two and you have backed up the whole install.
+It writes `backups/syntext-backup-<date>.tar.gz` containing:
+
+- **the database**: accounts, workspaces, who can see what, document text, the
+  search index and chats, exported consistently while people keep working;
+- **the uploaded files** (with disk storage; with S3, back up the bucket with your
+  provider's versioning or snapshots);
+- **your settings** (`.env`), which include secrets, so keep backups somewhere
+  safe and off the server.
+
+To put an install back, on the same server or a new one with Syntext installed:
+
+```bash
+./syntext restore backups/syntext-backup-<date>.tar.gz
+```
+
+It shows what the backup contains and asks you to type `RESTORE`. Before changing
+anything it takes a safety backup of the current state, so a restore can itself be
+undone. It then stops Syntext, restores the database in one transaction (if that
+fails, the database is left as it was), restores the files, and starts Syntext
+again. Your current `.env` is kept; the backup's settings are saved beside it as
+`.env.from-backup` for you to compare. It refuses a backup made by a newer version
+of Syntext than the one installed: update first, then restore.
+
+Back up before every update, and on a schedule (for example a nightly `cron` entry
+running `./syntext backup`). Nothing else on the server needs installing: the
+script runs the database tools in throwaway Docker containers.
 
 ## Updating
 
@@ -215,7 +241,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build
 ```
 
 The migration step runs on start and brings the database up to date before the
-app serves. Back up `postgres_data` first, as with any upgrade.
+app serves. Run `./syntext backup` first, as with any upgrade.
 
 ## Limitations
 

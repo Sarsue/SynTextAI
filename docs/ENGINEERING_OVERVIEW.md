@@ -203,6 +203,32 @@ plane for them to move to either. The old Stripe work sits on the local
 `hosted-control-plane` branch as history only. Do not add payment or hosting
 code back into this repo.
 
+## Backup and restore
+
+Added 2026-12-02 (strategy phase 1). `./syntext backup` writes one dated tar.gz:
+`database.dump` (pg_dump custom format, one consistent snapshot), `files.tar`
+(the `/app/data` volume, local storage only), `settings.env` and a manifest
+(schema revision, counts, commit). `./syntext restore <file>` checks the schema
+revision exists in the app's IMAGE (not a checkout: production has none), asks
+for `RESTORE`, takes a safety backup, stops app and worker, restores the database
+as `DROP SCHEMA public CASCADE` + the dump in ONE transaction, replaces the files,
+keeps the current `.env` (the backup's goes to `.env.from-backup`), and starts
+with migrations. DB access: connection read from the app container's env,
+pg_dump/pg_restore run in a throwaway `postgres:<server major>-alpine` on the
+app's network, so it works for the bundled database and for a managed one.
+Flags `--compose/--app/--worker/--env-file` cover production
+(`docker-compose.yml`, `syntextaiapp`) and local dev. The script ships inside the
+app image (Dockerfile) and `deploy.sh` copies it out to `/home/root/app` after
+pulling, because the machine's GitHub token cannot edit workflow files.
+
+Tested on the local dev install: backup; then a user added and a file deleted and
+another added; restore brought back exactly the backup (user gone, file back,
+extra file gone, schema same) and `search_parity` returned 153 of 153 identical,
+so the database including vectors came back whole. Refuses a newer-schema backup
+and cancels cleanly on anything but `RESTORE`. Bug found while testing: the
+client containers ran with stdin attached and swallowed the typed `RESTORE`;
+stdin is now attached only where data is piped in.
+
 ## Search engine boundary
 
 Added 2026-12-02. All search goes through `store.search_index.search(...)`, a

@@ -275,6 +275,18 @@ pull_image() {
 
 # Pull all required images
 pull_image "osasdeeon/syntextai:latest" || exit 1
+
+# The backup and restore script ships inside the image (Dockerfile); copy it out
+# next to docker-compose.yml so it can be run from the app directory:
+#   ./syntext --compose docker-compose.yml --app syntextaiapp --worker worker backup
+if sudo docker run --rm --entrypoint cat osasdeeon/syntextai:latest /app/syntext > "$APP_DIR/syntext.new" 2>/dev/null \
+        && [ -s "$APP_DIR/syntext.new" ]; then
+    mv "$APP_DIR/syntext.new" "$APP_DIR/syntext"
+    chmod +x "$APP_DIR/syntext"
+else
+    rm -f "$APP_DIR/syntext.new"
+    echo "  (no syntext backup script in this image)"
+fi
 # Redis carries the worker wake-up and the answer cache. `up -d` would pull it
 # on its own, but that pull would happen in the last step with no retry, which
 # is the one place a flaky registry can leave the site down rather than just
