@@ -4,9 +4,13 @@ Answers from your company's documents, on your own server.
 
 Your team asks a question in natural language and gets an answer with the page it
 came from. Syntext is free, open source software (Apache-2.0) that a company runs
-on its own infrastructure with the AI model it chooses. Documents, accounts and
-answers stay on that server. There is no sign-up with us, no per-seat price, and
-nothing phones home.
+on its own infrastructure with the AI model it chooses.
+
+The application, accounts, document database, uploaded files and chat history run
+on your infrastructure. If you use an outside AI provider, each question and the
+passages needed to answer it are sent to that provider; run the models yourself
+and nothing leaves. There is no sign-up with us, no per-seat price, and nothing is
+sent to us.
 
 ## What it does
 
@@ -39,7 +43,9 @@ nothing phones home.
 
 ### The pieces
 
-`docker compose` runs five containers from one image built from this repository:
+`docker compose` runs five containers. `app`, `worker` and `migrate` share one
+image built from this repository; `postgres` and `redis` use their official
+images:
 
 | Container | What it does |
 | --- | --- |
@@ -94,18 +100,50 @@ at, which can be one you run yourself.
 `docs/ENGINEERING_OVERVIEW.md` is the one-page map of how it fits together and
 why: decisions, measurements, and what was tried and dropped.
 
+## Two ways to run it
+
+| | Your server, outside AI | Fully private |
+| --- | --- | --- |
+| Runs on your infrastructure | Syntext, the database, the files, chats | Everything, including the AI models |
+| AI models | An outside provider (OpenAI, DeepInfra and others) | Your own model server (vLLM, Ollama, LM Studio) |
+| What leaves your network | Each question and the passages needed to answer it, to the provider you chose | Nothing |
+| GPU | Not needed | Depends on the models you choose |
+| Cost to run | One modest server plus pay-per-use AI | A server sized for your models |
+
+Both use the same Syntext. You can start with an outside provider and move to your
+own models later in `.env`. Moving the answering model is a settings change;
+moving the embedding model also means re-uploading your documents, because stored
+vectors belong to the model that made them.
+
 ## Requirements
 
-- A server, or a laptop to try it, with
-  [Docker](https://docs.docker.com/get-docker/) and the Docker Compose plugin.
-- **8 GB of memory** (16 GB is comfortable), **4 CPU cores** (2 will work) and
-  **30 GB of disk**. Reading PDFs is the heavy part: text, tables and scanned
-  pages are extracted on your own server, and a large document takes about 3 GB
-  of memory while it is read. The first build needs most of the disk. No GPU is
-  needed unless you run the AI model on the same machine.
-- An OpenAI-compatible model endpoint for answers and one for embeddings: a
-  provider such as [DeepInfra](https://deepinfra.com/) or OpenAI, or your own
-  model server (vLLM, Ollama, LM Studio and so on).
+**Minimum**, for a light installation using an outside AI provider:
+
+- A server or laptop with [Docker](https://docs.docker.com/get-docker/) and the
+  Docker Compose plugin.
+- 8 GB of memory, 2 CPU cores and 30 GB of free disk space.
+- An OpenAI-compatible endpoint for answers and one for embeddings, from a
+  provider or from a model server you run.
+- No GPU.
+
+**Recommended**, for a team using it every day:
+
+- 16 GB of memory or more, and 4 CPU cores or more.
+- 50 GB of free disk space for the application, plus room for your documents,
+  which grows with what you upload.
+
+**Running your own AI models** needs more, on top of the above: memory, GPU memory
+and storage depend on the models you choose, their size and quantization, the
+context length and how many people use it at once. Syntext itself, its database,
+search and document reading never need a GPU.
+
+**Document reading is the heavy part.** Docling extracts text, tables and scanned
+pages on your server instead of sending them to an outside service. Reading our
+HVAC test set (five service manuals, 433 pages, dense tables) peaked at about 3 GB
+of memory, which is why the worker is given 4 GB. Larger or heavily scanned
+documents can need more. The worker reads two documents at a time and files of
+8 MB or more one at a time, so memory stays bounded when many files arrive
+together.
 
 ## Deploy
 
@@ -197,6 +235,8 @@ app at its own PostgreSQL and Redis, so you do not configure those.
 - The web app sends no analytics. The only data that leaves the server is what
   goes to the model endpoints you configure: questions and passages to the chat
   model, passages to the embedding model. Run both yourself and nothing leaves.
+  Email (if configured) goes through your SMTP server, and files go to your S3
+  bucket if you chose S3. Nothing is sent to us.
 
 ## Backup and restore
 

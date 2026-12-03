@@ -54,7 +54,7 @@ const Home: React.FC = () => {
                 <p className="home-subtext">
                     For accounting, law and professional-services firms. Your team asks in natural language and gets
                     the answer with the exact page it came from, checked before it reaches them. Syntext runs on your
-                    infrastructure with the AI model you choose, so client and firm documents never leave.
+                    infrastructure with the AI model you choose. Run the model yourself too, and nothing leaves your network.
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
@@ -136,7 +136,7 @@ const Home: React.FC = () => {
                 <div className="home-steps home-steps--three">
                     <div className="home-step">
                         <h3 className="home-step-title">Your infrastructure</h3>
-                        <p className="home-step-body">Runs on your server or your cloud. Documents are stored and read there, and nothing is sent to us.</p>
+                        <p className="home-step-body">Runs on your server or your cloud. Documents, the database and chats live there, and nothing is sent to us.</p>
                     </div>
                     <div className="home-step">
                         <h3 className="home-step-title">Your model</h3>
@@ -156,29 +156,51 @@ const Home: React.FC = () => {
                 first build needs far more scratch space.
                 See docs/ENGINEERING_OVERVIEW.md. Update these if that changes. */}
             <section className="home-section">
-                <h2 className="home-section-heading">What you need</h2>
+                <h2 className="home-section-heading">Two ways to run it</h2>
                 <p className="home-section-sub">
-                    Reading PDFs is the heavy part. Syntext pulls out text, tables and scanned pages on your own
-                    server instead of sending them to an outside service, and a large document takes about 3 GB of
-                    memory while it is read.
+                    The same Syntext either way. Start with an AI provider and move to your own models later in
+                    your settings.
+                </p>
+                <div className="home-steps home-steps--two">
+                    <div className="home-step">
+                        <h3 className="home-step-title">Your server, an AI provider</h3>
+                        <p className="home-step-body">
+                            Syntext, your documents and chats stay on your server. Each question and the passages
+                            needed to answer it go to the provider you choose. No GPU, the lowest cost.
+                        </p>
+                    </div>
+                    <div className="home-step">
+                        <h3 className="home-step-title">Fully private</h3>
+                        <p className="home-step-body">
+                            Run the AI models yourself with vLLM, Ollama or LM Studio, and nothing leaves your network.
+                            Hardware depends on the models you choose.
+                        </p>
+                    </div>
+                </div>
+
+                {/* Figures as measured and documented in the README: the reader
+                    peaked near 3 GB on the HVAC set (five manuals, 433 pages,
+                    dense tables); the worker is given 4 GB. Update both if that
+                    changes. */}
+                <h2 className="home-section-heading" style={{ marginTop: 48 }}>What you need</h2>
+                <p className="home-section-sub">
+                    Reading PDFs is the heavy part: text, tables and scanned pages are extracted on your own server.
+                    On our test set of service manuals that peaked at about 3 GB of memory.
                 </p>
                 <div className="home-steps home-steps--three">
                     <div className="home-step">
-                        <h3 className="home-step-title">8 GB memory</h3>
-                        <p className="home-step-body">4 GB for reading documents, the rest for the app and its database. 16 GB is comfortable.</p>
+                        <h3 className="home-step-title">Minimum</h3>
+                        <p className="home-step-body">8 GB memory, 2 CPU cores, 30 GB free disk. With an AI provider; no GPU.</p>
                     </div>
                     <div className="home-step">
-                        <h3 className="home-step-title">4 CPU cores</h3>
-                        <p className="home-step-body">2 will work. More cores read new documents faster. No GPU needed.</p>
+                        <h3 className="home-step-title">Recommended</h3>
+                        <p className="home-step-body">16 GB memory, 4 CPU cores, 50 GB free disk plus room for your documents, which grows as you upload.</p>
                     </div>
                     <div className="home-step">
-                        <h3 className="home-step-title">30 GB disk</h3>
-                        <p className="home-step-body">For building the app and its models the first time, plus room for your documents.</p>
+                        <h3 className="home-step-title">Your own models</h3>
+                        <p className="home-step-body">Add what the models need on top: memory, GPU and storage depend on the models and how many people use them.</p>
                     </div>
                 </div>
-                <p className="home-footnote">
-                    Running the AI model on the same machine, with Ollama for example? Add what that model needs on top.
-                </p>
             </section>
 
             <div className="home-divider" />
