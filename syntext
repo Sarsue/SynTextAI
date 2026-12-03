@@ -4,6 +4,8 @@
 #
 #   ./syntext backup                    write backups/syntext-backup-<date>.tar.gz
 #   ./syntext restore <backup file>     put an install back from one of those
+#   ./syntext schedule                  back up every night at midnight, keeping 7
+#   ./syntext unschedule                stop the nightly backup
 #
 # Works on the self-hosted setup (docker-compose.selfhost.yml) as it is. For
 # another layout, point it at the compose file and service names:
@@ -34,6 +36,9 @@ APP_SERVICE="app"
 WORKER_SERVICE="worker"
 BACKUP_DIR="backups"
 ASSUME_YES=0
+KEEP=0          # backup: delete all but the newest N backups afterwards; 0 keeps all
+HOUR=0          # schedule: the hour of the night to run, 0-23
+DRY_RUN=0
 
 # Every temporary folder is removed when the script exits, however it exits.
 # (A trap set inside a function would keep firing on every later function
@@ -46,6 +51,10 @@ new_tmp() { local d; d="$(mktemp -d)"; TMPDIRS+=("$d"); printf '%s' "$d"; }
 say() { printf '%s\n' "$*" >&2; }
 die() { say "error: $*"; exit 1; }
 
+# Options are accepted before or after the command: `./syntext schedule
+# --dry-run` once ran the real schedule because options were only read before
+# the command name.
+ARGS=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --compose) COMPOSE_FILE="$2"; shift 2 ;;
@@ -54,10 +63,15 @@ while [ $# -gt 0 ]; do
         --worker) WORKER_SERVICE="$2"; shift 2 ;;
         --dir) BACKUP_DIR="$2"; shift 2 ;;
         --yes) ASSUME_YES=1; shift ;;
-        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) break ;;
+        --keep) KEEP="$2"; shift 2 ;;
+        --hour) HOUR="$2"; shift 2 ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --*) die "unknown option $1" ;;
+        *) ARGS+=("$1"); shift ;;
     esac
 done
+set -- "${ARGS[@]+"${ARGS[@]}"}"
 COMMAND="${1:-}"; shift || true
 
 cd "$(dirname "$0")"
@@ -188,7 +202,61 @@ EOF
     say "Backup written: $out ($(du -h "$out" | cut -f1))"
     say "  $companies companies, $users people, $documents documents, schema $revision"
     say "It contains your settings, including secrets. Keep it somewhere safe and off this server."
+    rotate
     printf '%s\n' "$out"
+}
+
+# Keep only the newest $KEEP backups. Several nights rather than one: with a
+# single overwritten copy, a mistake made at 11 pm (documents deleted by
+# accident) is backed up at midnight and the good copy is gone before anyone
+# notices.
+rotate() {
+    [ "$KEEP" -gt 0 ] 2>/dev/null || return 0
+    local old
+    old="$(ls -1t "$BACKUP_DIR"/syntext-backup-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)))"
+    [ -n "$old" ] || return 0
+    printf '%s\n' "$old" | while IFS= read -r f; do rm -f "$f"; done
+    say "Kept the newest $KEEP backups; removed $(printf '%s\n' "$old" | wc -l | tr -d ' ') older."
+}
+
+# The nightly job is one line in this user's crontab, marked so it can be found
+# again: schedule replaces it, unschedule removes it, and nothing else in the
+# crontab is touched.
+CRON_MARK="# syntext nightly backup"
+cron_line() {
+    local here flags
+    here="$(pwd -P)"
+    flags="--compose $COMPOSE_FILE --app $APP_SERVICE --worker $WORKER_SERVICE --dir $BACKUP_DIR"
+    [ -n "$ENV_FILE" ] && flags="$flags --env-file $ENV_FILE"
+    # cron runs with a bare PATH; docker usually lives in one of these.
+    printf '0 %s * * * export PATH=/usr/local/bin:/usr/bin:/bin; cd %s && ./syntext %s --keep %s backup >> %s/backup.log 2>&1 %s\n' \
+        "$HOUR" "$here" "$flags" "${KEEP_SCHEDULED:-7}" "$BACKUP_DIR" "$CRON_MARK"
+}
+
+schedule() {
+    [ "$HOUR" -ge 0 ] 2>/dev/null && [ "$HOUR" -le 23 ] || die "--hour must be 0 to 23"
+    KEEP_SCHEDULED="$([ "$KEEP" -gt 0 ] 2>/dev/null && echo "$KEEP" || echo 7)"
+    local line
+    line="$(cron_line)"
+    if [ "$DRY_RUN" = 1 ]; then printf '%s\n' "$line"; return; fi
+    command -v crontab >/dev/null || die "cron is not installed on this server"
+    mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+    # Read the whole crontab before writing it back. Piped straight from
+    # `crontab -l` into `crontab -`, a crontab that truncates as it starts
+    # writing can lose the lines still being read: other jobs vanished in a test.
+    local current
+    current="$(crontab -l 2>/dev/null | grep -vF "$CRON_MARK" || true)"
+    { [ -n "$current" ] && printf '%s\n' "$current"; printf '%s\n' "$line"; } | crontab -
+    say "Nightly backup scheduled at $(printf '%02d' "$HOUR"):00, keeping the newest $KEEP_SCHEDULED."
+    say "Backups go to $(pwd -P)/$BACKUP_DIR; the log is $BACKUP_DIR/backup.log."
+}
+
+unschedule() {
+    command -v crontab >/dev/null || die "cron is not installed on this server"
+    local current
+    current="$(crontab -l 2>/dev/null | grep -vF "$CRON_MARK" || true)"
+    if [ -n "$current" ]; then printf '%s\n' "$current" | crontab -; else crontab -r 2>/dev/null || true; fi
+    say "Nightly backup removed."
 }
 
 restore() {
@@ -272,5 +340,7 @@ restore() {
 case "$COMMAND" in
     backup) backup >/dev/null ;;
     restore) restore "$@" ;;
-    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    schedule) schedule ;;
+    unschedule) unschedule ;;
+    *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

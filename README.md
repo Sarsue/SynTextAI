@@ -269,9 +269,27 @@ again. Your current `.env` is kept; the backup's settings are saved beside it as
 `.env.from-backup` for you to compare. It refuses a backup made by a newer version
 of Syntext than the one installed: update first, then restore.
 
-Back up before every update, and on a schedule (for example a nightly `cron` entry
-running `./syntext backup`). Nothing else on the server needs installing: the
-script runs the database tools in throwaway Docker containers.
+### Nightly backups, automatically
+
+Turn on a backup every night at midnight, once:
+
+```bash
+./syntext schedule
+```
+
+From then on the server backs itself up every night into `backups/`, keeping the
+newest 7 and deleting older ones, with a log in `backups/backup.log`. Seven rather
+than one: with a single overwritten copy, a mistake made late in the day is backed
+up at midnight and the good copy is gone before anyone notices. Choose a different
+count or time with `./syntext schedule --keep 14 --hour 2`; turn it off with
+`./syntext unschedule`. It adds one marked line to the server's crontab and leaves
+everything else there alone.
+
+Backups on the same server do not survive the server itself failing. Copy them
+somewhere else too (another machine, or object storage), or ask us to set that up.
+
+Nothing else on the server needs installing: the script runs the database tools
+in throwaway Docker containers.
 
 ## Updating
 

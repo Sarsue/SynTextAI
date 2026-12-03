@@ -283,6 +283,10 @@ if sudo docker run --rm --entrypoint cat osasdeeon/syntextai:latest /app/syntext
         && [ -s "$APP_DIR/syntext.new" ]; then
     mv "$APP_DIR/syntext.new" "$APP_DIR/syntext"
     chmod +x "$APP_DIR/syntext"
+    # Back up every night at midnight, keeping the newest 7, into
+    # $APP_DIR/backups. Idempotent: re-running replaces the one marked line.
+    (cd "$APP_DIR" && sudo ./syntext --compose docker-compose.yml --app syntextaiapp --worker worker schedule) \
+        || echo "  ⚠️  could not schedule the nightly backup"
 else
     rm -f "$APP_DIR/syntext.new"
     echo "  (no syntext backup script in this image)"

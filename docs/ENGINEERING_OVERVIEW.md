@@ -221,6 +221,20 @@ Flags `--compose/--app/--worker/--env-file` cover production
 app image (Dockerfile) and `deploy.sh` copies it out to `/home/root/app` after
 pulling, because the machine's GitHub token cannot edit workflow files.
 
+**Nightly, automatic.** `./syntext schedule [--keep N] [--hour H]` installs one
+marked crontab line (`# syntext nightly backup`; `unschedule` removes it, nothing
+else in the crontab is touched) running `backup --keep N` (default 7) with an
+explicit PATH, logging to `backups/backup.log`. `deploy.sh` runs `schedule` on
+every deploy, so production backs itself up nightly into `/home/root/app/backups`
+with no command typed. Keep 7, not 1, on purpose: a mistake made at 11 pm would
+otherwise be backed up over the only good copy. Tested: the crontab edit
+preserves other jobs and is idempotent (an early version piped `crontab -l` into
+`crontab -` and lost another job when the writer truncated first; it now reads the
+whole crontab before writing); the exact cron command runs under `env -i`;
+rotation leaves the newest N. Options are accepted before or after the command
+(`schedule --dry-run` once installed a real job because options were only read
+before the command name).
+
 Tested on the local dev install: backup; then a user added and a file deleted and
 another added; restore brought back exactly the backup (user gone, file back,
 extra file gone, schema same) and `search_parity` returned 153 of 153 identical,
