@@ -142,6 +142,23 @@ services:
     restart: unless-stopped
     networks: [syntextai]
 
+  # Optional: put this install on the internet through a Cloudflare Tunnel, with
+  # no open ports and no public IP. Off unless .env has
+  #   COMPOSE_PROFILES=tunnel
+  #   CLOUDFLARE_TUNNEL_TOKEN=<the token Cloudflare shows when you create a tunnel>
+  # and in Cloudflare, point the tunnel's public hostname at http://app:3000.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [syntextai]
+
 networks:
   syntextai:
     driver: bridge
