@@ -101,3 +101,15 @@ def test_ready_tesseract_routes_have_their_language_pack_installed():
     installed = set((out.stdout + out.stderr).split())
     for lang, cov in ready:
         assert cov.route.split(":", 1)[1] in installed, (lang.code, cov.route)
+
+
+def test_every_config_keyword_search_can_use_exists():
+    """Search parses the question with each of these; a missing one is an error
+    on every search, not just on documents in that language."""
+    assert set(L.all_postgres_configs()) <= L.POSTGRES_CONFIGS
+
+
+def test_a_language_without_a_route_is_indexed_without_stemming():
+    assert L.postgres_config("zh") == "simple"
+    assert L.postgres_config(None) == L.DEFAULT_POSTGRES_CONFIG == "english"
+    assert L.postgres_config("xx") == "simple"

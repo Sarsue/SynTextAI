@@ -96,6 +96,7 @@ _DETECTED = _c(READY, "py3langid", "2026-12-05: 24/24 benchmark documents in ele
 _NO_INTERFACE = _c(MISSING, None, "interface strings are English only")
 _TEXT_CLAIMED = _c(CLAIMED, "pypdfium2", "Unicode text layer; multilingual_benchmark pending")
 _OCR_LATIN = _c(CLAIMED, "rapidocr:default", "exp5 2026-12-05: 0.97-1.00 char F1 on clean and poor scans; production still runs tesseract:eng")
+_KW_MEASURED = "2026-12-05, keyword arm alone on multilingual_benchmark: answer page in top 10 for 27/44 questions, 17/44 with English rules for all"
 _MMMLU = "gpt-oss-120b model card: MMMLU (14 languages) average 81.3; not measured on our set"
 
 LANGUAGES: Dict[str, Language] = {l.code: l for l in (
@@ -104,7 +105,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         text=_c(READY, "pypdfium2", "HVAC and citation benchmarks"),
         ocr=_c(READY, "tesseract:eng", "exp1 2026-12-05: 0.82 word F1 clean; 0.49 poor (rapidocr:default 0.81 poor)"),
         embeddings=_c(READY, "qwen3-embedding:0.6b", "retrieval_check HVAC 17/20, citation 18/27, local = cloud vectors"),
-        keyword_search=_c(READY, "postgres:english", "every document is indexed 'english'"),
+        keyword_search=_c(READY, "postgres:english", "HVAC and citation benchmarks; keyword results unchanged by per-language indexing (31/31 identical)"),
         answers=_c(READY, "gpt-oss-120b", "citation and HVAC answer benchmarks"),
         translation=_c(READY, None, "the base language: nothing to translate"),
         detection=_DETECTED,
@@ -112,13 +113,13 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "fr", "French", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:french", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:french", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "es", "Spanish", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:spanish", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:spanish", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -126,7 +127,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "pt", "Portuguese", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:portuguese", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:portuguese", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -134,7 +135,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "de", "German", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:german", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:german", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -142,7 +143,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "it", "Italian", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:italian", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:italian", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -150,7 +151,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "nl", "Dutch", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:dutch", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:dutch", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -158,7 +159,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "vi", "Vietnamese", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "tesseract:vie", "exp5: tesseract vie 0.95-0.99, rapidocr:default 0.78-0.90; vie pack not installed"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:simple", "no Vietnamese config; 'simple' splits on spaces, unmeasured"),
+        keyword_search=_c(CLAIMED, "postgres:simple", "no Vietnamese config; 'simple' splits on spaces; multilingual_benchmark q27 rank 2 either way"),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -174,7 +175,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "ru", "Russian", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "rapidocr:cyrillic", "exp5b: PP-OCRv5 mobile, detection side 2400: 0.96 recall, 1.00 precision"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, "postgres:russian", "config exists; documents are indexed 'english'"),
+        keyword_search=_c(READY, "postgres:russian", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
@@ -186,6 +187,48 @@ SUPPORTED: Tuple[str, ...] = ("en",)
 # Agreed day-one target (2026-12-05). Japanese, Korean, Arabic and Hindi follow
 # once their gaps (word splitting, Korean OCR, untested OCR models) are fixed.
 TARGET: Tuple[str, ...] = ("en", "fr", "es", "pt", "de", "it", "nl", "zh", "ru", "vi")
+
+
+# Postgres word rules for a detected language that is not in LANGUAGES yet:
+# the built-in config of the same name. Unmeasured, but a Danish document
+# stemmed as Danish beats it stemmed as English. Anything else gets 'simple'
+# (lowercase, split on spaces and punctuation, no stemming, no stopwords).
+_OTHER_POSTGRES_CONFIGS = {
+    "ar": "arabic", "hy": "armenian", "eu": "basque", "ca": "catalan",
+    "da": "danish", "fi": "finnish", "el": "greek", "hi": "hindi",
+    "hu": "hungarian", "id": "indonesian", "ga": "irish", "lt": "lithuanian",
+    "ne": "nepali", "no": "norwegian", "nb": "norwegian", "nn": "norwegian",
+    "ro": "romanian", "sr": "serbian", "sv": "swedish", "ta": "tamil",
+    "tr": "turkish", "yi": "yiddish",
+}
+# A document with no detected language keeps the rules every document had
+# before detection, so nothing about it changes.
+DEFAULT_POSTGRES_CONFIG = "english"
+
+
+def postgres_config(code: Optional[str]) -> str:
+    """The Postgres text search config a document in this language is indexed
+    with (chunks.ts_config), and its questions are parsed with.
+
+    From the registry's keyword_search route when the language has one,
+    whatever its status: the route is what we index with, the status is how
+    sure we are that it works.
+    """
+    if not code:
+        return DEFAULT_POSTGRES_CONFIG
+    lang = LANGUAGES.get(code)
+    if lang is not None:
+        route = lang.keyword_search.route or ""
+        return route.split(":", 1)[1] if route.startswith("postgres:") else "simple"
+    return _OTHER_POSTGRES_CONFIGS.get(code, "simple")
+
+
+def all_postgres_configs() -> Tuple[str, ...]:
+    """Every config postgres_config can return: keyword search parses the
+    question once with each, so every chunk is matched by its own rules."""
+    found = {DEFAULT_POSTGRES_CONFIG, "simple", *_OTHER_POSTGRES_CONFIGS.values()}
+    found.update(postgres_config(c) for c in LANGUAGES)
+    return tuple(sorted(found))
 
 
 # How much of a document the detector reads. Measured 2026-12-05 on the 24

@@ -54,6 +54,7 @@ import asyncio, os, statistics, sys
 import yaml
 from sqlalchemy import text
 from api.repositories.repository_manager import RepositoryManager
+from api.core.languages import all_postgres_configs
 from api.search import literal_tokens
 from api.services.llm_service import get_text_embedding, aclose_client
 
@@ -69,12 +70,15 @@ FROM chunks c JOIN files f ON f.id=c.file_id LEFT JOIN segments s ON s.id=c.segm
 WHERE f.workspace_id=:w ORDER BY c.embedding <=> CAST(:emb AS vector) LIMIT :pool
 """
 
+# As hybrid_search's text arm: each chunk matched by its own language's rules.
 TXT = """
-WITH q AS (SELECT REPLACE(plainto_tsquery('english', :kw)::text,' & ',' | ')::tsquery AS kw)
+WITH q AS (SELECT cfg::regconfig AS cfg,
+                  REPLACE(plainto_tsquery(cfg::regconfig, :kw)::text,' & ',' | ')::tsquery AS kw
+           FROM unnest(CAST(:configs AS text[])) AS cfg)
 SELECT c.id, s.page_number, f.file_name,
        ROW_NUMBER() OVER (ORDER BY ts_rank_cd(c.tsv, q.kw, 32) DESC) AS rank
 FROM chunks c JOIN files f ON f.id=c.file_id LEFT JOIN segments s ON s.id=c.segment_id
-CROSS JOIN q
+JOIN q ON q.cfg = c.ts_config
 WHERE f.workspace_id=:w AND c.tsv @@ q.kw
 ORDER BY ts_rank_cd(c.tsv, q.kw, 32) DESC LIMIT :pool
 """
@@ -101,7 +105,9 @@ def _best_rank_per_page(rows):
 
 async def ranks_for(session, question, emb):
     vec = (await session.execute(text(VEC), {"emb": emb, "w": WS, "pool": POOL})).all()
-    txt = (await session.execute(text(TXT), {"kw": question, "w": WS, "pool": POOL})).all()
+    txt = (await session.execute(
+        text(TXT), {"kw": question, "w": WS, "pool": POOL, "configs": list(all_postgres_configs())}
+    )).all()
 
     tokens = literal_tokens(question)
     lit = []

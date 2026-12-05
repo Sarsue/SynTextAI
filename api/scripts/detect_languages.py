@@ -2,7 +2,8 @@
 
 Ingest detects a document's language from its extracted text since
 2026-12-05 (files.language). Earlier documents have NULL. This reads each
-one's stored text and fills it in: no re-reading of the PDF, no model calls,
+one's stored text, fills it in, and sets its chunks' word rules
+(chunks.ts_config) so keyword search matches it in its own language: no re-reading of the PDF, no model calls,
 no embeddings, a few milliseconds a document. Documents still processing are
 skipped; ingest labels them itself when it finishes.
 

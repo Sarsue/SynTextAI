@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
+from ..core.languages import all_postgres_configs
 from ..repositories.async_base_repository import AsyncBaseRepository
 from .base import SearchIndex, SearchUnavailable
 
@@ -144,7 +145,14 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                 where_sql = " AND ".join(where_clauses)
                 sql = text(
                     """
-                    WITH query AS (
+                    WITH kw AS (
+                      SELECT cfg::regconfig AS cfg,
+                             REPLACE(
+                               plainto_tsquery(cfg::regconfig, :keywords)::text, ' & ', ' | '
+                             )::tsquery AS kw
+                      FROM unnest(CAST(:configs AS text[])) AS cfg
+                    ),
+                    query AS (
                       SELECT
                         CAST(:embedding AS vector) AS embedding,
                         -- 'english' stems and drops stopwords; 'simple' did
@@ -154,9 +162,16 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                         -- replace turns the AND that plainto_tsquery builds
                         -- into an OR, so a question ranks by how many of its
                         -- terms a page contains instead of needing all of them.
-                        REPLACE(
-                          plainto_tsquery('english', :keywords)::text, ' & ', ' | '
-                        )::tsquery AS keywords,
+                        --
+                        -- Every chunk is indexed with its document's own word
+                        -- rules (chunks.ts_config, set from the detected
+                        -- language), so the question is parsed once per set of
+                        -- rules (kw below) and each chunk is matched by its
+                        -- own. This is the OR of all of them: one constant
+                        -- query the GIN index can narrow by before the exact,
+                        -- per-chunk match.
+                        (SELECT string_agg(kw::text, ' | ')::tsquery
+                           FROM kw WHERE kw::text <> '') AS keywords,
                         -- An empty string is not a valid tsquery, so an
                         -- unmatchable placeholder stands in when a question has
                         -- no identifying tokens; :has_literals gates the arm.
@@ -204,16 +219,23 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     -- over from when the text arm read `s.tsv`. The join
                     -- decided nothing: every chunk has a segment, checked
                     -- 2026-08-15 across 2,633 rows, so it only cost work.
+                    --
+                    -- Measured 2026-12-05 on the multilingual benchmark's 44
+                    -- questions, this arm alone: the answer page in its top 10
+                    -- for 27, against 17 when every document and question went
+                    -- through English rules. English-only workspaces are
+                    -- unchanged: their chunks all carry 'english'.
                     txt AS (
                       SELECT c.id AS chunk_id,
                              ROW_NUMBER() OVER (
-                               ORDER BY ts_rank_cd(c.tsv, q.keywords, 32) DESC
+                               ORDER BY ts_rank_cd(c.tsv, kw.kw, 32) DESC
                              ) AS rank
                       FROM chunks c
                       JOIN files f ON f.id = c.file_id
                       CROSS JOIN query q
-                      WHERE """ + where_sql + """ AND c.tsv @@ q.keywords
-                      ORDER BY ts_rank_cd(c.tsv, q.keywords, 32) DESC
+                      JOIN kw ON kw.cfg = c.ts_config
+                      WHERE """ + where_sql + """ AND c.tsv @@ q.keywords AND c.tsv @@ kw.kw
+                      ORDER BY ts_rank_cd(c.tsv, kw.kw, 32) DESC
                       LIMIT :candidates
                     ),
                     -- Reciprocal rank fusion. Ranks are comparable across the
@@ -273,6 +295,7 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     "literal_weight": lw,
                     "embedding": embedding_literal,
                     "keywords": query,
+                    "configs": list(all_postgres_configs()),
                     "vector_weight": vw,
                     "bm25_weight": bw,
                     "top_k": k,

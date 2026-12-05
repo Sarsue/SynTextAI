@@ -261,8 +261,7 @@ languages (the default embedding, Qwen3, is multilingual), and exact-word search
 is built over the documents with Postgres `'english'`, so a per-person search
 language would mismatch the index and match nothing. Making exact-word search
 handle documents in other languages means indexing each document with its own
-language's rules; not built, and it needs measuring. The first half exists:
-each document's language is detected at ingest (below).
+language's rules: built 2026-12-05, below.
 
 **Document language detection** (2026-12-05). Uploads used to send
 `language=english` for every file, whatever it held, and nothing downstream
@@ -290,6 +289,42 @@ sentences. py3langid, because the job is one label per document and it does
 that as well at a twentieth the size. If labels ever go per page or per chunk,
 lingua is the measured better choice. All 18 processed dev documents (PDF, Word,
 Markdown, plain text) came back `en`.
+
+**Keyword search in each document's language** (2026-12-05). Every chunk was
+indexed with Postgres's English rules (`chunks.tsv` generated from
+`to_tsvector('english', …)`), and every question parsed with them, so a French
+page was stemmed as English and a French question about it could not meet it.
+Now each chunk carries `ts_config`, the Postgres config for its document's
+detected language (`core/languages.postgres_config`: the registry's route, the
+same-named built-in for other languages Postgres knows, `simple` for the rest,
+`english` while undetected), and `tsv` is generated from it, so setting
+`ts_config` reindexes the chunk. Detection at ingest sets it; migration
+`20261205_chunk_ts_config` set it for existing chunks from `files.language`;
+`api.scripts.detect_languages` sets it for anything ingested before.
+
+The question is not language-detected. Search parses it once with each of the
+29 configs and matches every chunk with the parse made by its own rules (`kw`
+in `search/postgres.py`), so a Spanish question meets Spanish pages stemmed as
+Spanish and English pages stemmed as English. The OR of all the parses is
+matched first, which keeps the GIN index in play (checked with EXPLAIN).
+
+Measured on the keyword arm alone, the 44 multilingual questions against the
+13 PDFs' page text (scratch table, not the ingested chunks, which were still
+queued):
+
+| | answer page in top 10 | in top 100 |
+|---|---|---|
+| English rules for everything (before) | 17/44 | 33/44 |
+| each page in its own language's rules | 27/44 | 36/44 |
+
+Better on 23 questions, worse on 6, same on 15. Most changes are a rank or two: q2 (es) 9 → 20,
+q10 (en asking the French guide) 64 → miss, q31 (de) 10 → 39. English-only
+workspaces are unchanged by construction: on the small-business workspace the
+keyword arm returned identical chunks in identical order for 31/31 questions,
+and hybrid search took 62 ms. Not yet measured: the fused result on ingested
+chunks (`retrieval_check` on the multilingual workspace), pending its ingest.
+Chinese still has no word splitting (`simple` keeps a sentence as one token);
+Vietnamese and Korean use `simple` too.
 
 **Multilingual from day one** (Osas, 2026-12-05): translation and other
 languages are part of the product, not a later add-on. Local: OCR, embedding,
@@ -355,7 +390,7 @@ in the workspace. Update the registry and this table together.
 | scan OCR today (Tesseract, eng pack only) | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | scan OCR, RapidOCR (Apache-2.0) | ✓ default | ~ (Tesseract vie better) | ✓ | ~ default | ✗ open | ✓ cyrillic model | ~ arabic model | ~ devanagari model |
 | chunk tokenizer, embeddings (Qwen3-Embedding-0.6B, Apache-2.0, "100+ languages") | ~ | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
-| exact-word search (Postgres 16 text search) | ✓ config exists, unused (all docs indexed 'english') | simple | ✗ no word split | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
+| exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✗ no word split | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
 | answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |
 | translation | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | transcription (Whisper large-v3-turbo, MIT, ~99 languages) | ~ not installed | ~ | ~ | ~ | ~ | ~ | ~ | ~ |

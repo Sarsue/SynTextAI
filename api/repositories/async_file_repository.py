@@ -880,14 +880,19 @@ class AsyncFileRepository(AsyncBaseRepository):
                 return False
 
     async def detect_and_store_language(self, file_id: int) -> Optional[str]:
-        """Detect the language of a stored document and record it on files.language.
+        """Detect the language of a stored document, record it on
+        files.language, and index its chunks with that language's word rules.
 
         Reads the document's own extracted text (segments, in page order), so
         it works the same for every processor and for documents ingested
         before detection existed. Returns the ISO 639-1 code, or None when
-        there is too little prose to tell (the column is then left NULL).
+        there is too little prose to tell (the column is then left NULL and
+        the chunks keep the default rules).
+
+        Setting chunks.ts_config makes Postgres regenerate each chunk's tsv,
+        the exact-word index keyword search matches against.
         """
-        from ..core.languages import DETECT_SAMPLE_CHARS, detect_language
+        from ..core.languages import DETECT_SAMPLE_CHARS, detect_language, postgres_config
 
         async with self.get_async_session() as session:
             rows = await session.execute(
@@ -908,7 +913,14 @@ class AsyncFileRepository(AsyncBaseRepository):
                 file_orm = await session.get(FileORM, file_id)
                 if file_orm is not None:
                     file_orm.language = code
-                    await session.commit()
+                await session.execute(
+                    text(
+                        "UPDATE chunks SET ts_config = CAST(:cfg AS regconfig) "
+                        "WHERE file_id = :file_id AND ts_config <> CAST(:cfg AS regconfig)"
+                    ),
+                    {"cfg": postgres_config(code), "file_id": file_id},
+                )
+                await session.commit()
             return code
 
     async def update_file_status(self, file_id: int, status: str) -> bool:
