@@ -96,6 +96,42 @@ are not viable for the multi-agent path, which makes several calls a question
 (minutes a question, before any quality comparison). gpt-oss-20b (~13 GB) and
 120b do not fit. Answers stay on the cloud provider.
 
+**Extraction on the same GPU** (measured 2026-12-05; an experiment image,
+`syntextai:local` plus torch 2.14.1+cu126, which still ships Pascal kernels,
+and EasyOCR/RapidOCR; never deployed). Production Docling options throughout.
+
+- Docling on GPU vs CPU, first 20 pages of three documents: identical Markdown
+  for all three; Goodman GSZC7 2.15 to 0.71 s/page, Trane 14.6 to 3.4, IRS 583
+  2.1 to 0.51 (3-4x); Docling's models peaked at 1.4 GB of GPU memory, which fits
+  beside the embedder (1.6 GB).
+- Scans, 10 number- and table-heavy pages rendered to image-only PDFs, clean
+  (200 dpi) and poor (150 dpi, tilted, blurred, noisy, JPEG), scored against
+  the born-digital text layer (order-free word F1 / share of numbers back):
+  Tesseract 0.82/0.73 clean, 0.49/0.36 poor, 3.8 s/page; EasyOCR 0.81/0.71,
+  0.49/0.45, 5.0 s; RapidOCR 0.83/0.75, **0.81/0.74 poor**, 1.8 s. Docling on
+  the original PDFs, the ceiling, scores the same as RapidOCR's clean scans on 8
+  of 10 pages: the numbers it "misses" are page numbers and running headers
+  Docling drops on purpose (checked on IRS 334 p41). Tesseract read
+  "16,000 ÷ 20,000" as "16,000 + 20,000" (IRS 583 p11).
+- The HVAC Q13/14/16 misses are not a vision problem. Goodman GSZC7 p7 (and p6)
+  indexed only the heading "## PRODUCT IDENTIFICATION": Docling calls each
+  nomenclature diagram a picture and drops every word inside it, and the top
+  diagram has no text layer at all. Yet the facts are printed as lists ("C =
+  21"", "4 = R-410A", "16 1600 CFM"). RapidOCR on the rendered page, boxes
+  grouped into lines: all four checks right, in 4-5 s on the CPU. Indexing that
+  text as two chunks on p7 (temporary rows in the dev database, removed after)
+  moved the retrieval check from 17/20 to **19/20** at 5 and 20/20 at 25 (Q13
+  none to rank 2, Q14 23 to 7, Q16 7 to 1).
+- Local vision models on the same page, temperature 0, three runs each:
+  qwen2.5vl:3b 0/4 (looped "1200 CFM" rows), minicpm-v 0/4, qwen3-vl:4b no
+  answer (all tokens to thinking, even with `think: false`), gemma3:4b 4/4 in
+  12 s but wrong elsewhere on the page: R written as A, "29 = 2.1 Tons" for 2½,
+  "39 = 2.1 Tons" for 3, half the blower diagram missing. Invented numbers in a
+  product that cites sources rule them out; OCR is faster and faithful.
+- Open: TableFormer discards the structure of large tables (Trane p15-20,
+  49x17 grids) when it hits its 1,024-step decode limit, keeping each table as
+  one cell of text.
+
 ## Where things live
 
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
@@ -363,8 +399,8 @@ Per-document language for exact-word search belongs inside each engine.
   re-ingested): HVAC 19, 18, 19 of 20; small-business 16, 13, 14 of 31.
 - `api/evals/retrieval_check.py`: cited page in a search's top 5, no model
   (HVAC 19/20, SMB 20/27 when written; on the dev corpus as of 2026-12-02 HVAC
-  is 17/20, missing 13, 14 and 16, the vector-diagram pages Docling cannot read
-  as text); it can still move by 1.
+  is 17/20, missing 13, 14 and 16: GSZC7 p7, whose diagram words Docling drops
+  as a picture, see "Extraction on the same GPU"); it can still move by 1.
 - `api/evals/search_parity.py`: the full ranked list for 153 searches (51
   benchmark questions in three scopes), recorded once with saved embeddings and
   compared chunk by chunk. Use it to prove a change alters nothing, and to
@@ -403,6 +439,8 @@ Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
   scrambled the Trane and Carrier tables (Q5-8). SMB 13-14 of 27, unchanged (no
   tables). The old reader's 19 used hosted vision; the ~4 gap is vector diagrams
   Docling cannot read (Q2 p96, Q13/14/16 p7), only via picture description.
+  (2026-12-05: p7's words are printed, inside a region Docling calls a
+  picture; page OCR recovers them, local picture description got them wrong.)
 - Rejected 10-16: abbreviations in keyword queries (lost on both sets), and
   writing from whole pages (HVAC 18.3 to 15.7, 1.55x the cost and time).
 - No "which manual do you mean?" step (2026-10-15): untuned, it asked on 3 of 6
