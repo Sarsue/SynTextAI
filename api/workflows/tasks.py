@@ -27,19 +27,6 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-LANGUAGE_CODE_MAP = {
-    "english": "en",
-    "spanish": "es",
-    "french": "fr",
-    "german": "de",
-    "portuguese": "pt",
-    "italian": "it",
-    "dutch": "nl",
-    "russian": "ru",
-    "japanese": "ja",
-    "korean": "ko",
-    "chinese": "zh",
-}
 
 # The store, and the agent graph that answers questions
 DATABASE_URL = get_database_url()
@@ -76,7 +63,6 @@ async def _process_file_data_impl(
     filename: str,
     file_url: str,
     workspace_id: int | None,
-    language: str = "en",
     comprehension_level: str = "Beginner",
 ) -> Dict[str, Any]:
     """Processes the uploaded file: download, extract, generate embeddings, and update database."""
@@ -92,10 +78,6 @@ async def _process_file_data_impl(
 
             if not filename or len(filename) > 255:
                 return await handle_processing_error(file_id, f"Invalid filename: {filename}")
-
-            if language.lower() not in LANGUAGE_CODE_MAP:
-                logger.warning(f"Unsupported language: {language}, defaulting to English")
-                language = "English"
 
             # Verify or create file record
             file = await store.file_repo.get_file_by_id(file_id_int)
@@ -184,7 +166,6 @@ async def _process_file_data_impl(
                     filename=filename,
                     file_data=file_data,
                     file_url=file_url,
-                    language=language,
                     comprehension_level=comprehension_level,
                 )
 
@@ -193,6 +174,14 @@ async def _process_file_data_impl(
                 return await handle_processing_error(
                     file_id_int, f"Processing failed for file ID {file_id}: {error_msg}"
                 )
+
+            # What language the document is in, from the text just stored.
+            # A label, not a gate: a failure here must not fail the document.
+            try:
+                code = await store.file_repo.detect_and_store_language(file_id_int)
+                logger.info(f"File {file_id_int} language: {code or 'undetermined'}")
+            except Exception as e:
+                logger.warning(f"Language detection failed for file {file_id_int}: {type(e).__name__}: {e}")
 
             await store.file_repo.update_file_status(file_id_int, "processed")
 
@@ -220,7 +209,6 @@ async def process_file_data(
     filename: str,
     file_url: str,
     workspace_id: int | None,
-    language: str = "en",
     comprehension_level: str = "Beginner",
 ) -> Dict[str, Any]:
     """Ingest one uploaded file.
@@ -240,7 +228,6 @@ async def process_file_data(
             filename=filename,
             file_url=file_url,
             workspace_id=workspace_id,
-            language=language,
             comprehension_level=comprehension_level,
         )
     if isinstance(result, dict):

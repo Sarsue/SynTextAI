@@ -424,7 +424,6 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
             filename = payload.get("filename")
             file_url = payload.get("file_url")
             workspace_id = payload.get("workspace_id")
-            language = payload.get("language") or "English"
             comprehension_level = payload.get("comprehension_level") or "Beginner"
 
             if not file_id or not user_id or not filename or not file_url:
@@ -444,7 +443,6 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
                     filename=str(filename),
                     file_url=str(file_url),
                     workspace_id=int(workspace_id) if workspace_id is not None else None,
-                    language=str(language),
                     comprehension_level=str(comprehension_level),
                 )
 

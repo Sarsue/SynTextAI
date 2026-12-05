@@ -92,7 +92,7 @@ class Language:
 # Shared facts, so one measurement is stated once.
 _QWEN3 = _c(CLAIMED, "qwen3-embedding:0.6b", "model card: 100+ languages; multilingual_benchmark pending")
 _NO_TRANSLATION = _c(MISSING, None, "nothing translates yet; NLLB-200 is CC-BY-NC (unshippable), MADLAD-400-3B is Apache-2.0, unmeasured")
-_NO_DETECTION = _c(MISSING, None, "nothing detects a document's language yet")
+_DETECTED = _c(READY, "py3langid", "2026-12-05: 24/24 benchmark documents in eleven languages named right")
 _NO_INTERFACE = _c(MISSING, None, "interface strings are English only")
 _TEXT_CLAIMED = _c(CLAIMED, "pypdfium2", "Unicode text layer; multilingual_benchmark pending")
 _OCR_LATIN = _c(CLAIMED, "rapidocr:default", "exp5 2026-12-05: 0.97-1.00 char F1 on clean and poor scans; production still runs tesseract:eng")
@@ -107,20 +107,20 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         keyword_search=_c(READY, "postgres:english", "every document is indexed 'english'"),
         answers=_c(READY, "gpt-oss-120b", "citation and HVAC answer benchmarks"),
         translation=_c(READY, None, "the base language: nothing to translate"),
-        detection=_c(READY, None, "the only supported language: every document is read as English"),
+        detection=_DETECTED,
         interface=_c(READY, None, "interface strings are English"),
     ),
     Language(
         "fr", "French", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:french", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "es", "Spanish", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:spanish", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "pt", "Portuguese", text=_TEXT_CLAIMED,
@@ -128,7 +128,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:portuguese", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "de", "German", text=_TEXT_CLAIMED,
@@ -136,7 +136,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:german", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "it", "Italian", text=_TEXT_CLAIMED,
@@ -144,7 +144,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:italian", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "nl", "Dutch", text=_TEXT_CLAIMED,
@@ -152,7 +152,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:dutch", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "vi", "Vietnamese", text=_TEXT_CLAIMED,
@@ -160,7 +160,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:simple", "no Vietnamese config; 'simple' splits on spaces, unmeasured"),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "zh", "Chinese", text=_TEXT_CLAIMED,
@@ -168,7 +168,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, None, "Postgres has no word splitting for Chinese: a sentence is one token"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "ru", "Russian", text=_TEXT_CLAIMED,
@@ -176,7 +176,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(MISSING, "postgres:russian", "config exists; documents are indexed 'english'"),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
-        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
 )}
 
@@ -186,6 +186,37 @@ SUPPORTED: Tuple[str, ...] = ("en",)
 # Agreed day-one target (2026-12-05). Japanese, Korean, Arabic and Hindi follow
 # once their gaps (word splitting, Korean OCR, untested OCR models) are fixed.
 TARGET: Tuple[str, ...] = ("en", "fr", "es", "pt", "de", "it", "nl", "zh", "ru", "vi")
+
+
+# How much of a document the detector reads. Measured 2026-12-05 on the 24
+# benchmark documents (eleven languages, 1,343 pages): py3langid names every
+# document right from its first 20,000 characters, in about 3 ms each.
+DETECT_SAMPLE_CHARS = 20_000
+# Below this many letters there is not enough prose to judge; the document
+# stays unlabelled rather than guessed. A part number has none.
+DETECT_MIN_LETTERS = 40
+
+
+def detect_language(text: str) -> Optional[str]:
+    """The ISO 639-1 code of the language most of this text is written in.
+
+    None when there is too little prose to tell (a scan with no text, a sheet
+    of part numbers). The answer can be a language outside LANGUAGES: a Korean
+    document is labelled 'ko' even though Korean is not a target yet, because
+    the label says what the document is, not what we support.
+
+    py3langid (BSD-3, 4.5 MB, model inside the package, no network) over
+    lingua (Apache-2.0, 96 MB): both named all 24 benchmark documents right;
+    page by page py3langid got 98.3%, lingua 99.5%, and every miss of either
+    was a wiring diagram or a parts table with no sentences on it.
+    """
+    sample = (text or "")[:DETECT_SAMPLE_CHARS]
+    if sum(ch.isalpha() for ch in sample) < DETECT_MIN_LETTERS:
+        return None
+    import py3langid  # loads its model on first use
+
+    code, _ = py3langid.classify(sample)
+    return None if code in ("zxx", "und") else code
 
 
 def table() -> str:

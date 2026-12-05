@@ -254,6 +254,10 @@ class File(Base):
         index=True
     )
     file_size_bytes = Column(Integer, nullable=True)  # Size of the original source file in bytes
+    # ISO 639-1 code of the language the document is written in, detected from
+    # its text at ingest (core/languages.detect_language). NULL: not detected
+    # yet, or too little prose to tell.
+    language = Column(String(8), nullable=True)
 
     # The document that replaced this one. Set on the OLD file, pointing
     # forward. Retrieval has already joined `files` for every candidate chunk,

@@ -879,6 +879,38 @@ class AsyncFileRepository(AsyncBaseRepository):
                 logger.error(f"Error updating file {file_id} type: {e}", exc_info=True)
                 return False
 
+    async def detect_and_store_language(self, file_id: int) -> Optional[str]:
+        """Detect the language of a stored document and record it on files.language.
+
+        Reads the document's own extracted text (segments, in page order), so
+        it works the same for every processor and for documents ingested
+        before detection existed. Returns the ISO 639-1 code, or None when
+        there is too little prose to tell (the column is then left NULL).
+        """
+        from ..core.languages import DETECT_SAMPLE_CHARS, detect_language
+
+        async with self.get_async_session() as session:
+            rows = await session.execute(
+                select(SegmentORM.content)
+                .where(SegmentORM.file_id == file_id)
+                .order_by(SegmentORM.page_number, SegmentORM.id)
+            )
+            parts, size = [], 0
+            for (content,) in rows:
+                if not content:
+                    continue
+                parts.append(content)
+                size += len(content)
+                if size >= DETECT_SAMPLE_CHARS:
+                    break
+            code = await asyncio.to_thread(detect_language, "\n".join(parts))
+            if code:
+                file_orm = await session.get(FileORM, file_id)
+                if file_orm is not None:
+                    file_orm.language = code
+                    await session.commit()
+            return code
+
     async def update_file_status(self, file_id: int, status: str) -> bool:
         """Update the processing status of a file.
 

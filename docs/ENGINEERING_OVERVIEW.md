@@ -260,9 +260,36 @@ Search is not per person and cannot be: meaning search already works across
 languages (the default embedding, Qwen3, is multilingual), and exact-word search
 is built over the documents with Postgres `'english'`, so a per-person search
 language would mismatch the index and match nothing. Making exact-word search
-handle documents in other languages means detecting each document's language at
-ingest and indexing it accordingly; not built, and it needs measuring.
-Document upload still receives a `language` that does nothing to extraction.
+handle documents in other languages means indexing each document with its own
+language's rules; not built, and it needs measuring. The first half exists:
+each document's language is detected at ingest (below).
+
+**Document language detection** (2026-12-05). Uploads used to send
+`language=english` for every file, whatever it held, and nothing downstream
+read it: the route took it, the worker passed it on, the reader ignored it.
+That chain is gone. After a document's text is stored, ingest reads the first
+20,000 characters of it back (segments, page order, so every reader is covered
+the same way) and records the ISO 639-1 code in `files.language`
+(`file_repo.detect_and_store_language`, `core/languages.detect_language`).
+NULL means too little prose to tell (a scan with no text, a parts sheet), not
+English. A failure to detect logs and never fails the document. The upload
+response carries `language`. Documents ingested before this have NULL until
+`python -m api.scripts.detect_languages` labels them from their stored text.
+
+Detector chosen by measurement on our documents: the 24 benchmark PDFs (HVAC,
+small-business, and the multilingual set in eleven languages, 1,343 pages).
+
+| detector | documents right | single pages right | size |
+|---|---|---|---|
+| py3langid 0.4.0 (BSD-3) | 24/24 | 98.3% | 4.5 MB |
+| lingua 2.1.1, low accuracy (Apache-2.0) | 24/24 | 99.5% | 96 MB |
+| lingua 2.1.1, high accuracy | 24/24 | 99.5% | 96 MB, 1 GB in memory |
+
+Every single-page miss, for either, was a wiring diagram or parts table with no
+sentences. py3langid, because the job is one label per document and it does
+that as well at a twentieth the size. If labels ever go per page or per chunk,
+lingua is the measured better choice. All 18 processed dev documents (PDF, Word,
+Markdown, plain text) came back `en`.
 
 **Multilingual from day one** (Osas, 2026-12-05): translation and other
 languages are part of the product, not a later add-on. Local: OCR, embedding,
@@ -332,7 +359,7 @@ in the workspace. Update the registry and this table together.
 | answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |
 | translation | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | transcription (Whisper large-v3-turbo, MIT, ~99 languages) | ~ not installed | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
-| language detection | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| language detection (py3langid, BSD-3) | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ~ | ~ |
 | interface | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 
 - Postgres turns a whole Chinese sentence into one token

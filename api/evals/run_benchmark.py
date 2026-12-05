@@ -205,7 +205,7 @@ class Client:
             r = requests.post(
                 f"{self.base}/api/v1/files",
                 headers=self.headers,
-                params={"workspace_id": self.workspace_id, "language": "English"},
+                params={"workspace_id": self.workspace_id},
                 files={"files": (path.name, fh, "application/pdf")},
                 timeout=300,
             )

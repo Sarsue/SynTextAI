@@ -581,11 +581,12 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                     // document filed it somewhere else: it never appeared in
                     // the list, which filters by this same id, and it was
                     // stored under the wrong workspace's folder.
+                    // No language: the server detects it from the text.
                     const uploadWorkspaceParam = currentWorkspaceId != null
-                        ? `&workspace_id=${encodeURIComponent(currentWorkspaceId)}`
+                        ? `?workspace_id=${encodeURIComponent(currentWorkspaceId)}`
                         : '';
                     const fileDataResponse = await callApiWithToken(
-                        `api/v1/files?language=english${uploadWorkspaceParam}`,
+                        `api/v1/files${uploadWorkspaceParam}`,
                         'POST',
                         formData
                     );

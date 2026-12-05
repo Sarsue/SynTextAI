@@ -38,6 +38,8 @@ class FileResponse(BaseModel):
     user_id: Optional[int] = None
     file_type: Optional[str] = None
     processing_status: Optional[str] = None
+    # ISO 639-1, detected at ingest; None until then.
+    language: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -110,7 +112,6 @@ async def check_can_read_workspace(workspace_id: int, user_id: int, store: Repos
 @limiter.limit(UPLOAD_RATE_LIMIT)
 async def save_file(
     request: Request,
-    language: str = Query(default="English"),
     comprehension_level: str = Query(default="Beginner"),
     workspace_id: Optional[int] = Query(None, description="Workspace ID to add file to"),
     files: Optional[List[UploadFile]] = FastAPIFile(None),
@@ -245,7 +246,6 @@ async def save_file(
                         "workspace_id": int(actual_workspace_id) if actual_workspace_id is not None else None,
                         "filename": file.filename,
                         "file_url": document_url,
-                        "language": language,
                         "comprehension_level": comprehension_level,
                         # Lets the worker classify this as a heavy or light
                         # ingest without an extra DB round trip.
