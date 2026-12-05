@@ -292,10 +292,11 @@ with `sudo bash`, never `curl | sudo bash`, which leaves its questions unable to
 read the keyboard. Claude's own shell cannot reach the home network (macOS
 local network permission); it drives the server through the Terminal panel.
 
-The DigitalOcean droplet (138.197.131.216, `/home/root/app`, alias `droplet`)
-and its managed database still run as the fallback until about 2026-12-12:
-re-adding the `A @ 138.197.131.216` record in Cloudflare switches back. The
-GitHub Actions deploy still targets it on `master` pushes.
+The DigitalOcean droplet and its managed database were retired on 2026-12-05.
+Its final backup is on the server as `backups/digitalocean-final-20261205.tar.gz`
+(named outside the `syntext-backup-*` pattern, so rotation never removes it).
+The "Deploy SynTextAI" GitHub workflow targeted the droplet: disable it in
+GitHub's Actions tab (this machine's token cannot edit workflow files).
 
 ## Search engine boundary
 
@@ -343,9 +344,8 @@ Per-document language for exact-word search belongs inside each engine.
 ## Ship
 
 `develop` for all work; a `master` push deploys. The home server picks it up
-within 5 minutes (`backups/update.log` on the server says what happened); the
-"Deploy SynTextAI" workflow still deploys the old droplet too until it is
-retired. Confirm the live bundle changed.
+within 5 minutes (`backups/update.log` on the server says what happened).
+Confirm the live bundle changed.
 
 **Release gate** (`api/evals/release_gate.py`, `.githooks/pre-push`; per clone
 `git config core.hooksPath .githooks`): a `master` push changing the answer path
