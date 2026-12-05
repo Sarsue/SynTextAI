@@ -304,6 +304,46 @@ character F1 / share of numbers back):
 - Checking the yardstick: the Korean text layer is NFC syllables, no jamo or
   private-use codes, so the low score is the OCR, not the reference.
 
+**Language coverage by component** (audited 2026-12-05). A language is
+supported only when every row covers it. ✓ measured or shipped, ~ claimed by
+the package but not measured here, ✗ missing.
+
+The code holds the same facts in `api/core/languages.py`: one entry per
+language, each component's route (e.g. `postgres:french`, `rapidocr:cyrillic`)
+and the evidence. `SUPPORTED` is English only; `TARGET` is en fr es pt de it nl
+zh ru vi. `api/tests/test_language_coverage.py` fails the build when a
+`SUPPORTED` language has any component not ready or has no questions in
+`multilingual_benchmark.yaml`, when a route names a Postgres config or RapidOCR
+language the installed versions lack, or when a ready Tesseract route's
+language pack is not in the image. Checked 2026-12-05: adding German to
+`SUPPORTED` fails two tests. `python -m api.core.languages` prints the table.
+The benchmark has no Portuguese, German, Italian or Dutch questions yet; they
+are needed before those languages can move to `SUPPORTED`. Update the registry
+and this table together.
+
+| component (package, licence) | en fr es pt de it nl | vi | zh | ja | ko | ru | ar | hi |
+|---|---|---|---|---|---|---|---|---|
+| born-digital text (pypdfium2) | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ~ RTL order | ~ |
+| scan OCR today (Tesseract, eng pack only) | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| scan OCR, RapidOCR (Apache-2.0) | ✓ default | ~ (Tesseract vie better) | ✓ | ~ default | ✗ open | ✓ cyrillic model | ~ arabic model | ~ devanagari model |
+| chunk tokenizer, embeddings (Qwen3-Embedding-0.6B, Apache-2.0, "100+ languages") | ~ | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
+| exact-word search (Postgres 16 text search) | ✓ config exists, unused (all docs indexed 'english') | simple | ✗ no word split | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
+| answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |
+| translation | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| transcription (Whisper large-v3-turbo, MIT, ~99 languages) | ~ not installed | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
+| language detection | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| interface | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+- Postgres turns a whole Chinese sentence into one token
+  (`to_tsvector('simple', '2026年社会安全税的工资基数是多少')` is one lexeme), so
+  exact-word search can never match inside Chinese, Japanese or Thai text;
+  Korean splits on spaces but keeps particles ("납세자는"), so "납세자" misses.
+- Translation licences: NLLB-200 (the usual "600M offline translator") is
+  CC-BY-NC 4.0, non-commercial: not shippable. MADLAD-400-3B-MT is Apache-2.0
+  (400+ languages). The cloud answer model can also translate. Unmeasured.
+- Whisper turbo is large-v3 with 4 decoder layers instead of 32; per-language
+  error rates are published for large-v3 only.
+
 ### No billing, no hosting
 
 Automated onboarding and billing (Stripe Checkout, an /activate page, webhooks)

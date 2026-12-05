@@ -1,0 +1,209 @@
+"""Which languages SyntextAI supports, and what covers each one, in one place.
+
+WHY THIS EXISTS
+
+SyntextAI is multilingual from day one (Osas, 2026-12-05). A language is only
+supported when EVERY part of the pipeline that touches text covers it: reading
+a born-digital PDF, OCR of a scan, the embedding model, exact-word search, the
+answer model, translation, telling which language a document is in, and the
+interface. One part missing and the language is broken for somebody, quietly:
+audited 2026-12-05, production OCR'd scans with English only (Chinese came back
+21% right), and indexed every document with Postgres's English word rules.
+
+So each language below records, per component, what serves it and how we know.
+api/tests/test_language_coverage.py fails the build when:
+
+- a language in SUPPORTED has any component not READY;
+- a route names something that does not exist: a Postgres text search config
+  or RapidOCR language that the installed version lacks, or (for a READY route)
+  a Tesseract language pack not installed in the image;
+- a language in SUPPORTED has no questions in evals/multilingual_benchmark.yaml.
+
+Adding a language means filling every column with something real. A package's
+own claim ("100+ languages") is CLAIMED, not READY: READY means we measured it
+on our data or it is the code path production runs and has been measured.
+
+This is about documents and questions. The Settings menu of answer languages
+(core/answer_language.py) is a separate, wider claim about what the answer
+model can write; every SUPPORTED language must be in it.
+
+    python -m api.core.languages      # print the coverage table
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
+
+READY = "ready"      # production does it, and we measured it
+CLAIMED = "claimed"  # the package says so, or measured but not wired in
+MISSING = "missing"  # nothing does it
+
+COMPONENTS = (
+    "text",            # born-digital PDF text (pypdfium2 under Docling)
+    "ocr",             # scanned pages
+    "embeddings",      # meaning search (Qwen3-Embedding-0.6B)
+    "keyword_search",  # exact-word search (Postgres text search config)
+    "answers",         # the answer model writing in it
+    "translation",     # to and from English
+    "detection",       # knowing a document is in it
+    "interface",       # menus and buttons
+)
+
+# Postgres 16 built-in text search configs (`select cfgname from pg_ts_config`
+# on the dev database, 2026-12-05). Chinese, Japanese, Korean, Thai and
+# Vietnamese have none: Postgres keeps a whole Chinese sentence as one token.
+POSTGRES_CONFIGS = frozenset({
+    "arabic", "armenian", "basque", "catalan", "danish", "dutch", "english",
+    "finnish", "french", "german", "greek", "hindi", "hungarian", "indonesian",
+    "irish", "italian", "lithuanian", "nepali", "norwegian", "portuguese",
+    "romanian", "russian", "serbian", "simple", "spanish", "swedish", "tamil",
+    "turkish", "yiddish",
+})
+
+
+@dataclass(frozen=True)
+class Coverage:
+    status: str
+    route: Optional[str] = None  # what serves it, e.g. "postgres:french", "rapidocr:cyrillic"
+    evidence: str = ""           # the measurement, or why it is not ready
+
+
+def _c(status, route=None, evidence=""):
+    return Coverage(status, route, evidence)
+
+
+@dataclass(frozen=True)
+class Language:
+    code: str   # ISO 639-1, as the benchmarks' `language` field
+    name: str   # as core/answer_language.SUPPORTED_LANGUAGES spells it
+    text: Coverage
+    ocr: Coverage
+    embeddings: Coverage
+    keyword_search: Coverage
+    answers: Coverage
+    translation: Coverage
+    detection: Coverage
+    interface: Coverage
+
+    def gaps(self) -> List[str]:
+        return [c for c in COMPONENTS if getattr(self, c).status != READY]
+
+
+# Shared facts, so one measurement is stated once.
+_QWEN3 = _c(CLAIMED, "qwen3-embedding:0.6b", "model card: 100+ languages; multilingual_benchmark pending")
+_NO_TRANSLATION = _c(MISSING, None, "nothing translates yet; NLLB-200 is CC-BY-NC (unshippable), MADLAD-400-3B is Apache-2.0, unmeasured")
+_NO_DETECTION = _c(MISSING, None, "nothing detects a document's language yet")
+_NO_INTERFACE = _c(MISSING, None, "interface strings are English only")
+_TEXT_CLAIMED = _c(CLAIMED, "pypdfium2", "Unicode text layer; multilingual_benchmark pending")
+_OCR_LATIN = _c(CLAIMED, "rapidocr:default", "exp5 2026-12-05: 0.97-1.00 char F1 on clean and poor scans; production still runs tesseract:eng")
+_MMMLU = "gpt-oss-120b model card: MMMLU (14 languages) average 81.3; not measured on our set"
+
+LANGUAGES: Dict[str, Language] = {l.code: l for l in (
+    Language(
+        "en", "English",
+        text=_c(READY, "pypdfium2", "HVAC and citation benchmarks"),
+        ocr=_c(READY, "tesseract:eng", "exp1 2026-12-05: 0.82 word F1 clean; 0.49 poor (rapidocr:default 0.81 poor)"),
+        embeddings=_c(READY, "qwen3-embedding:0.6b", "retrieval_check HVAC 17/20, citation 18/27, local = cloud vectors"),
+        keyword_search=_c(READY, "postgres:english", "every document is indexed 'english'"),
+        answers=_c(READY, "gpt-oss-120b", "citation and HVAC answer benchmarks"),
+        translation=_c(READY, None, "the base language: nothing to translate"),
+        detection=_c(READY, None, "the only supported language: every document is read as English"),
+        interface=_c(READY, None, "interface strings are English"),
+    ),
+    Language(
+        "fr", "French", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:french", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "es", "Spanish", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:spanish", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "pt", "Portuguese", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:portuguese", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "de", "German", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:german", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "it", "Italian", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:italian", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "nl", "Dutch", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:dutch", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "vi", "Vietnamese", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "tesseract:vie", "exp5: tesseract vie 0.95-0.99, rapidocr:default 0.78-0.90; vie pack not installed"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:simple", "no Vietnamese config; 'simple' splits on spaces, unmeasured"),
+        answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "zh", "Chinese", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "rapidocr:default", "exp5: 1.00 clean, 0.99 poor (tesseract:eng 0.21)"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, None, "Postgres has no word splitting for Chinese: a sentence is one token"),
+        answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+    Language(
+        "ru", "Russian", text=_TEXT_CLAIMED,
+        ocr=_c(CLAIMED, "rapidocr:cyrillic", "exp5b: PP-OCRv5 mobile, detection side 2400: 0.96 recall, 1.00 precision"),
+        embeddings=_QWEN3,
+        keyword_search=_c(MISSING, "postgres:russian", "config exists; documents are indexed 'english'"),
+        answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
+        translation=_NO_TRANSLATION, detection=_NO_DETECTION, interface=_NO_INTERFACE,
+    ),
+)}
+
+# Every component READY. Grows only as gaps close and are measured.
+SUPPORTED: Tuple[str, ...] = ("en",)
+
+# Agreed day-one target (2026-12-05). Japanese, Korean, Arabic and Hindi follow
+# once their gaps (word splitting, Korean OCR, untested OCR models) are fixed.
+TARGET: Tuple[str, ...] = ("en", "fr", "es", "pt", "de", "it", "nl", "zh", "ru", "vi")
+
+
+def table() -> str:
+    mark = {READY: "✓", CLAIMED: "~", MISSING: "✗"}
+    rows = [f"{'':12}" + "".join(f"{c[:10]:>12}" for c in COMPONENTS)]
+    for code in TARGET:
+        l = LANGUAGES[code]
+        rows.append(f"{l.name:12}" + "".join(f"{mark[getattr(l, c).status]:>12}" for c in COMPONENTS))
+    rows.append(f"supported now: {', '.join(LANGUAGES[c].name for c in SUPPORTED)}")
+    return "\n".join(rows)
+
+
+if __name__ == "__main__":
+    print(table())
+    for code in TARGET:
+        l = LANGUAGES[code]
+        if l.gaps():
+            print(f"\n{l.name}:")
+            for c in l.gaps():
+                cov = getattr(l, c)
+                print(f"  {c:15} {cov.status:8} {cov.route or '-':20} {cov.evidence}")
