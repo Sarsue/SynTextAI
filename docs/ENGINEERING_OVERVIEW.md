@@ -62,6 +62,28 @@ per model, on its run (`agent_runs.result.cost`). gpt-oss-20b: about $0.90
 per 1,000 questions. Sonnet 5 on every agent measured better (22/27 citations
 against 15-16/27) but costs about 50 times more, so it is not used.
 
+**Local models on the home server's GPU** (measured 2026-12-05, GTX 1060 Max-Q
+6 GB, driver 580, Ollama 0.40 with its CUDA 12 runner; Pascal is compute 6.1,
+which CUDA 13 dropped, so driver 580 is the last). Script ran inside the app
+container against an Ollama container on the same network:
+
+- `qwen3-embedding:0.6b`: 29 passages of ~220 words in 3.0 s (9.8 a second), one
+  question in 14 ms, 1024 dims. Against DeepInfra's `Qwen/Qwen3-Embedding-0.6B`
+  on the same 8 passages: cosine 0.9989 at worst, 0.9992 on average, and the
+  same ranking of all 8 for a question. The local copy is a drop-in: no
+  re-embedding needed to switch, and none to switch back.
+- `qwen3:4b` (Q4): a question with 6,902 tokens of passages took 21 s to read
+  (322 tokens a second) and wrote at 12 tokens a second, 56 s for 400 tokens.
+  With thinking on, 400 tokens went entirely to thinking and no answer came
+  out. Loaded next to the embedder (1.7 GB at 8K context) it ran 13% on the CPU,
+  which costs some of that speed; alone it would fit on the card.
+- Both loaded: 5.0 of 6 GB, GPU at 80 C under load.
+
+So: local embeddings are equal to the cloud ones and cost nothing; local answers
+are not viable for the multi-agent path, which makes several calls a question
+(minutes a question, before any quality comparison). gpt-oss-20b (~13 GB) and
+120b do not fit. Answers stay on the cloud provider.
+
 ## Where things live
 
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
