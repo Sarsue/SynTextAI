@@ -1,7 +1,7 @@
 # The multilingual benchmark.
 #
 # SyntextAI is multilingual from day one (Osas, 2026-12-05). This set says
-# whether that is true: documents and questions in seven languages, including
+# whether that is true: documents and questions in eleven languages, including
 # questions asked in one language about a document written in another.
 #
 # WHAT IT MEASURES
@@ -15,7 +15,7 @@
 #                     a miss there means "found it, in the wrong language",
 #                     not "lost it". Read those apart from the rest.
 #
-# THE CORPUS (upload all nine into one workspace; born-digital, official,
+# THE CORPUS (upload all thirteen into one workspace; born-digital, official,
 # public, so runs are reproducible)
 #
 #   irs_p15.pdf               59pp  English  Pub 15 (Circular E), 2026
@@ -29,6 +29,10 @@
 #   irs_p1vie.pdf             2pp each  Your Rights as a Taxpayer in English,
 #     Spanish, Simplified Chinese, Korean, Russian, Vietnamese
 #     https://www.irs.gov/pub/irs-pdf/p1<suffix>.pdf
+#   eu_gdpr_pt.pdf, eu_gdpr_de.pdf, eu_gdpr_it.pdf, eu_gdpr_nl.pdf
+#                             88pp each  GDPR, Regulation (EU) 2016/679, in
+#     Portuguese, German, Italian, Dutch (no English version, on purpose)
+#     https://eur-lex.europa.eu/legal-content/<PT|DE|IT|NL>/TXT/PDF/?uri=CELEX:32016R0679
 #
 # The English CRA guide (Rv4-42-2023-eng.pdf, 86pp) is deliberately NOT in the
 # workspace: every French-guide fact then exists only in French, so an English
@@ -361,3 +365,195 @@ questions:
       - file: "irs_p1vie.pdf"
         pages: [1]
     must_include: ["đại diện"]
+
+  #
+  # ---------- Portuguese, German, Italian, Dutch: the GDPR in four languages ----------
+  #
+  # Regulation (EU) 2016/679 from EUR-Lex, one PDF per language, 88pp each.
+  # The four versions are paginated identically: Article 8 (a child's consent,
+  # 16) is p37, Article 33 (breach notice, 72 hours) p52 with recital 85 on p17,
+  # Article 83(5) (fines, 20 000 000 EUR or 4 %) p83. p82 has the lower tier,
+  # 10 000 000 EUR or 2 %, which an answer may mention beside the higher one.
+  # Each question cites only its own language's version: a preference test,
+  # like the Pub 1 group above.
+  #
+  - id: 28
+    language: pt
+    doc_language: pt
+    question: "em quanto tempo tenho de notificar uma violação de dados pessoais à autoridade de controlo?"
+    citations:
+      - file: "eu_gdpr_pt.pdf"
+        pages: [52, 17]
+    must_include: ["72"]
+
+  - id: 29
+    language: pt
+    doc_language: pt
+    question: "qual é o valor máximo da coima por violar o RGPD?"
+    citations:
+      - file: "eu_gdpr_pt.pdf"
+        pages: [83]
+    must_include: ["20", "4"]
+
+  - id: 30
+    language: pt
+    doc_language: pt
+    question: "a partir de que idade uma criança pode dar consentimento para o tratamento dos seus dados?"
+    citations:
+      - file: "eu_gdpr_pt.pdf"
+        pages: [37]
+    must_include: ["16"]
+
+  - id: 31
+    language: de
+    doc_language: de
+    question: "innerhalb welcher Frist muss eine Datenschutzverletzung der Aufsichtsbehörde gemeldet werden?"
+    citations:
+      - file: "eu_gdpr_de.pdf"
+        pages: [52, 17]
+    must_include: ["72"]
+
+  - id: 32
+    language: de
+    doc_language: de
+    question: "wie hoch ist die maximale Geldbuße bei einem Verstoß gegen die DSGVO?"
+    citations:
+      - file: "eu_gdpr_de.pdf"
+        pages: [83]
+    must_include: ["20", "4"]
+
+  - id: 33
+    language: de
+    doc_language: de
+    question: "ab welchem Alter darf ein Kind selbst in die Verarbeitung seiner Daten einwilligen?"
+    citations:
+      - file: "eu_gdpr_de.pdf"
+        pages: [37]
+    must_include: ["16"]
+    notes: "The German text writes the age as a word: « das sechzehnte Lebensjahr vollendet hat »."
+
+  - id: 34
+    language: it
+    doc_language: it
+    question: "entro quanto tempo devo notificare una violazione dei dati personali all'autorità di controllo?"
+    citations:
+      - file: "eu_gdpr_it.pdf"
+        pages: [52, 17]
+    must_include: ["72"]
+
+  - id: 35
+    language: it
+    doc_language: it
+    question: "qual è la sanzione massima per una violazione del GDPR?"
+    citations:
+      - file: "eu_gdpr_it.pdf"
+        pages: [83]
+    must_include: ["20", "4"]
+
+  - id: 36
+    language: it
+    doc_language: it
+    question: "a che età un minore può dare il consenso al trattamento dei propri dati?"
+    citations:
+      - file: "eu_gdpr_it.pdf"
+        pages: [37]
+    must_include: ["16"]
+
+  - id: 37
+    language: nl
+    doc_language: nl
+    question: "binnen hoeveel tijd moet ik een datalek melden bij de toezichthoudende autoriteit?"
+    citations:
+      - file: "eu_gdpr_nl.pdf"
+        pages: [52, 17]
+    must_include: ["72"]
+
+  - id: 38
+    language: nl
+    doc_language: nl
+    question: "wat is de maximale boete voor een overtreding van de AVG?"
+    citations:
+      - file: "eu_gdpr_nl.pdf"
+        pages: [83]
+    must_include: ["20", "4"]
+
+  - id: 39
+    language: nl
+    doc_language: nl
+    question: "vanaf welke leeftijd mag een kind zelf toestemming geven voor de verwerking van zijn gegevens?"
+    citations:
+      - file: "eu_gdpr_nl.pdf"
+        pages: [37]
+    must_include: ["16"]
+
+  #
+  # ---------- Portuguese, German, Italian, Dutch questions, other languages' documents ----------
+  #
+  # must_include avoids digit grouping: Italian, German and Dutch answers may
+  # write 184.500 where the document has 184,500.
+  #
+  - id: 40
+    language: pt
+    doc_language: en, es
+    question: "qual é a taxa do imposto FUTA nos Estados Unidos?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [44]
+      - file: "irs_p15sp.pdf"
+        pages: [56]
+    must_include: ["6"]
+
+  - id: 41
+    language: de
+    doc_language: en, es
+    question: "wie viel Prozent muss ich bei einem Bonus an einen Mitarbeiter in den USA einbehalten?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 21, 24]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 27, 31]
+    must_include: ["22"]
+
+  - id: 42
+    language: it
+    doc_language: en, es
+    question: "qual è il tetto salariale della social security per il 2026?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 29]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 38]
+    must_include: ["184"]
+
+  - id: 43
+    language: nl
+    doc_language: fr
+    question: "hoe lang heb ik om een input tax credit voor de GST/HST aan te vragen?"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [42]
+    must_include: ["vier"]
+    notes: "« vous avez quatre ans pour demander un CTI »; the answer is in Dutch, so four is « vier »."
+
+  #
+  # ---------- English question, GDPR only in other languages ----------
+  #
+  - id: 44
+    language: en
+    doc_language: pt, de, it, nl
+    question: "what is the maximum fine under the gdpr"
+    any_citation: true
+    citations:
+      - file: "eu_gdpr_pt.pdf"
+        pages: [83]
+      - file: "eu_gdpr_de.pdf"
+        pages: [83]
+      - file: "eu_gdpr_it.pdf"
+        pages: [83]
+      - file: "eu_gdpr_nl.pdf"
+        pages: [83]
+    must_include: ["20", "4%"]
+    notes: "No English GDPR in the workspace: any version found has crossed languages."

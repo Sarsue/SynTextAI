@@ -317,9 +317,10 @@ zh ru vi. `api/tests/test_language_coverage.py` fails the build when a
 language the installed versions lack, or when a ready Tesseract route's
 language pack is not in the image. Checked 2026-12-05: adding German to
 `SUPPORTED` fails two tests. `python -m api.core.languages` prints the table.
-The benchmark has no Portuguese, German, Italian or Dutch questions yet; they
-are needed before those languages can move to `SUPPORTED`. Update the registry
-and this table together.
+The benchmark asks questions in all ten target languages (44 questions);
+Portuguese, German, Italian and Dutch use the GDPR from EUR-Lex, one PDF per
+language with identical pagination, and there is deliberately no English GDPR
+in the workspace. Update the registry and this table together.
 
 | component (package, licence) | en fr es pt de it nl | vi | zh | ja | ko | ru | ar | hi |
 |---|---|---|---|---|---|---|---|---|
