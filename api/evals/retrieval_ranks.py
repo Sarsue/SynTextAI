@@ -73,7 +73,7 @@ WHERE f.workspace_id=:w ORDER BY c.embedding <=> CAST(:emb AS vector) LIMIT :poo
 # As hybrid_search's text arm: each chunk matched by its own language's rules.
 TXT = """
 WITH q AS (SELECT cfg::regconfig AS cfg,
-                  REPLACE(plainto_tsquery(cfg::regconfig, :kw)::text,' & ',' | ')::tsquery AS kw
+                  REPLACE(plainto_tsquery(cfg::regconfig, public.cjk_pairs(:kw))::text,' & ',' | ')::tsquery AS kw
            FROM unnest(CAST(:configs AS text[])) AS cfg)
 SELECT c.id, s.page_number, f.file_name,
        ROW_NUMBER() OVER (ORDER BY ts_rank_cd(c.tsv, q.kw, 32) DESC) AS rank

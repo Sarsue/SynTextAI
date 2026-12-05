@@ -148,7 +148,10 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     WITH kw AS (
                       SELECT cfg::regconfig AS cfg,
                              REPLACE(
-                               plainto_tsquery(cfg::regconfig, :keywords)::text, ' & ', ' | '
+                               -- cjk_pairs: Chinese split into two-character
+                               -- pairs, as the index is (migration
+                               -- 20261205_cjk_pairs); other text unchanged.
+                               plainto_tsquery(cfg::regconfig, public.cjk_pairs(:keywords))::text, ' & ', ' | '
                              )::tsquery AS kw
                       FROM unnest(CAST(:configs AS text[])) AS cfg
                     ),

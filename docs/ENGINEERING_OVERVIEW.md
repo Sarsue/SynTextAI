@@ -323,8 +323,37 @@ workspaces are unchanged by construction: on the small-business workspace the
 keyword arm returned identical chunks in identical order for 31/31 questions,
 and hybrid search took 62 ms. Not yet measured: the fused result on ingested
 chunks (`retrieval_check` on the multilingual workspace), pending its ingest.
-Chinese still has no word splitting (`simple` keeps a sentence as one token);
-Vietnamese and Korean use `simple` too.
+Vietnamese and Korean use `simple` (split on spaces; Korean keeps its
+particles attached).
+
+**Chinese word splitting** (2026-12-05). Chinese writes no spaces, so `simple`
+kept a whole sentence as one token and keyword search never matched inside
+Chinese. `public.cjk_pairs(text)` (migration `20261205_cjk_pairs`) rewrites
+each run of Han characters as overlapping two-character pairs (社会安全税 →
+社会 会安 安全 全税), after rejoining Han characters a line break split (PDF
+text breaks words at line ends: 金 / 额). Text without Han characters comes
+back unchanged. `chunks.tsv` is generated through it and search passes the
+question through it, so both sides split alike. Traditional and Simplified
+characters differ, so each matches only its own edition.
+
+Measured on the keyword arm alone, the 9 benchmark questions with Chinese on
+either side (seven added for this: Pub 17 in Simplified and Traditional, Pub
+519 in Simplified), answer page in the top 10:
+
+| splitting | Chinese questions, top 10 | all 51, top 10 |
+|---|---|---|
+| none (whole sentence one token) | 1/9 | 29/51 |
+| jieba dictionary, MIT, 55 MB | 5/9 | 33/51 |
+| two-character pairs | 7/9 | 35/51 |
+| pairs plus single characters | 7/9 | 35/51 |
+
+Pairs: no dictionary, no Python at index time, nothing new to install. Single
+characters added nothing. Every non-Chinese question ranked identically, and
+on the small-business workspace the keyword arm is identical for 31/31
+questions after the reindex (hybrid search 36 ms). The two misses are q18, a
+Chinese question about an English page (meaning search's job), and q45 (tips,
+rank 17). Japanese kanji are paired too, kana left as is; unmeasured. Hangul is
+not paired.
 
 **Multilingual from day one** (Osas, 2026-12-05): translation and other
 languages are part of the product, not a later add-on. Local: OCR, embedding,
@@ -390,7 +419,7 @@ in the workspace. Update the registry and this table together.
 | scan OCR today (Tesseract, eng pack only) | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | scan OCR, RapidOCR (Apache-2.0) | ✓ default | ~ (Tesseract vie better) | ✓ | ~ default | ✗ open | ✓ cyrillic model | ~ arabic model | ~ devanagari model |
 | chunk tokenizer, embeddings (Qwen3-Embedding-0.6B, Apache-2.0, "100+ languages") | ~ | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
-| exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✗ no word split | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
+| exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✓ two-character pairs, measured | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
 | answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |
 | translation | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | transcription (Whisper large-v3-turbo, MIT, ~99 languages) | ~ not installed | ~ | ~ | ~ | ~ | ~ | ~ | ~ |

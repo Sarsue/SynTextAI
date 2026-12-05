@@ -167,7 +167,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "zh", "Chinese", text=_TEXT_CLAIMED,
         ocr=_c(CLAIMED, "rapidocr:default", "exp5: 1.00 clean, 0.99 poor (tesseract:eng 0.21)"),
         embeddings=_QWEN3,
-        keyword_search=_c(MISSING, None, "Postgres has no word splitting for Chinese: a sentence is one token"),
+        keyword_search=_c(READY, "postgres:simple", "split into two-character pairs (public.cjk_pairs); 2026-12-05 keyword arm, 9 questions with Chinese either side: answer page in top 10 for 7, was 1 (jieba 5)"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
         translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
     ),

@@ -15,7 +15,7 @@
 #                     a miss there means "found it, in the wrong language",
 #                     not "lost it". Read those apart from the rest.
 #
-# THE CORPUS (upload all thirteen into one workspace; born-digital, official,
+# THE CORPUS (upload all sixteen into one workspace; born-digital, official,
 # public, so runs are reproducible)
 #
 #   irs_p15.pdf               59pp  English  Pub 15 (Circular E), 2026
@@ -33,6 +33,11 @@
 #                             88pp each  GDPR, Regulation (EU) 2016/679, in
 #     Portuguese, German, Italian, Dutch (no English version, on purpose)
 #     https://eur-lex.europa.eu/legal-content/<PT|DE|IT|NL>/TXT/PDF/?uri=CELEX:32016R0679
+#   irs_p17zhs.pdf, irs_p17zht.pdf  116pp each  Pub 17 (2025), Your Federal
+#     Income Tax, Simplified and Traditional Chinese (no English Pub 17)
+#     https://www.irs.gov/pub/irs-pdf/p17zhs.pdf, .../p17zht.pdf
+#   irs_p519zhs.pdf           49pp  Pub 519 (2025), U.S. Tax Guide for Aliens,
+#     Simplified Chinese  https://www.irs.gov/pub/irs-pdf/p519zhs.pdf
 #
 # The English CRA guide (Rv4-42-2023-eng.pdf, 86pp) is deliberately NOT in the
 # workspace: every French-guide fact then exists only in French, so an English
@@ -557,3 +562,83 @@ questions:
         pages: [83]
     must_include: ["20", "4%"]
     notes: "No English GDPR in the workspace: any version found has crossed languages."
+
+  #
+  # ---------- Chinese questions, Chinese documents ----------
+  #
+  # IRS Pub 17 (tax year 2025) in Simplified and Traditional Chinese, and Pub
+  # 519 in Simplified. Chinese writes no spaces between words, so exact-word
+  # search needs the text split into words first; these say whether it is.
+  # The questions avoid the documents' exact phrasing where a person would
+  # (住多少天 for 居住测试, 税务居民 for 税法定义的居民), and Simplified
+  # questions cite only the Simplified edition: a preference test again.
+  # p3 of Pub 17 is "What's new" and repeats most of these facts.
+  #
+  - id: 45
+    language: zh
+    doc_language: zh
+    question: "我收到的小费可以免税吗？最多能扣除多少？"
+    citations:
+      - file: "irs_p17zhs.pdf"
+        pages: [63, 3]
+    must_include: ["25,000"]
+
+  - id: 46
+    language: zh
+    doc_language: zh
+    question: "加班费免税的扣除上限是多少？"
+    citations:
+      - file: "irs_p17zhs.pdf"
+        pages: [62, 3]
+    must_include: ["12,500"]
+
+  - id: 47
+    language: zh
+    doc_language: zh
+    question: "开车办公每英里可以按多少钱扣除？"
+    citations:
+      - file: "irs_p17zhs.pdf"
+        pages: [81, 3]
+    must_include: ["70"]
+
+  - id: 48
+    language: zh
+    doc_language: zh
+    question: "单身申报人的标准扣除额是多少？"
+    citations:
+      - file: "irs_p17zhs.pdf"
+        pages: [3, 76, 77]
+    must_include: ["15,750"]
+
+  - id: 49
+    language: zh
+    doc_language: zh
+    question: "外国人在美国住多少天才算税务居民？"
+    citations:
+      - file: "irs_p519zhs.pdf"
+        pages: [3, 4]
+    must_include: ["183"]
+    notes: "Pub 519 (zh-s) p3: 实际居住测试, 31 days in the year and 183 over three years."
+
+  - id: 50
+    language: zh
+    doc_language: zh
+    question: "單身申報人的標準扣除額是多少？"
+    citations:
+      - file: "irs_p17zht.pdf"
+        pages: [3, 76, 77]
+    must_include: ["15,750"]
+    notes: "Traditional characters: only the Traditional edition shares its words."
+
+  - id: 51
+    language: en
+    doc_language: zh
+    question: "what is the standard deduction for a single filer for 2025"
+    any_citation: true
+    citations:
+      - file: "irs_p17zhs.pdf"
+        pages: [3, 76, 77]
+      - file: "irs_p17zht.pdf"
+        pages: [3, 76, 77]
+    must_include: ["15,750"]
+    notes: "No English Pub 17 in the workspace: found only by crossing into Chinese."
