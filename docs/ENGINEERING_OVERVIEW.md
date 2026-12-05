@@ -284,7 +284,8 @@ Cloudflare Tunnel (`cloudflared` service) carrying syntextai.com and www to
 `http://app:3000`. DNS moved from GoDaddy to Cloudflare (registrar still
 GoDaddy); the SendGrid records (`em1454`, `s1/s2._domainkey`) must stay DNS
 only, never proxied. Nightly backup at 00:00 (keep 7) and `autoupdate` in the
-user's crontab. Backups are on the same disk as the data: an off-site copy is
+user's crontab (autoupdate on since 2026-12-05; release 04ec817 was the first
+checked by it). Backups are on the same disk as the data: an off-site copy is
 still to do. `scripts/server-setup.sh` turns a fresh Ubuntu Server into this
 (lid ignored, sleep masked, Wi-Fi asked for, Docker, clone); download it and run
 with `sudo bash`, never `curl | sudo bash`, which leaves its questions unable to
