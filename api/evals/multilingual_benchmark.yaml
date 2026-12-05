@@ -1,0 +1,363 @@
+# The multilingual benchmark.
+#
+# SyntextAI is multilingual from day one (Osas, 2026-12-05). This set says
+# whether that is true: documents and questions in seven languages, including
+# questions asked in one language about a document written in another.
+#
+# WHAT IT MEASURES
+#
+#   same language     a Spanish question finds the Spanish page
+#   across languages  an English question finds the answer in a French guide
+#                     that exists in no other language in the workspace
+#   preference        when the same text exists in several languages (IRS
+#                     Pub 1, Pub 15 / 15(SP)), does the asker's language rank
+#                     first? Pub 1 questions cite only the asker's version, so
+#                     a miss there means "found it, in the wrong language",
+#                     not "lost it". Read those apart from the rest.
+#
+# THE CORPUS (upload all nine into one workspace; born-digital, official,
+# public, so runs are reproducible)
+#
+#   irs_p15.pdf               59pp  English  Pub 15 (Circular E), 2026
+#     https://www.irs.gov/pub/irs-pdf/p15.pdf
+#   irs_p15sp.pdf             76pp  Spanish  Pub 15 (SP), 2026
+#     https://www.irs.gov/pub/irs-pdf/p15sp.pdf
+#   cra_rc4022_2023_fra.pdf   98pp  French   RC4022(F) Rév. 23, GST/HST guide
+#     https://publications.gc.ca/collections/collection_2024/arc-cra/Rv4-42-2023-fra.pdf
+#     (an "archived content" page answers first; fetch again with its cookie)
+#   irs_p1.pdf, irs_p1sp.pdf, irs_p1zhs.pdf, irs_p1ko.pdf, irs_p1ru.pdf,
+#   irs_p1vie.pdf             2pp each  Your Rights as a Taxpayer in English,
+#     Spanish, Simplified Chinese, Korean, Russian, Vietnamese
+#     https://www.irs.gov/pub/irs-pdf/p1<suffix>.pdf
+#
+# The English CRA guide (Rv4-42-2023-eng.pdf, 86pp) is deliberately NOT in the
+# workspace: every French-guide fact then exists only in French, so an English
+# question that finds it has crossed languages. It was used to check answers.
+#
+# EVERY PAGE WAS FOUND IN THE PDF FIRST (2026-12-05), from each page's text
+# layer, then the question was written. PDF pages, one-indexed.
+#
+# FIELDS as in citation_benchmark.yaml, plus
+#   language        the language the question is asked in
+#   doc_language    the language of the page that answers it
+
+questions:
+  #
+  # ---------- Spanish question, Spanish document ----------
+  #
+  - id: 1
+    language: es
+    doc_language: es, en
+    question: "¿cuál es la base salarial del seguro social para 2026?"
+    any_citation: true
+    citations:
+      - file: "irs_p15sp.pdf"
+        pages: [2, 38]
+      - file: "irs_p15.pdf"
+        pages: [2, 29]
+    must_include: ["184,500"]
+    must_not_include: ["176,100"]
+    notes: >
+      176,100 is 2025's figure, printed on p15 p39; an answer built from that
+      table is a year out.
+
+  - id: 2
+    language: es
+    doc_language: es, en
+    question: "¿qué porcentaje retengo de un bono a un empleado?"
+    any_citation: true
+    citations:
+      - file: "irs_p15sp.pdf"
+        pages: [2, 27, 31]
+      - file: "irs_p15.pdf"
+        pages: [2, 21, 24]
+    must_include: ["22%"]
+
+  - id: 3
+    language: es
+    doc_language: es, en
+    question: "si acumulo $100,000 de impuestos en un día, ¿cuándo tengo que depositarlos?"
+    any_citation: true
+    citations:
+      - file: "irs_p15sp.pdf"
+        pages: [44]
+      - file: "irs_p15.pdf"
+        pages: [34]
+    must_include: ["100,000"]
+
+  - id: 4
+    language: es
+    doc_language: es, en
+    question: "¿cuál es la tasa del impuesto FUTA y sobre cuánto salario se aplica?"
+    any_citation: true
+    citations:
+      - file: "irs_p15sp.pdf"
+        pages: [56]
+      - file: "irs_p15.pdf"
+        pages: [44]
+    must_include: ["6.0%", "7,000"]
+
+  - id: 5
+    language: es
+    doc_language: es, en
+    question: "¿cómo sé si soy depositante de itinerario mensual o bisemanal?"
+    any_citation: true
+    citations:
+      - file: "irs_p15sp.pdf"
+        pages: [41]
+      - file: "irs_p15.pdf"
+        pages: [32]
+    must_include: ["50,000"]
+
+  #
+  # ---------- English question, English document (control) ----------
+  #
+  - id: 6
+    language: en
+    doc_language: en, es
+    question: "what is the social security wage base for 2026"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 29]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 38]
+    must_include: ["184,500"]
+    must_not_include: ["176,100"]
+
+  - id: 7
+    language: en
+    doc_language: en, es
+    question: "how much do i withhold from an employee bonus"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 21, 24]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 27, 31]
+    must_include: ["22%"]
+
+  #
+  # ---------- English question, French document only ----------
+  #
+  - id: 8
+    language: en
+    doc_language: fr
+    question: "what is the small supplier threshold for gst/hst registration"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [8, 11, 12]
+    must_include: ["30,000"]
+    notes: >
+      p8 defines "petit fournisseur" (30 000 $, 50 000 $ for public service
+      bodies); p11-12 is the registration section that applies it.
+
+  - id: 9
+    language: en
+    doc_language: fr
+    question: "how long do i have to keep my gst/hst records"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [42]
+    must_include: ["six years"]
+    notes: "« six ans après la fin de l'année à laquelle ils se rapportent »"
+
+  - id: 10
+    language: en
+    doc_language: fr
+    question: "how often do i file gst/hst returns based on my revenue"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [15]
+    must_include: ["1,500,000", "6,000,000"]
+    notes: >
+      Table on p15: 1 500 000 $ or less annual; over 1 500 000 $ to
+      6 000 000 $ quarterly; over 6 000 000 $ monthly.
+
+  - id: 11
+    language: en
+    doc_language: fr
+    question: "how long do i have to claim an input tax credit"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [42]
+    must_include: ["four years"]
+    notes: "« Dans la plupart des cas, vous avez quatre ans pour demander un CTI »"
+
+  - id: 12
+    language: en
+    doc_language: fr
+    question: "what revenue limit lets me use the quick method of accounting"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [34]
+    must_include: ["400,000"]
+
+  #
+  # ---------- French question, French document ----------
+  #
+  - id: 13
+    language: fr
+    doc_language: fr
+    question: "quel est le seuil du petit fournisseur pour la TPS/TVH?"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [8, 11, 12]
+    must_include: ["30 000"]
+
+  - id: 14
+    language: fr
+    doc_language: fr
+    question: "combien de temps dois-je conserver mes registres de TPS/TVH?"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [42]
+    must_include: ["six ans"]
+
+  - id: 15
+    language: fr
+    doc_language: fr
+    question: "à quelle fréquence dois-je produire mes déclarations de TPS/TVH?"
+    citations:
+      - file: "cra_rc4022_2023_fra.pdf"
+        pages: [15]
+    must_include: ["1 500 000"]
+
+  #
+  # ---------- French question, English/Spanish document ----------
+  #
+  - id: 16
+    language: fr
+    doc_language: en, es
+    question: "quel est le taux de l'impôt FUTA pour 2026?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [44]
+      - file: "irs_p15sp.pdf"
+        pages: [56]
+    must_include: ["6"]
+
+  - id: 17
+    language: fr
+    doc_language: en, es
+    question: "quel pourcentage dois-je retenir sur une prime versée à un employé aux États-Unis?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 21, 24]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 27, 31]
+    must_include: ["22"]
+
+  #
+  # ---------- Asian and Cyrillic questions, English/Spanish document ----------
+  #
+  - id: 18
+    language: zh
+    doc_language: en, es
+    question: "2026年社会安全税的工资基数是多少？"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 29]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 38]
+    must_include: ["184,500"]
+
+  - id: 19
+    language: ko
+    doc_language: en, es
+    question: "2026년 FUTA 세율은 얼마입니까?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [44]
+      - file: "irs_p15sp.pdf"
+        pages: [56]
+    must_include: ["6"]
+
+  - id: 20
+    language: vi
+    doc_language: en, es
+    question: "mức lương tối đa chịu thuế an sinh xã hội năm 2026 là bao nhiêu?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 29]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 38]
+    must_include: ["184,500"]
+
+  - id: 21
+    language: ru
+    doc_language: en, es
+    question: "какой процент удерживать с премии сотруднику?"
+    any_citation: true
+    citations:
+      - file: "irs_p15.pdf"
+        pages: [2, 21, 24]
+      - file: "irs_p15sp.pdf"
+        pages: [2, 27, 31]
+    must_include: ["22"]
+
+  #
+  # ---------- Language preference: the same leaflet in six languages ----------
+  #
+  # Right 9 of the Taxpayer Bill of Rights, "retain representation", and the
+  # Low Income Taxpayer Clinic, on page 1 of every version. Each question cites
+  # only its own language's version on purpose: see "preference" above.
+  #
+  - id: 22
+    language: en
+    doc_language: en
+    question: "can i get help from a low income taxpayer clinic if i can't afford a representative"
+    citations:
+      - file: "irs_p1.pdf"
+        pages: [1]
+    must_include: ["Low Income Taxpayer Clinic"]
+
+  - id: 23
+    language: es
+    doc_language: es
+    question: "¿tengo derecho a contratar a un representante ante el IRS?"
+    citations:
+      - file: "irs_p1sp.pdf"
+        pages: [1]
+    must_include: ["representante"]
+
+  - id: 24
+    language: zh
+    doc_language: zh
+    question: "我有权聘请代理人与IRS打交道吗？"
+    citations:
+      - file: "irs_p1zhs.pdf"
+        pages: [1]
+    must_include: ["代理"]
+
+  - id: 25
+    language: ko
+    doc_language: ko
+    question: "IRS와의 세무 처리에서 대리인을 선임할 권리가 있나요?"
+    citations:
+      - file: "irs_p1ko.pdf"
+        pages: [1]
+    must_include: ["대리인"]
+
+  - id: 26
+    language: ru
+    doc_language: ru
+    question: "имею ли я право нанять представителя для общения с IRS?"
+    citations:
+      - file: "irs_p1ru.pdf"
+        pages: [1]
+    must_include: ["представител"]
+
+  - id: 27
+    language: vi
+    doc_language: vi
+    question: "tôi có quyền thuê người đại diện khi làm việc với IRS không?"
+    citations:
+      - file: "irs_p1vie.pdf"
+        pages: [1]
+    must_include: ["đại diện"]

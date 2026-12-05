@@ -45,7 +45,7 @@ async def _files(repo, workspace_id, file_ids: List[int]):
         rows = (await session.execute(
             text(
                 """
-                SELECT f.id, f.file_name, f.workspace_id,
+                SELECT f.id, f.file_name, f.workspace_id, f.file_url,
                        (SELECT r.payload FROM agent_runs r
                          WHERE r.run_type = 'ingest_file' AND r.file_id = f.id
                          ORDER BY r.created_at DESC LIMIT 1) AS payload,
@@ -78,7 +78,7 @@ async def main() -> int:
         logger.info("no such files")
         return 1
 
-    for fid, name, ws, payload, pages, chunks in rows:
+    for fid, name, ws, url, payload, pages, chunks in rows:
         if not payload:
             # Nothing to copy: the file came in some other way (a draft, a
             # connector). Upload it again instead.
@@ -96,7 +96,12 @@ async def main() -> int:
         await store.file_repo.update_file_status(fid, "processing")
         await store.agent_run_repo.enqueue_run(
             run_type="ingest_file", agent_name="IngestionAgent", agent_version=None,
-            payload=dict(payload), user_id=payload.get("user_id"),
+            # Where the file is now, not where it was at upload: moving a
+            # document between workspaces rewrites file_url, and the 2026-12
+            # move off GCS left every old payload pointing at a bucket the
+            # worker no longer reads (all five HVAC manuals failed to download).
+            payload={**payload, "file_url": url, "workspace_id": ws},
+            user_id=payload.get("user_id"),
             workspace_id=ws, file_id=fid, priority=200, max_attempts=3,
         )
     return 0

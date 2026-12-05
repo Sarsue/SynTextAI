@@ -264,6 +264,46 @@ handle documents in other languages means detecting each document's language at
 ingest and indexing it accordingly; not built, and it needs measuring.
 Document upload still receives a `language` that does nothing to extraction.
 
+**Multilingual from day one** (Osas, 2026-12-05): translation and other
+languages are part of the product, not a later add-on. Local: OCR, embedding,
+translation, transcription. Cloud: answers and any vision model.
+
+The test set is `api/evals/multilingual_benchmark.yaml`: 27 questions in seven
+languages over IRS Pub 15 (English and Spanish, 2026), the CRA GST/HST guide in
+French only (so an English question that finds it crossed languages), and IRS
+Pub 1 in six languages (does the asker's language rank first?). Every page was
+found in the PDF first. Loaded in dev workspace 19588 through the upload API.
+
+OCR of scanned pages by language (measured 2026-12-05, `exp5`: real pages
+rendered as clean and poor scans, scored against their own text layer by
+character F1 / share of numbers back):
+
+| page | Tesseract eng (prod) | Tesseract + language pack | RapidOCR default (PP-OCRv6) |
+|---|---|---|---|
+| Spanish, poor | 0.90-0.92 | 0.92-0.93 | **0.97** |
+| French p15 table, poor (numbers) | 0.48 | 0.52 | **0.95** |
+| Chinese, clean / poor | 0.21 / 0.24 | 0.91 / 0.68 | **1.00 / 0.99** |
+| Russian | 0.08 | **0.94-0.95** | 0.11 (no Cyrillic) |
+| Vietnamese | 0.68-0.71 | **0.95-0.99** | 0.78-0.90 |
+| Korean | 0.12-0.14 | 0.41-0.75 | 0.03 (no Hangul) |
+
+- Tesseract with English only, what production runs, cannot read Chinese,
+  Russian or Korean scans at all.
+- RapidOCR's default model reads Latin-script languages and Chinese best, but
+  has no Cyrillic or Hangul. Its Cyrillic model (PP-OCRv5 mobile, detection
+  side 2400 instead of 736) reached 0.96 recall at 1.00 precision on Russian.
+  Its Latin model was worse than the default on Vietnamese.
+- Tesseract's script detection (OSD, already installed) named the script of
+  every scan right, clean and poor: Latin, Korean, Cyrillic. So the engine can
+  be chosen per page without asking the uploader.
+- Korean is open: every engine stops near half the page. RapidOCR's Korean
+  model is 0.99 precise but finds 0.58 of the text; it draws ~45 boxes where
+  the page has ~75 lines, merging the two columns' lines into boxes too long to
+  read. Not the confidence cut-off (0.0 finds 0.61). Needs columns split
+  before OCR.
+- Checking the yardstick: the Korean text layer is NFC syllables, no jamo or
+  private-use codes, so the low score is the OCR, not the reference.
+
 ### No billing, no hosting
 
 Automated onboarding and billing (Stripe Checkout, an /activate page, webhooks)
