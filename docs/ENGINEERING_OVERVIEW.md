@@ -79,6 +79,18 @@ container against an Ollama container on the same network:
   which costs some of that speed; alone it would fit on the card.
 - Both loaded: 5.0 of 6 GB, GPU at 80 C under load.
 
+Retrieval check with local query vectors against the benchmark workspaces'
+stored cloud vectors (exactly the state after switching): 17/20 and 18/27, the
+same questions missed as the cloud baseline run minutes before (Ollama's log
+showed 47 embedding requests, 20 + 27, so the run really used it).
+
+**Production embeds locally since 2026-12-05**: `COMPOSE_PROFILES=tunnel,ollama`,
+`DO_EMBEDDINGS_URL=http://ollama:11434/v1`, `MODEL_EMBEDDING_ID=qwen3-embedding:0.6b`,
+`EMBEDDING_API_KEY=local` in the server's `.env`; the cloud lines are kept
+there commented, and `.env.before-local-embeddings` is the file as it was.
+Answers still go to DeepInfra. New chunks are labelled with the Ollama model
+name; the label is informational only (nothing filters on it).
+
 So: local embeddings are equal to the cloud ones and cost nothing; local answers
 are not viable for the multi-agent path, which makes several calls a question
 (minutes a question, before any quality comparison). gpt-oss-20b (~13 GB) and
