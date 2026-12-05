@@ -243,6 +243,59 @@ and cancels cleanly on anything but `RESTORE`. Bug found while testing: the
 client containers ran with stdin attached and swallowed the typed `RESTORE`;
 stdin is now attached only where data is piped in.
 
+**Updating, automatically.** Added 2026-12-05. `./syntext update` follows a
+release branch (`--branch`, default `master`): fetch; nothing unless the branch
+moved forward; refuses a rewritten branch or edited tracked files; `backup`;
+`git merge --ff-only`; `compose up -d --build` (build while the old version
+serves; the migrate service runs first); wait up to 5 min for the app's
+healthcheck. Not healthy: `git reset --hard` to the old commit, and if
+`alembic_version` changed, rebuild and `restore --yes` the pre-update backup
+(old code cannot run a newer schema); otherwise just redeploy the old commit.
+The failed commit is written to `.git/syntext-update-failed` and skipped until
+the branch moves again (`--retry` overrides), so a bad release costs one
+attempt, not one every 5 minutes. `flock` keeps checks from overlapping.
+`./syntext autoupdate [off]` installs a marked crontab line (`# syntext
+auto-update`) running `--quiet update` every 5 min into `backups/update.log`.
+Tested end to end on a miniature install (git remote, Postgres, migrate step,
+app with a healthcheck): no-op, good release, bad release that changed the
+schema (code and database back, rows written before the update kept), bad
+release with the schema unchanged, failed release skipped on the next check,
+fixed release after it deploys, tracked-file edit refused; crontab edits
+against a stand-in `crontab` keep other jobs.
+
+Bugs found by that test: `update` called `backup` in a subshell, so the database
+settings it loaded never reached the schema check (now loaded in `update`).
+And `restore` tested `compose config --services | grep -qx migrate`: `grep -q`
+exits at the first match, compose fails writing to the closed pipe, pipefail
+makes the test false, so every restore took the `compose start` branch, which
+restarts existing containers. After a failed update those hold the failed
+version, so the rollback re-ran its migration. Now `grep -x ... >/dev/null`, and
+`up -d` recreates containers from the current image.
+
+## Production: the home server
+
+Since 2026-12-05 syntextai.com runs on a Dell G3 3779 laptop at home (i7-8750H,
+16 GB, GTX 1060 6 GB, 1.8 TB) on Ubuntu Server over Wi-Fi, reached from the Mac
+as SSH alias `syntext` (key `~/.ssh/syntext_server`). It runs
+`docker-compose.selfhost.yml` from `~/syntext` on `master`, Postgres 17
+(`POSTGRES_TAG=pg17`: restored from the managed PG17 database; pg_restore cannot
+read a newer server's dump into an older one), `COMPOSE_PROFILES=tunnel` with a
+Cloudflare Tunnel (`cloudflared` service) carrying syntextai.com and www to
+`http://app:3000`. DNS moved from GoDaddy to Cloudflare (registrar still
+GoDaddy); the SendGrid records (`em1454`, `s1/s2._domainkey`) must stay DNS
+only, never proxied. Nightly backup at 00:00 (keep 7) and `autoupdate` in the
+user's crontab. Backups are on the same disk as the data: an off-site copy is
+still to do. `scripts/server-setup.sh` turns a fresh Ubuntu Server into this
+(lid ignored, sleep masked, Wi-Fi asked for, Docker, clone); download it and run
+with `sudo bash`, never `curl | sudo bash`, which leaves its questions unable to
+read the keyboard. Claude's own shell cannot reach the home network (macOS
+local network permission); it drives the server through the Terminal panel.
+
+The DigitalOcean droplet (138.197.131.216, `/home/root/app`, alias `droplet`)
+and its managed database still run as the fallback until about 2026-12-12:
+re-adding the `A @ 138.197.131.216` record in Cloudflare switches back. The
+GitHub Actions deploy still targets it on `master` pushes.
+
 ## Search engine boundary
 
 Added 2026-12-02. All search goes through `store.search_index.search(...)`, a
@@ -288,8 +341,10 @@ Per-document language for exact-word search belongs inside each engine.
 
 ## Ship
 
-`develop` for all work; a `master` push deploys. Wait for the "Deploy SynTextAI"
-run (a Dependabot scan finishes first), then confirm the live bundle changed.
+`develop` for all work; a `master` push deploys. The home server picks it up
+within 5 minutes (`backups/update.log` on the server says what happened); the
+"Deploy SynTextAI" workflow still deploys the old droplet too until it is
+retired. Confirm the live bundle changed.
 
 **Release gate** (`api/evals/release_gate.py`, `.githooks/pre-push`; per clone
 `git config core.hooksPath .githooks`): a `master` push changing the answer path

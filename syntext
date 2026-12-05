@@ -6,6 +6,10 @@
 #   ./syntext restore <backup file>     put an install back from one of those
 #   ./syntext schedule                  back up every night at midnight, keeping 7
 #   ./syntext unschedule                stop the nightly backup
+#   ./syntext update                    move to the newest release: back up, rebuild,
+#                                       and roll back by itself if it is not healthy
+#   ./syntext autoupdate                check for a new release every 5 minutes
+#   ./syntext autoupdate off            stop checking
 #
 # Works on the self-hosted setup (docker-compose.selfhost.yml) as it is. For
 # another layout, point it at the compose file and service names:
@@ -39,6 +43,9 @@ ASSUME_YES=0
 KEEP=0          # backup: delete all but the newest N backups afterwards; 0 keeps all
 HOUR=0          # schedule: the hour of the night to run, 0-23
 DRY_RUN=0
+BRANCH="master"  # update: the release branch to follow
+QUIET=0         # update: say nothing when already up to date (for the 5-minute check)
+RETRY=0         # update: try again a release that failed and was rolled back
 
 # Every temporary folder is removed when the script exits, however it exits.
 # (A trap set inside a function would keep firing on every later function
@@ -66,7 +73,10 @@ while [ $# -gt 0 ]; do
         --keep) KEEP="$2"; shift 2 ;;
         --hour) HOUR="$2"; shift 2 ;;
         --dry-run) DRY_RUN=1; shift ;;
-        -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --branch) BRANCH="$2"; shift 2 ;;
+        --quiet) QUIET=1; shift ;;
+        --retry) RETRY=1; shift ;;
+        -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) ARGS+=("$1"); shift ;;
     esac
@@ -244,19 +254,170 @@ schedule() {
     # Read the whole crontab before writing it back. Piped straight from
     # `crontab -l` into `crontab -`, a crontab that truncates as it starts
     # writing can lose the lines still being read: other jobs vanished in a test.
-    local current
-    current="$(crontab -l 2>/dev/null | grep -vF "$CRON_MARK" || true)"
-    { [ -n "$current" ] && printf '%s\n' "$current"; printf '%s\n' "$line"; } | crontab -
+    cron_set "$CRON_MARK" "$line"
     say "Nightly backup scheduled at $(printf '%02d' "$HOUR"):00, keeping the newest $KEEP_SCHEDULED."
     say "Backups go to $(pwd -P)/$BACKUP_DIR; the log is $BACKUP_DIR/backup.log."
 }
 
 unschedule() {
     command -v crontab >/dev/null || die "cron is not installed on this server"
-    local current
-    current="$(crontab -l 2>/dev/null | grep -vF "$CRON_MARK" || true)"
-    if [ -n "$current" ]; then printf '%s\n' "$current" | crontab -; else crontab -r 2>/dev/null || true; fi
+    cron_remove "$CRON_MARK"
     say "Nightly backup removed."
+}
+
+# Replace (or remove) the one crontab line carrying a mark, leaving every other
+# line alone. The whole crontab is read before it is written back: piped
+# straight from `crontab -l` into `crontab -`, a crontab that truncates as it
+# starts writing can lose the lines still being read (other jobs vanished in a
+# test).
+cron_set() {
+    local current
+    current="$(crontab -l 2>/dev/null | grep -vF "$1" || true)"
+    { [ -n "$current" ] && printf '%s\n' "$current"; printf '%s\n' "$2"; } | crontab -
+}
+cron_remove() {
+    local current
+    current="$(crontab -l 2>/dev/null | grep -vF "$1" || true)"
+    if [ -n "$current" ]; then printf '%s\n' "$current" | crontab -; else crontab -r 2>/dev/null || true; fi
+}
+
+# UPDATING
+#
+# A server that follows a release branch: `update` moves it to the newest
+# commit on $BRANCH, and `autoupdate` runs that every 5 minutes from cron. The
+# server pulls; nothing pushes to it, so it needs no open port and no deploy key
+# (the repository is public), and a laptop behind a home router works.
+#
+# The order is what makes it safe to run unattended:
+#   1. Nothing to do unless $BRANCH moved forward. Local edits to tracked files,
+#      or a branch that was rewritten, stop it rather than being overwritten.
+#   2. A backup first, the same one `backup` writes.
+#   3. Build while the running version keeps serving, then switch. The compose
+#      file's migrate step brings the schema up to date before the app starts.
+#   4. Wait for the app's own healthcheck. If it does not turn healthy, go back
+#      to the previous code, and if the new version had already changed the
+#      schema, put the database back from the backup taken in step 2: the old
+#      code cannot run on the new schema.
+UPDATE_MARK="# syntext auto-update"
+
+# Wait for the app container to report healthy: 0 when it does, 1 when it is
+# unhealthy, has stopped, or is still not up after five minutes.
+wait_healthy() {
+    local i status
+    for i in $(seq 1 60); do
+        status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+            "$(compose ps -a -q "$APP_SERVICE" 2>/dev/null | head -1)" 2>/dev/null || echo missing)"
+        case "$status" in
+            healthy) return 0 ;;
+            unhealthy|exited|dead) return 1 ;;
+        esac
+        sleep 5
+    done
+    return 1
+}
+
+# Build and start the checked-out code; the build log is kept for a failure.
+deploy_checkout() {
+    local log="$1"
+    compose up -d --build >"$log" 2>&1 || return 1
+    wait_healthy
+}
+
+update() {
+    command -v git >/dev/null || die "git is not installed"
+    git rev-parse --git-dir >/dev/null 2>&1 || die "this install is not a git checkout, so it cannot update itself"
+    # One update at a time: the 5-minute check must not start a second build
+    # while a slow one is still running.
+    exec 9>"$(git rev-parse --git-dir)/syntext-update.lock"
+    if command -v flock >/dev/null && ! flock -n 9; then
+        [ "$QUIET" = 1 ] || say "Another update is already running."
+        return 0
+    fi
+
+    local current
+    current="$(git rev-parse --abbrev-ref HEAD)"
+    [ "$current" = "$BRANCH" ] || die "this checkout is on '$current', not '$BRANCH': git checkout $BRANCH first (or pass --branch $current)"
+    git fetch -q origin "$BRANCH" || die "cannot reach the repository to check for updates"
+
+    local old new
+    old="$(git rev-parse HEAD)"
+    new="$(git rev-parse "origin/$BRANCH")"
+    if [ "$old" = "$new" ]; then
+        [ "$QUIET" = 1 ] || say "Up to date: $(git log -1 --format='%h %s' HEAD)"
+        return 0
+    fi
+    # A release that failed and was rolled back is not tried again: every
+    # attempt costs a backup, a build and a minute of downtime. The next commit
+    # on $BRANCH (the fix) is tried as usual; `update --retry` forces this one.
+    local failed_file
+    failed_file="$(git rev-parse --git-dir)/syntext-update-failed"
+    if [ "$RETRY" != 1 ] && [ "$(cat "$failed_file" 2>/dev/null)" = "$new" ]; then
+        [ "$QUIET" = 1 ] || say "$(git rev-parse --short "$new") failed earlier and was rolled back; waiting for a newer release (or run: ./syntext update --retry)"
+        return 0
+    fi
+    git merge-base --is-ancestor "$old" "$new" \
+        || die "origin/$BRANCH does not continue from this install's commit (history rewritten?); not updating"
+    git diff --quiet HEAD -- \
+        || die "files tracked by git were edited on this server; not updating over them (see: git status)"
+
+    say "$(date '+%Y-%m-%d %H:%M:%S') Updating $(git rev-parse --short "$old") -> $(git log -1 --format='%h %s' "$new")"
+    local safety schema_before log
+    # Loaded here as well: backup runs in a subshell below, and what it loads
+    # does not come back out of it.
+    load_db_settings
+    safety="$(backup | tail -1)"
+    [ -f "$safety" ] || die "the backup before updating failed; not updating"
+    schema_before="$(sql 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
+    log="$(new_tmp)/build.log"
+
+    git merge -q --ff-only "$new"
+    if deploy_checkout "$log"; then
+        rm -f "$failed_file"
+        say "Updated to $(git log -1 --format='%h %s' HEAD). Healthy."
+        return 0
+    fi
+    printf '%s\n' "$new" > "$failed_file"
+
+    say "The new version did not become healthy. Last lines of the build and start:"
+    tail -15 "$log" | sed 's/^/  /' >&2
+    say "Rolling back to $(git rev-parse --short "$old")..."
+    git reset -q --hard "$old"
+    load_db_settings
+    local schema_after
+    schema_after="$(sql 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
+    if [ "$schema_after" != "$schema_before" ]; then
+        say "The failed version changed the database ($schema_before -> $schema_after); restoring the backup from before the update."
+        compose build >"$log" 2>&1 || die "could not rebuild the previous version; see $log"
+        ASSUME_YES=1 restore "$safety"
+    else
+        deploy_checkout "$log" || die "the previous version is not healthy either; look at: docker compose -f $COMPOSE_FILE logs $APP_SERVICE"
+    fi
+    wait_healthy || die "rolled back, but the app is not healthy; look at: docker compose -f $COMPOSE_FILE logs $APP_SERVICE"
+    die "update to $(git rev-parse --short "$new") failed and was rolled back; still running $(git rev-parse --short "$old")"
+}
+
+autoupdate() {
+    command -v crontab >/dev/null || die "cron is not installed on this server"
+    if [ "${1:-}" = "off" ]; then
+        cron_remove "$UPDATE_MARK"
+        say "Automatic updates stopped."
+        return
+    fi
+    git rev-parse --git-dir >/dev/null 2>&1 || die "this install is not a git checkout, so it cannot update itself"
+    local current
+    current="$(git rev-parse --abbrev-ref HEAD)"
+    [ "$current" = "$BRANCH" ] || die "this checkout is on '$current', not '$BRANCH': git checkout $BRANCH first (or pass --branch $current)"
+    local here flags line
+    here="$(pwd -P)"
+    flags="--compose $COMPOSE_FILE --app $APP_SERVICE --worker $WORKER_SERVICE --dir $BACKUP_DIR --branch $BRANCH"
+    [ -n "$ENV_FILE" ] && flags="$flags --env-file $ENV_FILE"
+    line="$(printf '*/5 * * * * export PATH=/usr/local/bin:/usr/bin:/bin; cd %s && ./syntext %s --quiet update >> %s/update.log 2>&1 %s' \
+        "$here" "$flags" "$BACKUP_DIR" "$UPDATE_MARK")"
+    if [ "$DRY_RUN" = 1 ]; then printf '%s\n' "$line"; return; fi
+    mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+    cron_set "$UPDATE_MARK" "$line"
+    say "Checking for a new release on '$BRANCH' every 5 minutes."
+    say "Each update is logged in $here/$BACKUP_DIR/update.log. Stop with: ./syntext autoupdate off"
 }
 
 restore() {
@@ -323,7 +484,12 @@ restore() {
     fi
 
     say "Starting Syntext..."
-    if compose config --services | grep -qx migrate; then
+    # Not `| grep -q`: grep -q stops reading at the first match, compose then
+    # fails writing to the closed pipe, and with pipefail the test is false.
+    # That sent every restore to `compose start` below, which restarts the
+    # existing containers, and after a failed update those still hold the
+    # failed version's code. `up -d` recreates them from the current image.
+    if compose config --services | grep -x migrate >/dev/null; then
         compose up -d >/dev/null
     else
         compose start "$APP_SERVICE" "$WORKER_SERVICE" >/dev/null
@@ -342,5 +508,7 @@ case "$COMMAND" in
     restore) restore "$@" ;;
     schedule) schedule ;;
     unschedule) unschedule ;;
-    *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    update) update ;;
+    autoupdate) autoupdate "$@" ;;
+    *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

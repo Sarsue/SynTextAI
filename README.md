@@ -192,6 +192,18 @@ Behind a public domain, put a reverse proxy (Caddy, nginx, Traefik) in front for
 HTTPS and point it at port 3000. Set `APP_URL` to the `https://` address so
 sign-in cookies are marked secure.
 
+Or use a Cloudflare Tunnel, which needs no open ports and no public IP, so a
+machine behind a home or office router works. Create a tunnel in Cloudflare
+(Zero Trust, Networks, Tunnels, choose Docker), then add to `.env`:
+
+```
+COMPOSE_PROFILES=tunnel
+CLOUDFLARE_TUNNEL_TOKEN=the long token after --token in the command Cloudflare shows
+```
+
+Run `docker compose -f docker-compose.selfhost.yml up -d`, then in the tunnel's
+public hostnames point your domain at `http://app:3000`.
+
 ## Configuration
 
 Everything is set in `.env`. The bundled `docker-compose.selfhost.yml` points the
@@ -294,12 +306,27 @@ in throwaway Docker containers.
 ## Updating
 
 ```bash
-git pull
-docker compose -f docker-compose.selfhost.yml up -d --build
+./syntext update
 ```
 
-The migration step runs on start and brings the database up to date before the
-app serves. Run `./syntext backup` first, as with any upgrade.
+That checks for a newer release on `master` and, if there is one, takes a
+backup, pulls it, rebuilds while the running version keeps serving, and waits
+for the app to report healthy. The migration step brings the database up to date
+before the new version serves. If the new version does not turn healthy, it
+goes back to the previous code by itself, and if the new version had already
+changed the database, it restores the backup it took first. A release that was
+rolled back is not tried again until a newer one appears (`--retry` forces it).
+It will not update over files you edited on the server.
+
+To update automatically, checking every 5 minutes:
+
+```bash
+./syntext autoupdate
+```
+
+Each update is logged in `backups/update.log`. Stop with `./syntext autoupdate
+off`. The server pulls from GitHub, so it needs no open port and no deploy key.
+To follow another branch, pass `--branch <name>` and check that branch out first.
 
 ## Limitations
 
