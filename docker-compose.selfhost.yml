@@ -159,6 +159,42 @@ services:
     restart: unless-stopped
     networks: [syntextai]
 
+  # Optional: run AI models on this machine's NVIDIA GPU with Ollama, instead of
+  # (or next to) a cloud provider. Off unless .env has COMPOSE_PROFILES=ollama
+  # (comma-separate profiles: COMPOSE_PROFILES=tunnel,ollama). Needs the NVIDIA
+  # driver and the NVIDIA Container Toolkit on the host. Not published on any
+  # port: Syntext reaches it at http://ollama:11434/v1, which speaks the same
+  # protocol as the cloud providers, so pointing DO_EMBEDDINGS_URL and/or
+  # INFERENCE_BASE_URL there (with any non-empty key) moves that half to it.
+  # Pull models with: docker compose -f docker-compose.selfhost.yml exec ollama ollama pull <model>
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    environment:
+      # Room for the passages an answer carries; longer contexts grow the
+      # model's working memory and push a small GPU out of its own memory.
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}
+      # Keep models loaded between questions instead of reloading each time.
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-24h}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-2}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+    volumes:
+      - ollama_models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks: [syntextai]
+
 networks:
   syntextai:
     driver: bridge
@@ -166,3 +202,4 @@ networks:
 volumes:
   postgres_data:
   document_storage:
+  ollama_models:
