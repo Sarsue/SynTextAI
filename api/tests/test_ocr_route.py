@@ -1,0 +1,75 @@
+"""Which OCR reader a PDF's page images go to (docling_processor._ocr_route).
+
+Scans are drawn here as image-only PDFs, so the route comes from Tesseract's
+script detection and, for Latin script, a first reading. The measured case
+for each route is in core/languages.py and the engineering overview.
+"""
+import io
+from pathlib import Path
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from api.processors import docling_processor as dp
+
+FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+
+TEXT = {
+    "en": "You must keep your employment tax records for at least four years after "
+          "the tax becomes due or is paid, whichever is later, and make them available.",
+    "ru": "Налогоплательщики имеют право знать, что им необходимо делать для выполнения "
+          "законов о налогообложении. Они имеют право на ясное объяснение законов.",
+    "vi": "Người nộp thuế có quyền biết những gì họ cần làm để tuân thủ luật thuế. Họ có "
+          "quyền nhận được những lời giải thích rõ ràng về luật thuế và các thủ tục.",
+}
+
+
+def scan(text: str) -> bytes:
+    """A one-page image-only PDF of these words, 200 dpi, wrapped to the page."""
+    if not FONT.exists():
+        pytest.skip("DejaVu font not installed here")
+    font = ImageFont.truetype(str(FONT), 34)
+    img = Image.new("RGB", (1700, 2200), "white")
+    draw = ImageDraw.Draw(img)
+    words, line, y = (text + " ") * 6, "", 150
+    for w in words.split():
+        trial = (line + " " + w).strip()
+        if draw.textlength(trial, font=font) > 1450:
+            draw.text((120, y), line, fill="black", font=font)
+            line, y = w, y + 52
+        else:
+            line = trial
+    draw.text((120, y), line, fill="black", font=font)
+    out = io.BytesIO()
+    img.save(out, "PDF", resolution=200)
+    return out.getvalue()
+
+
+def test_an_english_scan_goes_to_the_default_reader():
+    route, why = dp._ocr_route(scan(TEXT["en"]))
+    assert route == "rapidocr:default", why
+
+
+def test_a_russian_scan_goes_to_the_cyrillic_reader():
+    route, why = dp._ocr_route(scan(TEXT["ru"]))
+    assert route == "rapidocr:cyrillic", why
+
+
+def test_a_vietnamese_scan_goes_to_tesseract_vietnamese():
+    # Latin script, like English: only a first reading can tell them apart.
+    route, why = dp._ocr_route(scan(TEXT["vi"]))
+    assert route == "tesseract:vie", why
+
+
+def test_ocr_options_for_each_kind_of_route():
+    assert dp._ocr_options("tesseract:vie").lang == ["vie"]
+    assert dp._ocr_options("rapidocr:default").lang == ["ch"]
+    assert dp._ocr_options("rapidocr:cyrillic").lang == ["cyrillic"]
+
+
+def test_a_korean_scan_goes_to_the_korean_reader():
+    # Hangul: the default reader cannot read it, so the script check decides.
+    if not Path("/usr/share/fonts/truetype/noto").exists() and not list(Path("/usr/share/fonts").rglob("*CJK*")):
+        pytest.skip("no Hangul font to draw a Korean scan with")
+    route, why = dp._ocr_route(scan("납세자는 세법을 준수하기 위해 무엇을 해야 하는지 알 권리가 있습니다."))
+    assert route == "rapidocr:korean", why

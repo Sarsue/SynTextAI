@@ -395,6 +395,74 @@ character F1 / share of numbers back):
 - Checking the yardstick: the Korean text layer is NFC syllables, no jamo or
   private-use codes, so the low score is the OCR, not the reference.
 
+**Scan OCR chosen per document** (2026-12-05, built from the table above).
+Docling's OCR was Tesseract with English only, for every document. Now
+`docling_processor._ocr_route` picks a reader per PDF from
+`core/languages.ocr_route`, and Docling runs it (`RapidOcrOptions` or
+`TesseractCliOcrOptions`, one cached converter for the last route used):
+
+- Text layer present: the document's detected language picks the route, so a
+  born-digital Russian manual's figures are read with the Cyrillic model.
+- A scan: one page is read with RapidOCR's default model (PP-OCRv6: Latin
+  scripts, Chinese, Japanese) and its language detected with a probability
+  (`detect_language_scored`). Confident (0.9 or more) picks the route; that is
+  how Vietnamese reaches Tesseract's Vietnamese pack. Not confident means a
+  script the default cannot read, and only then does Tesseract's script
+  detection (OSD) choose: Cyrillic, Korean, Arabic, Devanagari, Greek, Thai.
+- Why not OSD first, as planned: on the benchmark pages its confidence ran
+  from 1.4 to 36 and it called a clean Dutch page Cyrillic, which would have
+  sent it to a reader that cannot read Dutch. The first reading separates
+  cleanly: readable pages 0.98-1.00 sure of their language, Russian 0.11-0.15,
+  Korean 0.49-0.65.
+- Routes: `rapidocr:default` for Latin scripts and Chinese, `rapidocr:cyrillic`,
+  `tesseract:vie`, and for languages outside the registry the PP-OCR model for
+  their script. The image bakes every route in (`docling-tools models download
+  rapidocr --rapidocr-backend-lang ...`, 86MB; `tesseract-ocr-vie`), and
+  `test_language_coverage` fails if a route's model is not in the Dockerfile.
+
+Measured through the real reader (`read_document`), 11 pages in 11 languages
+rendered as image-only PDFs, clean (200 dpi) and poor (150 dpi, tilted,
+blurred, noisy, JPEG), scored against each page's own text layer. The
+yardstick was checked first: a born-digital page through the reader scores
+0.972 (the reader drops page furniture on purpose).
+
+| page | Tesseract eng, clean / poor | routed, clean / poor | route |
+|---|---|---|---|
+| English Pub 15 p24 | 0.97 / 0.91 | 0.97 / 0.97 | default |
+| Spanish Pub 15 p31 | 0.97 / 0.83 | 0.97 / 0.97 | default |
+| French CRA p15 (table) | 0.94 / 0.86 | 0.95 / 0.96 | default |
+| Portuguese GDPR p52 | 0.96 / 0.73 | 0.99 / 0.97 | default |
+| German GDPR p52 | 0.97 / 0.65 | 0.99 / 0.98 | default |
+| Italian GDPR p52 | 0.98 / 0.64 | 0.98 / 0.99 | default |
+| Dutch GDPR p52 | 0.99 / 0.43 | 0.99 / 0.95 | default |
+| Chinese Pub 17 p3 | 0.21 / 0.21 | 0.96 / 0.97 | default |
+| Russian Pub 1 | 0.08 / 0.08 | 0.86 / 0.95 | cyrillic |
+| Vietnamese Pub 1 | 0.70 / 0.63 | 0.97 / 0.79 | tesseract vie |
+| Korean Pub 1 | 0.11 / 0.13 | 0.68 / 0.56 | korean |
+| **average** | **0.72 / 0.56** | **0.94 / 0.91** | |
+
+What it costs, and what got worse:
+
+- Time: a fully scanned page takes 30-45s on the Mac against 10-20s. On a
+  born-digital manual, where OCR only reads image regions, RapidOCR was
+  faster: Goodman GVXC p85-99 in 318s against 383s.
+- Memory: RapidOCR's detection only enlarges images, never shrinks them, so
+  that section peaked at 3.64GB in a worker allowed 4GB. Capped at 2000px
+  on the long side (`RAPIDOCR_PARAMS`): 3.07GB (Tesseract 2.99GB), the same
+  text out, and the scans read as well or better (average clean 0.937).
+- Numbers on clean scans: 0.84 of them back with Tesseract, 0.78 routed,
+  mostly Russian (0.80 → 0.73) and Korean (0.80 → 0.20, the column problem).
+  On poor scans numbers rose 0.52 → 0.74.
+- Vietnamese poor: 0.79 inside Docling, where Tesseract's Vietnamese pack read
+  0.95 on the whole page in exp5. Still far above 0.63; not investigated.
+- Korean stays not ready (0.68 / 0.56): the two-column merge above.
+- One reader per document: a PDF that mixes scripts across pages gets the
+  reader for its first sampled scanned page's language.
+
+Not yet measured: the HVAC benchmark on a re-ingest with this reader (the
+re-ingest running on 2026-12-05 used Tesseract), and the multilingual
+benchmark end to end.
+
 **Language coverage by component** (audited 2026-12-05). A language is
 supported only when every row covers it. ✓ measured or shipped, ~ claimed by
 the package but not measured here, ✗ missing.
@@ -416,8 +484,7 @@ in the workspace. Update the registry and this table together.
 | component (package, licence) | en fr es pt de it nl | vi | zh | ja | ko | ru | ar | hi |
 |---|---|---|---|---|---|---|---|---|
 | born-digital text (pypdfium2) | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ~ RTL order | ~ |
-| scan OCR today (Tesseract, eng pack only) | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| scan OCR, RapidOCR (Apache-2.0) | ✓ default | ~ (Tesseract vie better) | ✓ | ~ default | ✗ open | ✓ cyrillic model | ~ arabic model | ~ devanagari model |
+| scan OCR, chosen per document (RapidOCR Apache-2.0, Tesseract) | ✓ default, measured | ✓ Tesseract vie, measured | ✓ default, measured | ~ default | ✗ korean model 0.56-0.68 | ✓ cyrillic, measured | ~ arabic model | ~ devanagari model |
 | chunk tokenizer, embeddings (Qwen3-Embedding-0.6B, Apache-2.0, "100+ languages") | ~ | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
 | exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✓ two-character pairs, measured | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
 | answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |

@@ -35,6 +35,9 @@ tenacity>=8.3.0
 # carries ~2GB of CUDA libraries for a GPU the droplet does not have.
 docling==2.149.0
 docling-core==2.106.0
+# OCR of figure pages' words (docling_processor._figure_text). rapidocr comes
+# with Docling; onnxruntime is its CPU engine, 3-4x faster than its torch one.
+onnxruntime==1.23.2
 # Detects each document's language at ingest (core/languages.detect_language).
 # BSD-3, 4.5 MB, model inside the package. Chosen over lingua (96 MB) on the
 # multilingual benchmark: both 24/24 documents.

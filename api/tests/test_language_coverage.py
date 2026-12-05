@@ -113,3 +113,31 @@ def test_a_language_without_a_route_is_indexed_without_stemming():
     assert L.postgres_config("zh") == "simple"
     assert L.postgres_config(None) == L.DEFAULT_POSTGRES_CONFIG == "english"
     assert L.postgres_config("xx") == "simple"
+
+
+DOCKERFILE = Path(__file__).resolve().parents[2] / "Dockerfile"
+
+
+def test_every_ocr_route_is_a_real_model():
+    from rapidocr import LangRec
+    available = {m.value for m in LangRec} | {"default"}
+    for route in L.all_ocr_routes():
+        engine, _, name = route.partition(":")
+        assert engine in ("rapidocr", "tesseract"), route
+        if engine == "rapidocr":
+            assert name in available, route
+
+
+def test_the_image_bakes_in_every_ocr_route():
+    """Production runs offline: a route whose model is not in the image fails
+    the document it was chosen for."""
+    if not DOCKERFILE.exists():
+        pytest.skip("Dockerfile not mounted here")
+    text = DOCKERFILE.read_text()
+    for route in L.all_ocr_routes():
+        engine, _, name = route.partition(":")
+        if engine == "rapidocr":
+            code = "ch" if name == "default" else name
+            assert f"--rapidocr-backend-lang onnxruntime:{code}" in text, route
+        else:
+            assert f"tesseract-ocr-{name}" in text or name in ("eng", "osd"), route

@@ -95,15 +95,16 @@ _NO_TRANSLATION = _c(MISSING, None, "nothing translates yet; NLLB-200 is CC-BY-N
 _DETECTED = _c(READY, "py3langid", "2026-12-05: 24/24 benchmark documents in eleven languages named right")
 _NO_INTERFACE = _c(MISSING, None, "interface strings are English only")
 _TEXT_CLAIMED = _c(CLAIMED, "pypdfium2", "Unicode text layer; multilingual_benchmark pending")
-_OCR_LATIN = _c(CLAIMED, "rapidocr:default", "exp5 2026-12-05: 0.97-1.00 char F1 on clean and poor scans; production still runs tesseract:eng")
+_OCR_LATIN = _c(READY, "rapidocr:default", "2026-12-05 through the reader, clean/poor scans: es 0.97/0.97, fr 0.95/0.96 (Tesseract eng 0.97/0.83, 0.94/0.86)")
 _KW_MEASURED = "2026-12-05, keyword arm alone on multilingual_benchmark: answer page in top 10 for 27/44 questions, 17/44 with English rules for all"
+_OCR_SCAN_MEASURED = "2026-12-05 through the reader, clean/poor scan character F1: 0.97/0.97 (Tesseract eng 0.97/0.91)"
 _MMMLU = "gpt-oss-120b model card: MMMLU (14 languages) average 81.3; not measured on our set"
 
 LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     Language(
         "en", "English",
         text=_c(READY, "pypdfium2", "HVAC and citation benchmarks"),
-        ocr=_c(READY, "tesseract:eng", "exp1 2026-12-05: 0.82 word F1 clean; 0.49 poor (rapidocr:default 0.81 poor)"),
+        ocr=_c(READY, "rapidocr:default", _OCR_SCAN_MEASURED),
         embeddings=_c(READY, "qwen3-embedding:0.6b", "retrieval_check HVAC 17/20, citation 18/27, local = cloud vectors"),
         keyword_search=_c(READY, "postgres:english", "HVAC and citation benchmarks; keyword results unchanged by per-language indexing (31/31 identical)"),
         answers=_c(READY, "gpt-oss-120b", "citation and HVAC answer benchmarks"),
@@ -125,7 +126,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "pt", "Portuguese", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        ocr=_c(READY, "rapidocr:default", "2026-12-05 through the reader, GDPR p52 clean/poor: 0.99/0.97 (Tesseract eng 0.96/0.73)"),
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:portuguese", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
@@ -133,7 +134,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "de", "German", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        ocr=_c(READY, "rapidocr:default", "2026-12-05 through the reader, GDPR p52 clean/poor: 0.99/0.98 (Tesseract eng 0.97/0.65)"),
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:german", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
@@ -141,7 +142,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "it", "Italian", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        ocr=_c(READY, "rapidocr:default", "2026-12-05 through the reader, GDPR p52 clean/poor: 0.98/0.99 (Tesseract eng 0.98/0.64)"),
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:italian", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
@@ -149,7 +150,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "nl", "Dutch", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "rapidocr:default", "in PP-OCRv6's language list; not measured"),
+        ocr=_c(READY, "rapidocr:default", "2026-12-05 through the reader, GDPR p52 clean/poor: 0.99/0.95 (Tesseract eng 0.99/0.43)"),
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:dutch", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
@@ -157,7 +158,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "vi", "Vietnamese", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "tesseract:vie", "exp5: tesseract vie 0.95-0.99, rapidocr:default 0.78-0.90; vie pack not installed"),
+        ocr=_c(READY, "tesseract:vie", "2026-12-05 through the reader, Pub 1 clean/poor: 0.97/0.79 (Tesseract eng 0.70/0.63)"),
         embeddings=_QWEN3,
         keyword_search=_c(CLAIMED, "postgres:simple", "no Vietnamese config; 'simple' splits on spaces; multilingual_benchmark q27 rank 2 either way"),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
@@ -165,7 +166,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "zh", "Chinese", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "rapidocr:default", "exp5: 1.00 clean, 0.99 poor (tesseract:eng 0.21)"),
+        ocr=_c(READY, "rapidocr:default", "2026-12-05 through the reader, Pub 17 p3 clean/poor: 0.96/0.97 (Tesseract eng 0.21/0.21)"),
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:simple", "split into two-character pairs (public.cjk_pairs); 2026-12-05 keyword arm, 9 questions with Chinese either side: answer page in top 10 for 7, was 1 (jieba 5)"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
@@ -173,7 +174,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
     ),
     Language(
         "ru", "Russian", text=_TEXT_CLAIMED,
-        ocr=_c(CLAIMED, "rapidocr:cyrillic", "exp5b: PP-OCRv5 mobile, detection side 2400: 0.96 recall, 1.00 precision"),
+        ocr=_c(READY, "rapidocr:cyrillic", "2026-12-05 through the reader, Pub 1 clean/poor: 0.86/0.95 (Tesseract eng 0.08/0.08); numbers 0.73/0.67"),
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:russian", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
@@ -240,6 +241,33 @@ DETECT_SAMPLE_CHARS = 20_000
 DETECT_MIN_LETTERS = 40
 
 
+_identifier = None
+
+
+def detect_language_scored(text: str) -> Tuple[Optional[str], float]:
+    """detect_language with its probability (0-1, normalised over languages).
+
+    The probability says whether the text is language at all: an OCR reading
+    of a script the reader does not know comes back as letter soup, and
+    measured 2026-12-05 the default RapidOCR reading of Russian scored 0.14-0.15
+    and of Korean 0.51-0.54, against 0.98-1.00 for every page it can read
+    (English, Spanish, French, Dutch, German, Vietnamese, Chinese, clean and
+    poor). (None, 0.0) when there is too little text.
+    """
+    global _identifier
+    sample = (text or "")[:DETECT_SAMPLE_CHARS]
+    if sum(ch.isalpha() for ch in sample) < DETECT_MIN_LETTERS:
+        return None, 0.0
+    if _identifier is None:
+        from py3langid import langid
+
+        _identifier = langid.LanguageIdentifier.from_modelpath(
+            str(langid.MODEL_DIR) + "/" + langid.MODEL_FILE, norm_probs=True
+        )
+    code, prob = _identifier.classify(sample)
+    return (None, 0.0) if code in ("zxx", "und") else (code, float(prob))
+
+
 def detect_language(text: str) -> Optional[str]:
     """The ISO 639-1 code of the language most of this text is written in.
 
@@ -260,6 +288,65 @@ def detect_language(text: str) -> Optional[str]:
 
     code, _ = py3langid.classify(sample)
     return None if code in ("zxx", "und") else code
+
+
+# OCR: which reader a scanned page in a given language or script goes to.
+#
+# A route is "rapidocr:<PP-OCR language>" or "tesseract:<pack>". The registry's
+# own ocr routes come first; these cover languages detected outside it, by the
+# PP-OCR recognizer for their script. Unmeasured except Korean (0.68 clean,
+# 0.56 poor through the reader, 2026-12-05: it merges two-column lines, see the
+# overview), but each is the model built for that script, where the default
+# model reads none of it (Cyrillic 0.11 character F1, Korean 0.04).
+_OTHER_OCR_ROUTES = {
+    "ja": "rapidocr:default",
+    "uk": "rapidocr:cyrillic", "bg": "rapidocr:cyrillic", "be": "rapidocr:cyrillic",
+    "sr": "rapidocr:cyrillic", "mk": "rapidocr:cyrillic", "kk": "rapidocr:cyrillic",
+    "ky": "rapidocr:cyrillic", "mn": "rapidocr:cyrillic",
+    "ko": "rapidocr:korean",
+    "ar": "rapidocr:arabic", "fa": "rapidocr:arabic", "ur": "rapidocr:arabic",
+    "hi": "rapidocr:devanagari", "mr": "rapidocr:devanagari", "ne": "rapidocr:devanagari",
+    "el": "rapidocr:el", "th": "rapidocr:th",
+}
+DEFAULT_OCR_ROUTE = "rapidocr:default"
+
+# Tesseract's script detection (OSD, `--psm 0`) names a scan's script; this is
+# the reader for each. Consulted only when the default reader cannot read a
+# scan (see the processor): OSD alone is unreliable, its confidence ran from
+# 1.4 to 36 on clean pages and it once called a Dutch page Cyrillic. Latin is
+# absent: a Latin scan the default reader cannot read has no better reader.
+_SCRIPT_OCR_ROUTES = {
+    "Han": "rapidocr:default", "HanS": "rapidocr:default", "HanT": "rapidocr:default",
+    "Japanese": "rapidocr:default", "Katakana": "rapidocr:default", "Hiragana": "rapidocr:default",
+    "Cyrillic": "rapidocr:cyrillic",
+    "Hangul": "rapidocr:korean", "Korean": "rapidocr:korean",
+    "Arabic": "rapidocr:arabic",
+    "Devanagari": "rapidocr:devanagari",
+    "Greek": "rapidocr:el",
+    "Thai": "rapidocr:th",
+}
+
+
+def ocr_route(code: Optional[str]) -> str:
+    """The OCR reader for a document in this language (ISO 639-1)."""
+    if not code:
+        return DEFAULT_OCR_ROUTE
+    lang = LANGUAGES.get(code)
+    if lang is not None and lang.ocr.route:
+        return lang.ocr.route
+    return _OTHER_OCR_ROUTES.get(code, DEFAULT_OCR_ROUTE)
+
+
+def ocr_route_for_script(script: Optional[str]) -> Optional[str]:
+    """The OCR reader for a script Tesseract's OSD named, or None for Latin and
+    anything unknown (the caller then decides by language)."""
+    return _SCRIPT_OCR_ROUTES.get(script or "")
+
+
+def all_ocr_routes() -> Tuple[str, ...]:
+    found = {DEFAULT_OCR_ROUTE, *_OTHER_OCR_ROUTES.values(), *_SCRIPT_OCR_ROUTES.values()}
+    found.update(ocr_route(c) for c in LANGUAGES)
+    return tuple(sorted(found))
 
 
 def table() -> str:

@@ -93,6 +93,11 @@ RUN --mount=type=cache,target=/var/cache/apt \
     libssl-dev \
     libffi-dev \
     tesseract-ocr \
+    # Scanned Vietnamese pages (route tesseract:vie in api/core/languages.py):
+    # 0.95-0.99 of the characters, where RapidOCR's default read 0.78-0.90.
+    # tesseract-ocr brings eng and osd, the script detection that picks a
+    # scan's reader.
+    tesseract-ocr-vie \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
@@ -113,12 +118,26 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --no-cache-dir -r requirements.txt \
         --extra-index-url https://download.pytorch.org/whl/cpu
 
-# Docling's models (page layout, table structure) and the embedding model's tokenizer, baked into the image so
-# the worker never downloads anything at ingest time and runs offline.
+# Docling's models (page layout, table structure), the embedding model's tokenizer and RapidOCR's
+# models, baked into the image so the worker never downloads anything at ingest
+# time and runs offline. RapidOCR twice: Docling's copy under the artifacts
+# path, one recognizer per OCR route (api/core/languages.all_ocr_routes, ch
+# being the default; test_language_coverage checks this list against them),
+# and rapidocr's own package-dir copy for figure-page OCR and a scan's first
+# reading (docling_processor._ocr_engine).
 ENV DOCLING_ARTIFACTS_PATH=/opt/docling-models \
     HF_HOME=/opt/hf
 RUN docling-tools models download -o /opt/docling-models layout tableformer && \
-    python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('Qwen/Qwen3-Embedding-0.6B')"
+    docling-tools models download -o /opt/docling-models rapidocr \
+        --rapidocr-backend-lang onnxruntime:ch \
+        --rapidocr-backend-lang onnxruntime:cyrillic \
+        --rapidocr-backend-lang onnxruntime:korean \
+        --rapidocr-backend-lang onnxruntime:arabic \
+        --rapidocr-backend-lang onnxruntime:devanagari \
+        --rapidocr-backend-lang onnxruntime:el \
+        --rapidocr-backend-lang onnxruntime:th && \
+    python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('Qwen/Qwen3-Embedding-0.6B')" && \
+    python -c "from rapidocr import EngineType as E, RapidOCR; RapidOCR(params={'Det.engine_type': E.ONNXRUNTIME, 'Cls.engine_type': E.ONNXRUNTIME, 'Rec.engine_type': E.ONNXRUNTIME})"
 # Two malloc arenas instead of one per thread: Docling's threaded pipeline
 # otherwise keeps freed memory and grows ~300MB over a manual (measured
 # 2026-11-23, 1.6GB vs 1.3GB after 30 pages of Goodman GVXC).

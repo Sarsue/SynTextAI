@@ -27,6 +27,8 @@ WHAT IS STILL OURS, AND WHY EACH PIECE IS
 - A page that is mostly figure is rendered to PNG and kept in GCS, so the
   reader can open the diagram itself (get_page_figure): a wiring diagram means
   what it means by where its lines go, and no text carries that.
+- The words printed inside a figure page are read back by OCR (_figure_text):
+  Docling drops every word in a region it calls a picture.
 """
 from __future__ import annotations
 
@@ -34,12 +36,15 @@ import asyncio
 import io
 import logging
 import os
+import re
+import subprocess
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from docling.datamodel.base_models import DocumentStream, InputFormat
 from docling.datamodel.pipeline_options import (
     PdfPipelineOptions,
+    RapidOcrOptions,
     TableFormerMode,
     TesseractCliOcrOptions,
 )
@@ -55,6 +60,13 @@ from docling_core.types.doc import DoclingDocument, PictureItem
 import pypdfium2  # Docling's own PDF dependency; used here only to count pages
 from transformers import AutoTokenizer
 
+from api.core.languages import (
+    DEFAULT_OCR_ROUTE,
+    detect_language,
+    detect_language_scored,
+    ocr_route,
+    ocr_route_for_script,
+)
 from api.core.utils import store_document_bytes
 from api.processors.base_processor import FileProcessor
 from api.repositories.repository_manager import RepositoryManager
@@ -88,12 +100,48 @@ class _MarkdownTables(ChunkingSerializerProvider):
         return ChunkingDocSerializer(doc=doc, table_serializer=MarkdownTableSerializer())
 
 
-def _converter() -> DocumentConverter:
+# Settings passed through to RapidOCR.
+#
+# Detection never sees an image larger than 2000px on its long side. RapidOCR's
+# default only enlarges small images (limit_type "min", 736) and never shrinks
+# large ones, so a full-page wiring diagram Docling hands it at 216 dpi was
+# detected at full size: Goodman GVXC p85-99 peaked at 3.64GB, against 2.99GB
+# with Tesseract, in a worker allowed 4GB. Capped at 2000: 3.07GB, the same
+# 482,687 characters out, and the 22 test scans read as well or slightly
+# better (0.937 vs 0.933 character F1 clean). Measured 2026-12-05.
+#
+# Not 2400 on the whole page, as exp5b used for Cyrillic outside Docling:
+# inside Docling that was killed at 4GB.
+RAPIDOCR_PARAMS: Dict[str, Any] = {"Det.limit_type": "max", "Det.limit_side_len": 2000}
+
+
+def _ocr_options(route: str):
+    """Docling's OCR settings for a route from core/languages.ocr_route.
+
+    rapidocr:<code> is RapidOCR (Apache-2.0) on onnxruntime with PP-OCR's
+    recognizer for <code>; "default" is PP-OCRv6's multilingual model (about
+    fifty Latin-script languages, Chinese, Japanese). tesseract:<pack> is the
+    Tesseract binary with that language pack installed in the image.
+    """
+    engine, _, name = route.partition(":")
+    if engine == "tesseract":
+        return TesseractCliOcrOptions(lang=[name])
+    params: Dict[str, Any] = dict(RAPIDOCR_PARAMS)
+    return RapidOcrOptions(
+        lang=["ch" if name == "default" else name],
+        backend="onnxruntime",
+        rapidocr_params=params,
+    )
+
+
+def _converter(route: str = DEFAULT_OCR_ROUTE) -> DocumentConverter:
     pdf = PdfPipelineOptions()
     pdf.do_ocr = True
-    # The tesseract binary is already in the image; Docling's default OCR
-    # engine would download a second set of models to do the same job.
-    pdf.ocr_options = TesseractCliOcrOptions(lang=["eng"])
+    # Which OCR reads the page images is chosen per document (_ocr_route).
+    # It was Tesseract with English only, whatever the document: measured
+    # 2026-12-05 it read a scanned Chinese page at 0.21 of the characters and
+    # a Russian one at 0.08.
+    pdf.ocr_options = _ocr_options(route)
     pdf.do_table_structure = True
     # ACCURATE, Docling's default. FAST was tried 2026-11-23 to save memory and
     # scrambled the Trane error-code table and the Carrier charging chart (HVAC
@@ -122,10 +170,20 @@ _lock = threading.Lock()
 _shared: Dict[str, Any] = {}
 
 
-def _tools():
+def _tools(route: str = DEFAULT_OCR_ROUTE):
+    """The converter for this OCR route, and the chunker.
+
+    One converter is kept, for the last route used: each holds its own layout
+    and table models (hundreds of MB), and the worker has 4GB. Nearly every
+    document takes the default route, so a switch, which costs a few seconds
+    of model loading, is rare. A conversion already running keeps the
+    converter it started with.
+    """
     with _lock:
-        if not _shared:
-            _shared["converter"] = _converter()
+        if _shared.get("route") != route:
+            _shared["converter"] = _converter(route)
+            _shared["route"] = route
+        if "chunker" not in _shared:
             tokenizer = HuggingFaceTokenizer(
                 tokenizer=AutoTokenizer.from_pretrained(TOKENIZER_ID),
                 max_tokens=CHUNK_TOKENS,
@@ -173,6 +231,190 @@ def _figure_pages(doc: DoclingDocument, data: bytes) -> Dict[int, bytes]:
     return out
 
 
+# OCR of a figure page's words.
+#
+# Docling calls a nomenclature chart, a spec sheet drawn as artwork or a
+# labelled diagram a picture, and drops every word inside it. Goodman GSZC7 p7
+# (two model-number charts) was stored as the heading "## PRODUCT
+# IDENTIFICATION" and nothing else, though the answers to HVAC Q13/14/16 are
+# printed on it as lists ("C = 21"", "4 = R-410A"); the top chart has no text
+# layer at all, so only OCR can read it. Measured 2026-12-05: RapidOCR on the
+# 150 dpi render, boxes grouped into lines, put all four facts on the right
+# line in 4-8s on CPU, and indexing that text moved the HVAC retrieval check
+# from 17/20 to 19/20 at 5. Local vision models on the same page either failed
+# (qwen2.5vl:3b, minicpm-v, qwen3-vl:4b) or invented numbers (gemma3:4b wrote
+# "29 = 2.1 Tons" for 2½), so plain OCR it is. onnxruntime, not RapidOCR's
+# torch engine: same text, 3-4x faster on CPU (8s vs 34s on this page).
+#
+# Only when OCR finds much more than Docling kept, so a figure page whose words
+# Docling did read is not stored twice.
+FIGURE_OCR_MIN_WORDS = 20
+FIGURE_OCR_RATIO = 2.0
+
+
+def _ocr_engine():
+    with _lock:
+        if "ocr" not in _shared:
+            from rapidocr import EngineType, RapidOCR
+
+            onnx = EngineType.ONNXRUNTIME
+            _shared["ocr"] = RapidOCR(params={
+                "Det.engine_type": onnx, "Cls.engine_type": onnx, "Rec.engine_type": onnx,
+            })
+        return _shared["ocr"]
+
+
+def _ocr_lines(boxes, texts, tol: float = 0.6) -> List[str]:
+    """Group OCR boxes into reading lines, left to right.
+
+    Two boxes share a line when their vertical centres are closer than `tol`
+    of the taller one's height. Keeping a code beside its meaning ("C = 21"")
+    on one line is the whole point: chunked word by word, the pairing is lost.
+    """
+    items = []
+    for box, text in zip(boxes, texts):
+        text = (text or "").strip()
+        if not text:
+            continue
+        ys = [p[1] for p in box]
+        xs = [p[0] for p in box]
+        items.append(((min(ys) + max(ys)) / 2, max(ys) - min(ys), min(xs), text))
+    items.sort()
+    rows: List[list] = []
+    for it in items:
+        last = rows[-1][-1] if rows else None
+        if last is None or abs(it[0] - last[0]) > tol * max(it[1], last[1]):
+            rows.append([])
+        rows[-1].append(it)
+    return ["  ".join(i[3] for i in sorted(r, key=lambda i: i[2])) for r in rows]
+
+
+def _split_lines(lines: List[str], count_tokens, limit: int) -> List[str]:
+    """Pack whole lines into pieces of at most `limit` tokens."""
+    pieces: List[str] = []
+    current: List[str] = []
+    for line in lines:
+        if current and count_tokens("\n".join(current + [line])) > limit:
+            pieces.append("\n".join(current))
+            current = []
+        current.append(line)
+    if current:
+        pieces.append("\n".join(current))
+    return pieces
+
+
+def _figure_text(doc: DoclingDocument, pictures: Dict[int, bytes], chunker) -> Dict[int, Dict[str, Any]]:
+    """{page: {"lines": [...], "chunks": [...]}} for figure pages whose words Docling dropped."""
+    import numpy as np
+    from PIL import Image
+
+    out: Dict[int, Dict[str, Any]] = {}
+    for n, png in sorted(pictures.items()):
+        kept = doc.export_to_markdown(page_no=n).replace("<!-- image -->", "")
+        try:
+            result = _ocr_engine()(np.array(Image.open(io.BytesIO(png)).convert("RGB")))
+        except Exception:
+            # Losing the OCR leaves the page as it was before this existed.
+            logger.exception(f"OCR of figure page {n} failed")
+            continue
+        lines = _ocr_lines(result.boxes if result.boxes is not None else [], result.txts or [])
+        ocr_words = sum(len(l.split()) for l in lines)
+        if ocr_words < max(FIGURE_OCR_MIN_WORDS, FIGURE_OCR_RATIO * len(kept.split())):
+            continue
+        # The page's own heading in front of each piece, as contextualize()
+        # does for Docling's chunks.
+        heading = next((l.lstrip("#").strip() for l in kept.splitlines() if l.startswith("#")), "")
+        tok = chunker.tokenizer
+        budget = CHUNK_TOKENS - (tok.count_tokens(heading) + 1 if heading else 0)
+        chunks = [
+            f"{heading}\n{piece}" if heading else piece
+            for piece in _split_lines(lines, tok.count_tokens, budget)
+        ]
+        out[n] = {"lines": lines, "chunks": chunks}
+    return out
+
+
+# A page with fewer letters than this in its text layer is read as a scan.
+SCAN_PAGE_LETTERS = 50
+# Enough text layer to name the language from it, as detect_language reads.
+TEXT_LAYER_SAMPLE_PAGES = 20
+# Scanned pages sampled: the first is read with the default reader, all go to
+# Tesseract's script check when that reading is not a language.
+OSD_SAMPLE_PAGES = 3
+# How sure the language of a default reading must be to route by it. Readable
+# pages scored 0.98-1.00, unreadable scripts 0.54 at most (2026-12-05).
+SCAN_LANGUAGE_CONFIDENCE = 0.9
+
+
+def _osd_script(png: bytes) -> Optional[str]:
+    """The script Tesseract's orientation and script detection names, or None."""
+    try:
+        out = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "0"],
+            input=png, capture_output=True, timeout=60,
+        ).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"^Script:\s*(\S+)", out, re.MULTILINE)
+    return m.group(1) if m else None
+
+
+def _ocr_route(data: bytes) -> Tuple[str, str]:
+    """Which OCR reader a PDF's page images go to, and why (for the log).
+
+    From the text layer's language when there is one: born-digital documents
+    still have figures and stamps to OCR, in the document's own script.
+
+    For a scan, one page is read with the default reader (PP-OCRv6: Latin
+    scripts, Chinese, Japanese) and its language detected. A confident
+    language picks the route: that is how Vietnamese reaches Tesseract's
+    Vietnamese pack (0.95-0.99 of the characters, where the default read
+    0.78-0.90). A reading that is not confidently any language means a script
+    the default reader does not know, and only then does Tesseract's script
+    detection choose among the specialist readers (Cyrillic, Korean, Arabic,
+    ...). Measured 2026-12-05: every page the default can read came back
+    0.98-1.00 sure of its language, Russian 0.14-0.15 and Korean 0.51-0.54.
+    Anything that fails falls back to the default reader.
+    """
+    pdf = pypdfium2.PdfDocument(data)
+    try:
+        layers = [pdf[i].get_textpage().get_text_range()
+                  for i in range(min(len(pdf), TEXT_LAYER_SAMPLE_PAGES))]
+        code = detect_language("\n".join(layers))
+        if code:
+            return ocr_route(code), f"text layer is {code}"
+        scans = [i for i, t in enumerate(layers) if sum(c.isalpha() for c in t) < SCAN_PAGE_LETTERS]
+        if not scans:
+            return DEFAULT_OCR_ROUTE, "no scanned pages"
+        step = max(1, len(scans) // OSD_SAMPLE_PAGES)
+        pngs = []
+        for i in scans[::step][:OSD_SAMPLE_PAGES]:
+            buf = io.BytesIO()
+            pdf[i].render(scale=200 / 72, grayscale=True).to_pil().save(buf, format="PNG")
+            pngs.append(buf.getvalue())
+    finally:
+        pdf.close()
+
+    try:
+        import numpy as np
+        from PIL import Image
+
+        first = _ocr_engine()(np.array(Image.open(io.BytesIO(pngs[0])).convert("RGB")))
+        code, prob = detect_language_scored("\n".join(first.txts or []))
+    except Exception:
+        logger.exception("First reading of a scanned page failed")
+        code, prob = None, 0.0
+    if code and prob >= SCAN_LANGUAGE_CONFIDENCE:
+        return ocr_route(code), f"scan reads as {code} ({prob:.2f})"
+
+    scripts = [s for s in (_osd_script(p) for p in pngs) if s]
+    script = max(set(scripts), key=scripts.count) if scripts else None
+    route = ocr_route_for_script(script)
+    if route:
+        return route, f"scan unreadable by default ({code} {prob:.2f}), script {script}"
+    return DEFAULT_OCR_ROUTE, f"scan unreadable by default ({code} {prob:.2f}), script {script or 'unknown'}"
+
+
 def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     """Convert and chunk one file. Blocking; call it off the event loop.
 
@@ -182,8 +424,15 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     until something renders them, so a section (a run of chunks under the same
     top heading) stands in, as it did before.
     """
-    converter, chunker = _tools()
     name = filename
+    route, why = DEFAULT_OCR_ROUTE, "not a PDF"
+    if name.lower().endswith(".pdf"):
+        try:
+            route, why = _ocr_route(data)
+        except Exception:
+            logger.exception(f"Choosing the OCR reader for {filename} failed; using the default")
+    logger.info(f"OCR for {filename}: {route} ({why})")
+    converter, chunker = _tools(route)
     # A .txt file is read as Markdown: plain text is valid Markdown, and
     # Docling has no plain-text reader of its own.
     if name.lower().endswith(".txt"):
@@ -224,6 +473,9 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
         units.append({"page_num": page, "text": text})
 
     pictures = _figure_pages(doc, data) if paged else {}
+    figure_text = _figure_text(doc, pictures, chunker) if pictures else {}
+    for n, read in figure_text.items():
+        units.extend({"page_num": n, "text": c} for c in read["chunks"])
 
     # A figure page often starts no chunk: Goodman GSZC7 p7, the nomenclature
     # diagram, is a heading and two pictures, and HybridChunker folds a bare
@@ -241,6 +493,10 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
         page_text = {
             n: doc.export_to_markdown(page_no=n) for n in {u["page_num"] for u in units}
         }
+        # The OCR'd words go into the page the reader sees too, or an answer
+        # could cite a page whose text does not contain what it quotes.
+        for n, read in figure_text.items():
+            page_text[n] = page_text[n].rstrip() + "\n\n" + "\n".join(read["lines"])
     else:
         page_text = {}
         for u in units:
