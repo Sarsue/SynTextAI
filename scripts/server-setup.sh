@@ -5,9 +5,12 @@
 #
 # What it does, and nothing else:
 #   1. Keeps the machine running: ignores the laptop lid, never sleeps.
-#   2. Installs Docker (Docker's own install script) and lets your user run it.
-#   3. Downloads Syntext into ~/syntext (or updates it if already there).
-#   4. Prints the address to reach this machine from another computer.
+#   2. Wi-Fi: if this machine has Wi-Fi that is not connected yet, asks for the
+#      network name and password and connects (needs internet once, through a
+#      cable or a phone's USB tethering, to fetch the Wi-Fi software).
+#   3. Installs Docker (Docker's own install script) and lets your user run it.
+#   4. Downloads Syntext into ~/syntext (or updates it if already there).
+#   5. Prints the address to reach this machine from another computer.
 #
 # Safe to run again: every step checks before it changes anything.
 set -euo pipefail
@@ -32,6 +35,56 @@ done
 systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1 || true
 systemctl restart systemd-logind || true
 
+# Questions are read from the keyboard, not from stdin: under `curl | sudo bash`
+# stdin is the script itself.
+ask() { local var; printf '%s' "$1" > /dev/tty; IFS= read -r var < /dev/tty; printf '%s' "$var"; }
+ask_secret() { local var; printf '%s' "$1" > /dev/tty; IFS= read -rs var < /dev/tty; printf '\n' > /dev/tty; printf '%s' "$var"; }
+# A value in double quotes for YAML: escape backslashes, then quotes.
+yaml_quote() { local v="${1//\\/\\\\}"; v="${v//\"/\\\"}"; printf '"%s"' "$v"; }
+
+WIFI_IF="$(ip -br link | awk '$1 ~ /^wl/ {print $1; exit}')"
+if [ -n "$WIFI_IF" ] && ! ip -4 addr show "$WIFI_IF" | grep -q 'inet '; then
+    step "Wi-Fi ($WIFI_IF) is not connected"
+    answer="$(ask "Set up Wi-Fi now? [Y/n] ")"
+    case "$answer" in
+        n|N|no|No) echo "Skipping Wi-Fi." ;;
+        *)
+            if ! command -v wpa_supplicant >/dev/null 2>&1; then
+                echo "Installing the Wi-Fi software..."
+                if ! { apt-get update -qq && apt-get install -y -qq wpasupplicant >/dev/null; }; then
+                    echo "Could not install the Wi-Fi software: this needs internet once (cable or phone tethering)." >&2
+                    exit 1
+                fi
+            fi
+            ssid="$(ask "Wi-Fi network name (exactly, including capitals): ")"
+            pass="$(ask_secret "Wi-Fi password (not shown as you type): ")"
+            umask 077
+            {
+                echo "network:"
+                echo "  version: 2"
+                echo "  wifis:"
+                echo "    ${WIFI_IF}:"
+                echo "      dhcp4: true"
+                echo "      access-points:"
+                echo "        $(yaml_quote "$ssid"):"
+                echo "          password: $(yaml_quote "$pass")"
+            } > /etc/netplan/60-wifi.yaml
+            chmod 600 /etc/netplan/60-wifi.yaml
+            netplan apply
+            echo "Connecting to $ssid..."
+            for _ in $(seq 1 30); do
+                ip -4 addr show "$WIFI_IF" | grep -q 'inet ' && break
+                sleep 1
+            done
+            if ip -4 addr show "$WIFI_IF" | grep -q 'inet '; then
+                echo "Wi-Fi connected: $(ip -4 -o addr show "$WIFI_IF" | awk '{print $4}' | cut -d/ -f1)"
+            else
+                echo "Wi-Fi did not connect. Check the name and password, then run this script again." >&2
+            fi
+            ;;
+    esac
+fi
+
 step "Installing Docker"
 if command -v docker >/dev/null 2>&1; then
     echo "Docker is already installed: $(docker --version)"
@@ -50,7 +103,11 @@ else
 fi
 
 step "Done"
-ADDR="$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)"
+# Prefer the Wi-Fi address: a phone's tethering address goes away when the phone
+# is unplugged.
+ADDR=""
+[ -n "$WIFI_IF" ] && ADDR="$(ip -4 -o addr show "$WIFI_IF" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)"
+[ -n "$ADDR" ] || ADDR="$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)"
 cat <<EOF
 
 This machine is ready.
