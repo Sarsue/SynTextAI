@@ -36,7 +36,10 @@ x-service-env: &service-env
 
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    # The major version is fixed once data exists: a pg16 data folder will not
+    # start under pg17. Set POSTGRES_TAG=pg17 in .env only on a fresh install
+    # (for example one restored from a backup of a PostgreSQL 17 server).
+    image: pgvector/pgvector:${POSTGRES_TAG:-pg16}
     environment:
       POSTGRES_DB: ${DATABASE_NAME:-syntextai}
       POSTGRES_USER: ${DATABASE_USER:-syntext}
