@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Turn a fresh Ubuntu Server into a Syntext server. Run it once, on the server:
 #
-#   curl -fsSL https://raw.githubusercontent.com/Sarsue/SynTextAI/develop/scripts/server-setup.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/Sarsue/SynTextAI/develop/scripts/server-setup.sh -o setup.sh
+#   sudo bash setup.sh
+#
+# Download first, then run. Piped straight into `sudo bash` the script cannot
+# hear the keyboard (sudo gives it its own terminal and feeds it the pipe), so
+# a question hangs forever and Ctrl+C does not reach it. It refuses to run that way.
 #
 # What it does, and nothing else:
 #   1. Keeps the machine running: ignores the laptop lid, never sleeps.
@@ -15,7 +20,13 @@
 # Safe to run again: every step checks before it changes anything.
 set -euo pipefail
 
-[ "$(id -u)" -eq 0 ] || { echo "Run it with sudo: curl ... | sudo bash" >&2; exit 1; }
+if [ ! -t 0 ]; then
+    echo "Download it first, then run it, so it can ask you questions:" >&2
+    echo "  curl -fsSL https://raw.githubusercontent.com/Sarsue/SynTextAI/develop/scripts/server-setup.sh -o setup.sh" >&2
+    echo "  sudo bash setup.sh" >&2
+    exit 1
+fi
+[ "$(id -u)" -eq 0 ] || { echo "Run it with sudo: sudo bash setup.sh" >&2; exit 1; }
 # The person who ran sudo, so Syntext and Docker access belong to them, not root.
 USER_NAME="${SUDO_USER:-}"
 [ -n "$USER_NAME" ] && [ "$USER_NAME" != "root" ] || { echo "Run it as your own user with sudo, not as root." >&2; exit 1; }
