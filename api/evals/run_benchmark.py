@@ -101,6 +101,16 @@ def normalise(text: str) -> str:
     # both sides drop them. Applied to the required text too, so "4-way"
     # still matches "4-way" and "4 way".
     t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)
+    # Numbers as other languages write them, measured 2026-12-06 on the
+    # multilingual set: correct answers wrote "22 %" (Spanish, French and
+    # GDPR answers in English too), "100 000" and "1 500 000" (space between
+    # thousands), so a required "22%" or "100,000" read as missing. Fold them:
+    # a space or dot before a three-digit group is a thousands separator, a
+    # space before % is typography, and a comma before one or two digits is a
+    # decimal comma ("6,0 %" is "6.0%").
+    t = re.sub(r"(?<=\d)[ .](?=\d{3}\b)", "", t)
+    t = re.sub(r"(?<=\d) %", "%", t)
+    t = re.sub(r"(?<=\d),(?=\d{1,2}\b)", ".", t)
     t = re.sub(r"(?<=[^\W\d_])-(?=[^\W\d_])", " ", t)
     return re.sub(r"\s+", " ", t).lower()
 

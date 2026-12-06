@@ -654,6 +654,16 @@ Per-document language for exact-word search belongs inside each engine.
   `hvac_benchmark.yaml` (service manuals, 20).
   A single run moves by about ±3; compare several. At 143774b (corpora
   re-ingested): HVAC 19, 18, 19 of 20; small-business 16, 13, 14 of 31.
+- Multilingual answers, first run (2026-12-06, 51 questions, 16 documents,
+  three passes, `multilingual_benchmark.yaml` on the dev corpus): right page
+  cited 36-38 of 51 (mean 36.7), full answer 33.3. Asked in the document's
+  language 27.0 of 34 right page; asked in another language 9.7 of 17, the
+  weak spot. Korean 0 of 2 (one cited the Chinese Pub 17 instead of the Korean
+  Pub 1). Real errors seen: Chinese standard deduction read as $17,750 for
+  $15,750. The checker had been failing correct answers written the way other
+  languages write numbers ("22 %", "100 000"); `normalise` now folds those, and
+  re-scoring the 12-06 gate runs changed one verdict (HVAC Q10 "4 350 CFM",
+  correct) and nothing else.
 - `api/evals/retrieval_check.py`: cited page in a search's top 5, no model
   (HVAC 19/20, SMB 20/27 when written; on the dev corpus as of 2026-12-02 HVAC
   is 17/20, missing 13, 14 and 16: GSZC7 p7, whose diagram words Docling drops
