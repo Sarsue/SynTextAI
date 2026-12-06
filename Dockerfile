@@ -178,5 +178,11 @@ RUN echo '#!/bin/sh\nexec "$@"' > /entrypoint.sh && \
 # Set the entrypoint
 ENTRYPOINT ["/entrypoint.sh"]
 
+# The commit this image was built from, reported by /health. Last, so a new
+# commit rebuilds only this layer. ./syntext passes it; a plain build says
+# "unknown".
+ARG SYNTEXT_RELEASE=unknown
+ENV SYNTEXT_RELEASE=$SYNTEXT_RELEASE
+
 # Command to start FastAPI from the project root
 CMD ["python", "-m", "uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "3000"]

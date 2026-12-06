@@ -72,6 +72,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        SYNTEXT_RELEASE: ${SYNTEXT_RELEASE:-unknown}
     image: syntextai:local
     working_dir: /app/api
     command: ["alembic", "upgrade", "head"]

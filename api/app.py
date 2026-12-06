@@ -183,7 +183,9 @@ logger = logging.getLogger(__name__)
 # Health check endpoint
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy"}
+    # release: the commit the running image was built from (see Dockerfile),
+    # which the deploy workflow waits for after a master push.
+    return {"status": "healthy", "release": os.getenv("SYNTEXT_RELEASE", "unknown")}
 # Initialize Firebase on application startup
 @app.on_event("startup")
 async def startup_event():

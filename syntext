@@ -89,6 +89,12 @@ command -v docker >/dev/null || die "docker is not installed"
 [ -f "$COMPOSE_FILE" ] || die "no $COMPOSE_FILE here; pass --compose <file>"
 
 compose() {
+    # The image records the commit it was built from and /health reports it,
+    # so anyone (the GitHub workflow included) can see which release is live.
+    # Set on every call, so a rollback build is stamped with what it rolled
+    # back to.
+    SYNTEXT_RELEASE="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    export SYNTEXT_RELEASE
     if [ -n "$ENV_FILE" ]; then
         docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
     else
