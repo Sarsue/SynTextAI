@@ -33,7 +33,7 @@ const Home: React.FC = () => {
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
                 <title>Syntext: Answers your firm can trust, on your own server</title>
-                <meta name="description" content="Free, open source knowledge assistant for accounting, law and professional-services firms. Ask in natural language, get answers cited to the exact page and checked, running on your own server with your choice of AI model. Apache-2.0 licensed." />
+                <meta name="description" content="Free, open source knowledge assistant for accounting, law and professional-services firms. Ask in eleven languages, get answers cited to the exact page and checked, running on your own server and, if you choose, your own GPU. Published scores. Apache-2.0 licensed." />
             </Helmet>
 
             {/* Header */}
@@ -57,9 +57,10 @@ const Home: React.FC = () => {
                     Answers your firm can trust. On your own server.
                 </h1>
                 <p className="home-subtext">
-                    For accounting, law and professional-services firms. Your team asks in natural language and gets
-                    the answer with the exact page it came from, checked before it reaches them. Syntext runs on your
-                    infrastructure with the AI model you choose. Run the model yourself too, and nothing leaves your network.
+                    For accounting, law and professional-services firms. Ask in English, Chinese, Spanish or eight
+                    other languages and get the answer with the exact page it came from, checked before it reaches
+                    you. Your documents are read on your own server. Run the AI model on your own GPU too, and nothing
+                    leaves your network.
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
@@ -68,12 +69,13 @@ const Home: React.FC = () => {
                         </a>
                     </Button>
                 </div>
-                {/* True as of the code: meaning search uses a multilingual
-                    embedding model by default (Qwen3), the exact-word search is
-                    Postgres 'english', and the answer is the chosen model's. */}
+                {/* True as of the code: a multilingual embedding model by
+                    default (Qwen3), exact-word search in each document's own
+                    language (core/languages), and the eleven languages are the
+                    published multilingual benchmark. */}
                 <p className="home-footnote">
-                    Works in the languages your AI model supports. Each person chooses their answer language
-                    in Settings. Exact-word search is tuned for English.
+                    Eleven languages, each measured, with the scores published below. A desktop app for Mac,
+                    Windows and Linux is coming.
                 </p>
             </section>
 
@@ -187,15 +189,19 @@ const Home: React.FC = () => {
             <div className="home-divider" />
 
             <section className="home-section">
+                {/* Reading is local in every setup (Docling, RapidOCR, both in
+                    the worker). Embeddings and answers go to whatever endpoint
+                    .env names: a provider by default, your own GPU if you point
+                    them there. Keep these sentences that precise. */}
                 <h2 className="home-section-heading">Yours, end to end.</h2>
                 <div className="home-steps home-steps--three">
                     <div className="home-step">
-                        <h3 className="home-step-title">Your infrastructure</h3>
-                        <p className="home-step-body">Runs on your server or your cloud. Documents, the database and chats live there, and nothing is sent to us.</p>
+                        <h3 className="home-step-title">Read on your server</h3>
+                        <p className="home-step-body">Text, tables and scanned pages are extracted on your own machine, in every setup. Documents, the database and chats live there, and nothing is sent to us.</p>
                     </div>
                     <div className="home-step">
-                        <h3 className="home-step-title">Your model</h3>
-                        <p className="home-step-body">Use any OpenAI-compatible model: a provider you trust, or one you run yourself with Ollama or vLLM.</p>
+                        <h3 className="home-step-title">Your model, your GPU</h3>
+                        <p className="home-step-body">Use a provider you trust, or run open models on your own GPU, in your office or your cloud. Then no document, question or answer leaves your network.</p>
                     </div>
                     <div className="home-step">
                         <h3 className="home-step-title">Your team</h3>
@@ -214,7 +220,8 @@ const Home: React.FC = () => {
                 <h2 className="home-section-heading">Two ways to run it</h2>
                 <p className="home-section-sub">
                     The same Syntext either way. Start with an AI provider and move to your own models later in
-                    your settings.
+                    your settings. For firms with confidentiality duties, the second is the one to show your
+                    compliance team.
                 </p>
                 <div className="home-steps home-steps--two">
                     <div className="home-step">
