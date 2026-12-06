@@ -149,6 +149,19 @@ heavy_ingest_semaphore = asyncio.Semaphore(1)
 # user_id -> number of runs currently executing, used for the per-tenant cap.
 inflight_by_user: Dict[int, int] = {}
 
+# Runs this process is executing right now. The sweeper must never reclaim one
+# of these, because this process is plainly alive and still working on it.
+#
+# Measured 2026-12-05: the dev Mac went to sleep mid-ingest and woke for 45
+# seconds at a time (pmset log). Each time it woke, the sweeper's timer was
+# overdue and ran before the lease renewals did, found the leases expired
+# (wall-clock time had moved on while the process was frozen), and requeued
+# three runs this same process was still executing. Any pause does this: a
+# sleeping laptop server, a suspended VM, a stopped container. Renewal cannot
+# win that race from inside the paused process, but the sweeper can know which
+# runs are its own.
+executing_runs: set = set()
+
 # Track running tasks to ensure graceful shutdown. A set, because the loop adds
 # and removes entries as jobs start and finish rather than in batches.
 running_tasks: set = set()
@@ -160,6 +173,10 @@ work_available = asyncio.Event()
 
 # How often to sweep for runs whose lease expired.
 RECLAIM_INTERVAL = int(os.getenv("RECLAIM_INTERVAL", "60"))
+
+# A sweep that comes round this much later than RECLAIM_INTERVAL means the loop
+# itself was frozen; say so, since everything else on the loop was late too.
+LOOP_STALL_SECONDS = RECLAIM_INTERVAL + max(POLL_INTERVAL, 60) + 60
 
 # Liveness heartbeat. The worker serves no HTTP, so the image's HEALTHCHECK
 # (which curls port 3000) could never pass for it and left the container
@@ -651,16 +668,25 @@ async def reclaim_expired_runs() -> int:
     try:
         from sqlalchemy import select
 
+        # Ours first: push their leases forward so another worker's sweeper
+        # does not take them either, then leave them out of this sweep.
+        mine = list(executing_runs)
+        for run_id in mine:
+            await renew_lease(run_id)
+
         store = get_repository_manager()
         async with store.agent_run_repo.get_async_session() as session:
             now = datetime.utcnow()
+            conditions = [
+                AgentRun.status == "running",
+                AgentRun.lease_expires_at.is_not(None),
+                AgentRun.lease_expires_at < now,
+            ]
+            if mine:
+                conditions.append(AgentRun.id.not_in(mine))
             stmt = (
                 select(AgentRun)
-                .where(
-                    AgentRun.status == "running",
-                    AgentRun.lease_expires_at.is_not(None),
-                    AgentRun.lease_expires_at < now,
-                )
+                .where(*conditions)
                 .with_for_update(skip_locked=True)
                 .limit(20)
             )
@@ -770,6 +796,7 @@ async def _run_tracked(run_id: uuid.UUID, user_id: Optional[int]) -> None:
     """Run one job while maintaining the per-user in-flight count."""
     if user_id is not None:
         inflight_by_user[user_id] = inflight_by_user.get(user_id, 0) + 1
+    executing_runs.add(run_id)
     keepalive = asyncio.create_task(_hold_lease(run_id))
     try:
         await process_agent_run(run_id)
@@ -777,6 +804,7 @@ async def _run_tracked(run_id: uuid.UUID, user_id: Optional[int]) -> None:
         logger.exception(f"Agent run {run_id} raised")
     finally:
         keepalive.cancel()
+        executing_runs.discard(run_id)
         if user_id is not None:
             remaining = inflight_by_user.get(user_id, 1) - 1
             if remaining > 0:
@@ -819,7 +847,13 @@ async def worker_loop() -> None:
             _touch_heartbeat()
 
             # Return abandoned runs to the queue periodically.
-            if time.monotonic() - last_reclaim > RECLAIM_INTERVAL:
+            since = time.monotonic() - last_reclaim
+            if last_reclaim and since > LOOP_STALL_SECONDS:
+                # Nothing on this loop ran for that long. Timers, lease
+                # renewals and notifications were all late by about this much.
+                logger.warning(f"Worker loop stalled for {since:.0f}s (machine asleep or process paused?)")
+                emit("worker_loop_stalled", seconds=round(since))
+            if since > RECLAIM_INTERVAL:
                 await reclaim_expired_runs()
                 last_reclaim = time.monotonic()
 
