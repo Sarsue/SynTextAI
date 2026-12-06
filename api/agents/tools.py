@@ -45,7 +45,13 @@ SEARCH_TOP_K = 5
 # How much of each passage the model reads to judge it. The answer is written
 # from the whole passage; this is only what the searcher sees. A page read with
 # read_page is shown longer.
-PASSAGE_CHARS = 900
+#
+# Was 900 (2026-09-28, for speed). On 2026-12-06 that cut 33-55% of benchmark
+# chunks short, and the searcher judged them on a part that did not hold the
+# answer: Pub 15 p44 states the 6.0% FUTA rate at character 1,265, so the
+# French and Korean FUTA questions were refused 3 of 3 times with the page in
+# hand. 2000 shows about 90% of chunks whole.
+PASSAGE_CHARS = 2000
 PAGE_CHARS = 6000
 
 # Documents list_documents shows.
