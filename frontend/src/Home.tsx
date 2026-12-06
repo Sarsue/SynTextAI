@@ -6,7 +6,7 @@ import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
-import { SCORES_MEASURED, SUITES, LANGUAGES } from './publishedScores';
+import { SCORES_MEASURED, SUITES, LANGUAGES, NOT_YET } from './publishedScores';
 
 // 27 and 27.0 read the same; 16.3 keeps its decimal so a mean is not
 // mistaken for a single best run.
@@ -153,7 +153,7 @@ const Home: React.FC = () => {
                     </ul>
                     <p className="home-step-body">
                         English includes questions about French, German and Chinese documents, which is the harder case.
-                        Korean is not there yet.
+                        {NOT_YET.length > 0 && ` ${NOT_YET.join(' and ')} ${NOT_YET.length > 1 ? 'are' : 'is'} not there yet.`}
                     </p>
                 </div>
                 <p className="home-step-body" style={{ marginTop: 32 }}>
