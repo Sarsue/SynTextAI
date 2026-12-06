@@ -15,7 +15,8 @@ over three hours and starved the event loop (see executing_runs in
 api/workers/worker.py).
 
 This keeps each layer's projected keys and values between steps and only
-projects the new token. The arithmetic is the same arithmetic; the tests in
+projects the new token, and hands predict only the row it reads (see the end
+of _decoder_forward for the memory that saves). The arithmetic is the same arithmetic; the tests in
 api/tests/test_tableformer_cache.py check the decoded structures are
 identical on real tables. The patch only applies to the decoder code it was
 written against: if docling-ibm-models changes it, nothing is patched and a
@@ -123,13 +124,19 @@ def _decoder_forward(self, tgt, memory=None, cache: Optional[torch.Tensor] = Non
     for i, mod in enumerate(self.layers):
         output = _layer_step(mod, output, memory, self._kv_states[i])
         tag_cache.append(output)
-        if cache is not None:
+        if cache is not None and i + 1 < len(self.layers):
             output = torch.cat([cache[i], output], dim=0)
     if cache is not None:
         out_cache = torch.cat([cache, torch.stack(tag_cache, dim=0)], dim=1)
     else:
         out_cache = torch.stack(tag_cache, dim=0)
-    return output, out_cache
+    # The original returns every row so far, (n, batch, d). predict only ever
+    # reads decoded[-1], but it keeps that row in tag_H_buf for the box head,
+    # and a row is a view that holds its whole tensor alive. Over 1024 steps
+    # that kept every step's n x 512 output: about 2GB on Trane DC p15, whose
+    # page then peaked at 3.1GB and was killed in a 4GB container
+    # (2026-12-06). Returning only the last row gives predict the same values.
+    return tag_cache[-1], out_cache
 
 
 _ORIGINAL = {}
