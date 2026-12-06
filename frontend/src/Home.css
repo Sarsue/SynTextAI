@@ -854,3 +854,52 @@ body {
     display: block;
     margin-top: 10px;
 }
+
+/* ─── Published scores ─────────────────────────────────────────────────── */
+.home-score {
+    margin: 0 0 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.home-score-n {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #111;
+}
+
+.dark-mode .home-score-n { color: #f0f0f0; }
+
+.home-score-of {
+    font-size: 1rem;
+    color: #888;
+}
+
+.home-langs {
+    margin-top: 56px;
+}
+
+.home-langs-list {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    column-gap: 36px;
+}
+
+.home-langs-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #eee;
+    font-size: 0.9rem;
+    color: #444;
+}
+
+.dark-mode .home-langs-row { border-bottom-color: #222; color: #aaa; }
+
+.home-langs-n {
+    font-variant-numeric: tabular-nums;
+    color: #888;
+}

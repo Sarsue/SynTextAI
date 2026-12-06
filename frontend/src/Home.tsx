@@ -6,6 +6,11 @@ import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
+import { SCORES_MEASURED, SUITES, LANGUAGES } from './publishedScores';
+
+// 27 and 27.0 read the same; 16.3 keeps its decimal so a mean is not
+// mistaken for a single best run.
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
 
@@ -109,6 +114,56 @@ const Home: React.FC = () => {
                         </div>
                     ))}
                 </div>
+            </section>
+
+            <div className="home-divider" />
+
+            {/* Published scores. Numbers live in publishedScores.ts, copied from
+                measured runs; weak spots are shown, not trimmed. */}
+            <section className="home-section">
+                <p className="home-label">Measured, not claimed</p>
+                <h2 className="home-section-heading">We publish our scores.</h2>
+                <p className="home-section-sub">
+                    Every release is tested before it ships. The questions are public, so you can run them yourself.
+                </p>
+                <div className="home-steps home-steps--three">
+                    {SUITES.map(s => (
+                        <div key={s.title} className="home-step">
+                            <p className="home-score">
+                                <span className="home-score-n">{fmt(s.rightPage)}</span>
+                                <span className="home-score-of"> of {s.of}</span>
+                            </p>
+                            <h3 className="home-step-title">{s.title}</h3>
+                            <p className="home-step-body">
+                                {s.body}{' '}
+                                <a className="home-link" href={s.questionsUrl} target="_blank" rel="noreferrer">See the questions</a>
+                            </p>
+                        </div>
+                    ))}
+                </div>
+                <div className="home-langs">
+                    <h3 className="home-step-title">By the language you ask in</h3>
+                    <ul className="home-langs-list">
+                        {LANGUAGES.map(l => (
+                            <li key={l.name} className="home-langs-row">
+                                <span>{l.name}</span>
+                                <span className="home-langs-n">{fmt(l.rightPage)} of {l.of}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="home-step-body">
+                        English includes questions about French, German and Chinese documents, which is the harder case.
+                        Korean is not there yet.
+                    </p>
+                </div>
+                <p className="home-step-body" style={{ marginTop: 32 }}>
+                    Each number is how many questions were answered with the right page cited, averaged over three runs.
+                    Your documents are read, indexed and searched on your own server, and answers can come from open
+                    models on your own GPUs.
+                </p>
+                <p className="home-footnote">
+                    Measured {SCORES_MEASURED.date}, release {SCORES_MEASURED.release}.
+                </p>
             </section>
 
             <div className="home-divider" />
