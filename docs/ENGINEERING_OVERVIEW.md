@@ -667,9 +667,11 @@ Per-document language for exact-word search belongs inside each engine.
 - Published scores: the home page shows these numbers ("We publish our
   scores", `frontend/src/publishedScores.ts`), weak spots included, with links
   to the question files. Right page cited is the one measure shown everywhere,
-  as a three-pass mean. The file is updated by hand on each release from the
-  gate record whose `commit` is the release and the latest multilingual run;
-  nothing generates it yet, so a release that moves the gate must edit it too.
+  as a three-pass mean. `api/evals/publish_scores.py` writes the numbers to
+  `frontend/src/publishedScores.json` from the newest gate record and newest
+  three-pass multilingual run (or the files you name); `publishedScores.ts`
+  holds only the words. Run it after `release_gate.py record`. A language with
+  no right page is named on the page as not there yet.
 - `api/evals/retrieval_check.py`: cited page in a search's top 5, no model
   (HVAC 19/20, SMB 20/27 when written; on the dev corpus as of 2026-12-02 HVAC
   is 17/20, missing 13, 14 and 16: GSZC7 p7, whose diagram words Docling drops
