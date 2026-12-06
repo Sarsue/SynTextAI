@@ -132,6 +132,20 @@ and EasyOCR/RapidOCR; never deployed). Production Docling options throughout.
   49x17 grids) when it hits its 1,024-step decode limit, keeping each table as
   one cell of text.
 
+**Table decoding speed** (2026-12-06, `api/processors/tableformer_cache.py`).
+TableFormer writes a table's structure one token at a time, and at every step
+its decoder re-projected the whole sequence so far and the whole page image
+for attention: a table of n tokens cost about n². A page of IRS Pub 17 tax
+tables (50x20, discarded at the 1,024-step limit anyway) took 93s of table
+work. The decoder now keeps each layer's projections and projects only the
+new token. Checked on real pages, old against new, same process otherwise:
+36 HVAC tables (3,130 cells) identical; Carrier p40-49 433s to 206s, Goodman
+GSZC7 p59-68 111s to 64s, Trane minisplit p19-22 57s to 38s, Trane DC p19-24
+6,174s to 535s; Pub 17 zh p91 118s to 65s. Not compared: Trane DC p13-18 (the
+49x17 grids), whose original run was killed for memory in the 4GB API
+container in every slice tried. The patch installs only over the
+docling-ibm-models 4.0.5 source it was written against (digest check, test).
+
 ## Where things live
 
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
@@ -694,3 +708,14 @@ Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 - Agentic answers take 10-40s (fixed pipeline: about 10s).
 - gpt-oss-120b refuses calls under load (54 of 173 on 10-15); searching falls
   back to -Turbo (`AGENT_FALLBACK_MODEL`, ~4x); both failing says "try again".
+- A paused worker (machine asleep, VM suspended) loses its job leases: wall
+  time runs on, and on wake the sweeper fires before the renewals. Seen
+  2026-12-05 when the dev Mac slept mid-ingest (pmset wake times matched the
+  reclaims to the second) and three running ingests were requeued under the
+  worker still executing them. Fixed: the sweeper renews and skips this
+  process's own runs (`executing_runs`, `test_lease_sweeper.py`), and the loop
+  logs "Worker loop stalled". A second worker would still reclaim a paused
+  one's runs; there is one worker today.
+- One document is read at a time per worker, so a long one (a 300-page tax
+  publication with dozens of big tables) holds everyone else's uploads behind
+  it. Table decoding is now faster (above); there is no per-document time limit.
