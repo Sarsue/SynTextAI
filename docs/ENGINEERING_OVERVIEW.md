@@ -141,10 +141,14 @@ work. The decoder now keeps each layer's projections and projects only the
 new token. Checked on real pages, old against new, same process otherwise:
 36 HVAC tables (3,130 cells) identical; Carrier p40-49 433s to 206s, Goodman
 GSZC7 p59-68 111s to 64s, Trane minisplit p19-22 57s to 38s, Trane DC p19-24
-6,174s to 535s; Pub 17 zh p91 118s to 65s. Not compared: Trane DC p13-18 (the
-49x17 grids), whose original run was killed for memory in the 4GB API
-container in every slice tried. The patch installs only over the
-docling-ibm-models 4.0.5 source it was written against (digest check, test).
+6,174s to 535s, Trane DC p13-18 (the 49x17 grids) identical page by page at
+about 98s to 45s; Pub 17 zh p91 118s to 65s. Memory: predict keeps
+decoded[-1] per token, a view that held each step's whole n x 512 output, so a
+table at the 1,024-step limit grew about 2GB (Trane DC p15 alone peaked at
+3.1GB and was killed in the 4GB API container). The decoder now returns only
+that row: p15-18 peak 2.6-2.7GB before, 1.1-1.35GB after, same output. The
+patch installs only over the docling-ibm-models 4.0.5 source it was written
+against (digest check, test).
 
 ## Where things live
 
