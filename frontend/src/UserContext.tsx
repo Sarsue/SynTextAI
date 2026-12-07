@@ -22,6 +22,7 @@ import {
 } from './api';
 import { KnownWebSocketMessage, FileStatusUpdatePayload } from './types/websocketTypes';
 import { AnswerProgress, AnswerTrace } from './components/types';
+import { t } from './i18n';
 
 export interface IncomingChatMessage {
     historyId: number | null;
@@ -271,7 +272,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return response;
         } catch (error) {
             console.error('API call exception:', error);
-            setFileError('Failed to communicate with the server.');
+            setFileError(t('Failed to communicate with the server.'));
             return null;
         }
     }, [user]);
@@ -296,10 +297,10 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 setFiles(data.items || []);
                 setFilePagination({ page: data.page, pageSize: data.page_size, totalItems: data.total });
             } else {
-                setFileError('Failed to fetch files.');
+                setFileError(t('Failed to fetch files.'));
             }
         } catch (error) {
-            setFileError('An unexpected error occurred while fetching files.');
+            setFileError(t('An unexpected error occurred while fetching files.'));
         } finally {
             setIsLoadingFiles(false);
         }
@@ -371,7 +372,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             connectingRef.current = false;
             setWebSocketStatus('connected');
             console.log('WebSocket connection established.');
-            addToast('Real-time connection established.', 'success');
+            addToast(t('Real-time connection established.'), 'success');
             reconnectionAttempts.current = 0;
             if (reconnectTimeoutId.current) clearTimeout(reconnectTimeoutId.current);
         };
@@ -384,7 +385,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     case 'file_processed': {
                         const updatedFile = (parsedMessage.result || parsedMessage.data) as UploadedFile;
                         setFiles(prevFiles => prevFiles.map(f => (f.id === updatedFile.id ? updatedFile : f)));
-                        addToast(`File "${updatedFile.file_name}" has been processed.`, 'success');
+                        addToast(t('File "{name}" has been processed.', { name: updatedFile.file_name }), 'success');
                         break;
                     }
 
@@ -395,7 +396,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                                 prevFiles.map(f => (f.id === data.file_id ? { ...f, status: data.status } : f))
                             );
                             if (data.status === 'processed') {
-                                addToast('File processing completed.', 'success');
+                                addToast(t('File processing completed.'), 'success');
                             }
                         }
                         break;
@@ -436,9 +437,9 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     // still signed in.
                     case 'removed_from_organization': {
                         const data: any = parsedMessage.data || {};
-                        const name = data.organization_name || 'that organization';
+                        const name = data.organization_name || t('that organization');
                         addToast(
-                            `You no longer have access to ${name}. If that's a mistake, ask whoever manages it.`,
+                            t("You no longer have access to {name}. If that's a mistake, ask whoever manages it.", { name }),
                             'warning',
                         );
                         clearActiveOrganization();
@@ -486,7 +487,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         setIncomingChatMessage({
                             historyId: data.history_id ?? null,
                             content: data.status === 'error'
-                                ? (data.error || 'Something went wrong generating that answer.')
+                                ? (data.error || t('Something went wrong generating that answer.'))
                                 : (data.message || ''),
                             isError: data.status === 'error',
                             receivedAt: Date.now(),
@@ -512,7 +513,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     case 'file_deleted': {
                         const data = parsedMessage.data as { file_id: number };
                         setFiles(prevFiles => prevFiles.filter(f => f.id !== data.file_id));
-                        addToast(`File was deleted.`, 'info');
+                        addToast(t('File was deleted.'), 'info');
                         break;
                     }
                 }
@@ -523,7 +524,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         ws.onerror = (error) => {
             console.error('WebSocket error:', error);
-            addToast('WebSocket connection error.', 'error');
+            addToast(t('WebSocket connection error.'), 'error');
         };
 
         ws.onclose = () => {
@@ -540,11 +541,12 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 setWebSocketStatus('reconnecting');
                 reconnectionAttempts.current++;
                 const delay = Math.pow(2, reconnectionAttempts.current) * 1000;
-                addToast(`Connection lost. Reconnecting...`, 'warning');
+                addToast(t('Connection lost. Reconnecting...'), 'warning');
+
                 reconnectTimeoutId.current = setTimeout(initializeWebSocket, delay);
             } else {
                 setWebSocketStatus('disconnected');
-                addToast('Could not re-establish real-time connection. Please refresh the page.', 'error');
+                addToast(t('Could not re-establish real-time connection. Please refresh the page.'), 'error');
             }
         };
     }, [user, addToast]);
@@ -666,7 +668,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const url = `/api/v1/files/${fileId}`;
         const response = await _callApiWithTokenInternal(url, 'DELETE');
         if (response?.ok) {
-            addToast('File deleted successfully!', 'success');
+            addToast(t('File deleted successfully!'), 'success');
             // Reload in the scope the caller was standing in. This passed null,
             // which falls through to the organization filter, so deleting one
             // document from a workspace redrew the list with every document in
@@ -676,7 +678,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             // context does not hold it, so the caller has to say.
             await loadUserFiles(filePagination.page, filePagination.pageSize, scope);
         } else {
-            addToast('Failed to delete file.', 'error');
+            addToast(t('Failed to delete file.'), 'error');
         }
     }, [_callApiWithTokenInternal, addToast, loadUserFiles, filePagination.page, filePagination.pageSize]);
     

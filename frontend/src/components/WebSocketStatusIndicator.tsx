@@ -1,41 +1,44 @@
 import React from 'react';
 import { useUserContext } from '../UserContext';
 import './WebSocketStatusIndicator.css';
+import { useT } from '../i18n';
 
 const WebSocketStatusIndicator: React.FC = () => {
     const { webSocketStatus } = useUserContext();
+    const { t } = useT();
 
     const getStatusInfo = () => {
         switch (webSocketStatus) {
             case 'connected':
                 return {
                     className: 'connected',
-                    title: 'Real-time connection active',
-                    text: 'Connected'
+                    title: t('Real-time connection active'),
+                    text: t('Connected')
                 };
             case 'connecting':
                 return {
                     className: 'connecting',
-                    title: 'Connecting to real-time service...',
-                    text: 'Connecting'
+                    title: t('Connecting to real-time service...'),
+                    text: t('Connecting')
                 };
             case 'reconnecting':
                 return {
                     className: 'reconnecting',
-                    title: 'Connection lost. Attempting to reconnect...',
-                    text: 'Reconnecting'
+                    title: t('Connection lost. Attempting to reconnect...'),
+                    text: t('Reconnecting')
                 };
             case 'disconnected':
                 return {
                     className: 'disconnected',
-                    title: 'Real-time connection lost. Please refresh the page.',
-                    text: 'Disconnected'
+                    title: t('Real-time connection lost. Please refresh the page.'),
+                    text: t('Disconnected')
                 };
             default:
                 return {
                     className: 'disconnected',
-                    title: 'Unknown connection status',
-                    text: 'Unknown'
+                    title: t('Unknown connection status'),
+                    text: t('Unknown')
+
                 };
         }
     };

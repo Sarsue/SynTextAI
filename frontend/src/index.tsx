@@ -5,6 +5,7 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { UserProvider } from './UserContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { initI18n } from './i18n';
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration"; // Import service worker
 
 // Automated sign-in for local testing. A dynamic import behind a literal-false
@@ -22,13 +23,16 @@ if (import.meta.env.DEV) {
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
-root.render(
-  <ToastProvider>
-    <UserProvider>
-      <App />
-    </UserProvider>
-  </ToastProvider>
-);
+// The interface language loads first, so the first paint is already in it.
+initI18n().finally(() => {
+  root.render(
+    <ToastProvider>
+      <UserProvider>
+        <App />
+      </UserProvider>
+    </ToastProvider>
+  );
+});
 
 
 // If you want to start measuring performance in your app, pass a function

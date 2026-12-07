@@ -4,6 +4,7 @@ import { apiFetch } from '../api';
 import { useUserContext } from '../UserContext';
 import { formatServerTime } from '../utils/serverTime';
 import './ConnectionsPanel.css';
+import { N_, t, useT } from '../i18n';
 
 interface Workspace {
     id: number;
@@ -29,10 +30,10 @@ interface Connection {
  *  an answer to. Never is first and is the default: forced rotation nobody
  *  asked for mostly produces integrations that break silently on a Tuesday. */
 const EXPIRY_CHOICES: { label: string; days: number | null }[] = [
-    { label: 'Never', days: null },
-    { label: '30 days', days: 30 },
-    { label: '90 days', days: 90 },
-    { label: '1 year', days: 365 },
+    { label: N_('Never'), days: null },
+    { label: N_('30 days'), days: 30 },
+    { label: N_('90 days'), days: 90 },
+    { label: N_('1 year'), days: 365 },
 ];
 
 const expiryToIso = (days: number | null): string | null => {
@@ -57,6 +58,7 @@ const expiryToIso = (days: number | null): string | null => {
  */
 const ConnectionsPanel: React.FC = () => {
     const { user, activeOrganizationId, orgContext } = useUserContext();
+    useT();
 
     const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
     const [workspaceId, setWorkspaceId] = useState<number | null>(null);
@@ -110,7 +112,7 @@ const ConnectionsPanel: React.FC = () => {
                 setWorkspaces(list);
                 setWorkspaceId(list.length ? list[0].id : null);
             } catch {
-                if (!cancelled) setError('Could not load workspaces right now.');
+                if (!cancelled) setError(t('Could not load workspaces right now.'));
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -127,7 +129,7 @@ const ConnectionsPanel: React.FC = () => {
             setConnections(await res.json());
             setError(null);
         } catch {
-            setError('Could not load connections right now.');
+            setError(t('Could not load connections right now.'));
         }
     }, [authHeader]);
 
@@ -161,7 +163,7 @@ const ConnectionsPanel: React.FC = () => {
             setName('');
             await loadConnections(workspaceId);
         } catch {
-            setError('Could not create the connection. Try again.');
+            setError(t('Could not create the connection. Try again.'));
         } finally {
             setCreating(false);
         }
@@ -172,7 +174,7 @@ const ConnectionsPanel: React.FC = () => {
         // Named, not "this key". Somebody with four rows on screen is choosing
         // between them, and the name is the only thing telling them apart.
         const sure = window.confirm(
-            `Revoke "${connection.name}"? Anything using it stops working immediately.`,
+            t('Revoke "{name}"? Anything using it stops working immediately.', { name: connection.name }),
         );
         if (!sure) return;
         try {
@@ -184,7 +186,7 @@ const ConnectionsPanel: React.FC = () => {
             if (!res.ok) throw new Error(`status ${res.status}`);
             await loadConnections(workspaceId);
         } catch {
-            setError('Could not revoke that connection.');
+            setError(t('Could not revoke that connection.'));
         }
     };
 
@@ -202,7 +204,7 @@ const ConnectionsPanel: React.FC = () => {
     };
 
     if (!canManage) return null;
-    if (loading) return <p className="connections-status">Loading connections…</p>;
+    if (loading) return <p className="connections-status">{t('Loading connections...')}</p>;
 
     // Before the empty state, because a failed load used to render as "create a
     // workspace first" to somebody who has five. An error has to say it is one.
@@ -213,7 +215,7 @@ const ConnectionsPanel: React.FC = () => {
     if (!workspaces.length) {
         return (
             <p className="connections-status">
-                Create a workspace first. A connection is issued for one workspace.
+                {t('Create a workspace first. A connection is issued for one workspace.')}
             </p>
         );
     }
@@ -225,13 +227,11 @@ const ConnectionsPanel: React.FC = () => {
     return (
         <div className="connections-panel">
             <p className="connections-intro">
-                Let something other than a browser read one workspace: Claude, a
-                script, a report. Read only, and it can never do more than the
-                person who created it.
+                {t('Let something other than a browser read one workspace: Claude, a script, a report. Read only, and it can never do more than the person who created it.')}
             </p>
 
             <label className="connections-field">
-                <span className="connections-label">Workspace</span>
+                <span className="connections-label">{t('Workspace')}</span>
                 <select
                     className="connections-input"
                     value={workspaceId ?? ''}
@@ -246,29 +246,29 @@ const ConnectionsPanel: React.FC = () => {
             {newToken && (
                 <div className="connections-token">
                     <p className="connections-token-warning">
-                        Copy this now. It is not stored and cannot be shown again.
+                        {t('Copy this now. It is not stored and cannot be shown again.')}
                     </p>
                     <code className="connections-token-value">{newToken}</code>
                     <button type="button" className="connections-copy" onClick={copy}>
-                        {copied ? 'Copied' : 'Copy'}
+                        {copied ? t('Copied') : t('Copy')}
                     </button>
                 </div>
             )}
 
             <form className="connections-create" onSubmit={create}>
                 <label className="connections-field">
-                    <span className="connections-label">Name</span>
+                    <span className="connections-label">{t('Name')}</span>
                     <input
                         className="connections-input"
                         type="text"
                         value={name}
                         maxLength={100}
-                        placeholder="Claude desktop"
+                        placeholder={t('Claude desktop')}
                         onChange={(e) => setName(e.target.value)}
                     />
                 </label>
                 <label className="connections-field">
-                    <span className="connections-label">Expires</span>
+                    <span className="connections-label">{t('Expires')}</span>
                     <select
                         className="connections-input"
                         value={expiryDays === null ? '' : String(expiryDays)}
@@ -281,7 +281,7 @@ const ConnectionsPanel: React.FC = () => {
                                 key={choice.label}
                                 value={choice.days === null ? '' : String(choice.days)}
                             >
-                                {choice.label}
+                                {t(choice.label)}
                             </option>
                         ))}
                     </select>
@@ -291,14 +291,14 @@ const ConnectionsPanel: React.FC = () => {
                     className="connections-button"
                     disabled={!name.trim() || creating}
                 >
-                    {creating ? 'Creating…' : 'Create connection'}
+                    {creating ? t('Creating...') : t('Create connection')}
                 </button>
             </form>
 
             {error && <p className="connections-status">{error}</p>}
 
             {connections.length === 0 ? (
-                <p className="connections-status">Nothing is connected to this workspace.</p>
+                <p className="connections-status">{t('Nothing is connected to this workspace.')}</p>
             ) : (
                 <ul className="connections-list">
                     {connections.map((c) => (
@@ -310,7 +310,7 @@ const ConnectionsPanel: React.FC = () => {
                                 <span className="connections-name">{c.name}</span>
                                 <code className="connections-prefix">
                                     {c.kind === 'oauth'
-                                        ? 'Connected app'
+                                        ? t('Connected app')
                                         : `stx_live_${c.prefix}…`}
                                 </code>
                             </div>
@@ -321,17 +321,18 @@ const ConnectionsPanel: React.FC = () => {
                                     anything still depends on it. */}
                                 <span>
                                     {c.last_used_at
-                                        ? `Last used ${formatServerTime(c.last_used_at)}`
-                                        : 'Never used'}
+                                        ? t('Last used {time}', { time: formatServerTime(c.last_used_at) })
+                                        : t('Never used')}
                                 </span>
                                 {c.revoked_at && (
-                                    <span>Revoked {formatServerTime(c.revoked_at)}</span>
+                                    <span>{t('Revoked {time}', { time: formatServerTime(c.revoked_at) })}</span>
                                 )}
                                 {!c.revoked_at && c.expires_at && (
                                     <span>
                                         {new Date(c.expires_at) <= new Date()
-                                            ? `Expired ${formatServerTime(c.expires_at)}`
-                                            : `Expires ${formatServerTime(c.expires_at)}`}
+                                            ? t('Expired {time}', { time: formatServerTime(c.expires_at) })
+                                            : t('Expires {time}', { time: formatServerTime(c.expires_at) })}
+
                                     </span>
                                 )}
                             </div>
@@ -341,7 +342,7 @@ const ConnectionsPanel: React.FC = () => {
                                     className="connections-revoke"
                                     onClick={() => revoke(c)}
                                 >
-                                    Revoke
+                                    {t('Revoke')}
                                 </button>
                             )}
                         </li>

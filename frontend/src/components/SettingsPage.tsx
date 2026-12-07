@@ -9,7 +9,8 @@ import { useUserContext } from '../UserContext';
 import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
 import ChangePasswordForm from './ChangePasswordForm';
-import LanguageSetting from './LanguageSetting';
+import LanguageSetting, { InterfaceLanguageSetting } from './LanguageSetting';
+import { useT } from '../i18n';
 import TeamPanel from './TeamPanel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
     const { darkMode, setDarkMode, setUser, orgContext, activeOrganizationId, setActiveOrganization, clearActiveOrganization, logout } = useUserContext();
 
     const { section } = useParams<{ section?: string }>();
+    const { t, tp } = useT();
 
     /* Every section, in the order they are worth reading: what you are paying
        for, who you are, who else is here, what they have been doing, what is
@@ -34,14 +36,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
        enforces, so a hidden row is never the only thing standing between
        somebody and a panel they may not open. */
     const SECTIONS = [
-        { id: 'organization', label: 'Organization', when: !!orgContext?.can_rename_organization },
-        { id: 'team', label: 'Team', when: !!orgContext?.can_manage_members },
-        { id: 'usage', label: 'Usage', when: !!orgContext?.can_manage_members },
-        { id: 'connections', label: 'Connections', when: !!orgContext?.can_manage_members },
-        { id: 'language', label: 'Language', when: true },
-        { id: 'password', label: 'Password', when: true },
-        { id: 'theme', label: 'Theme', when: true },
-        { id: 'account', label: 'Delete Account', when: true },
+        { id: 'organization', label: t('Organization'), when: !!orgContext?.can_rename_organization },
+        { id: 'team', label: t('Team'), when: !!orgContext?.can_manage_members },
+        { id: 'usage', label: t('Usage'), when: !!orgContext?.can_manage_members },
+        { id: 'connections', label: t('Connections'), when: !!orgContext?.can_manage_members },
+        { id: 'language', label: t('Language'), when: true },
+        { id: 'password', label: t('Password'), when: true },
+        { id: 'theme', label: t('Theme'), when: true },
+        { id: 'account', label: t('Delete Account'), when: true },
     ];
     const visibleSections = SECTIONS.filter((s) => s.when);
 
@@ -133,11 +135,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                 // Re-read the context so the new name is reflected everywhere.
                 await setActiveOrganization(activeOrganizationId);
             } else {
-                addToast('Could not rename the organization. Please try again.', 'error');
+                addToast(t('Could not rename the organization. Please try again.'), 'error');
             }
         } catch (e) {
             console.error('Error renaming organization', e);
-            addToast('Could not rename the organization. Please try again.', 'error');
+            addToast(t('Could not rename the organization. Please try again.'), 'error');
         } finally {
             setIsRenaming(false);
         }
@@ -147,7 +149,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         setConfirmingDelete(false);
 
         if (!user) {
-            addToast('No user found.', 'error');
+            addToast(t('No user found.'), 'error');
             return;
         }
 
@@ -162,7 +164,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
             });
 
             if (response.ok) {
-                addToast('Your account has been deleted.', 'success');
+                addToast(t('Your account has been deleted.'), 'success');
                 // The active organization is persisted, so without clearing it
                 // a fresh signup would resolve back to the deleted account's
                 // organization.
@@ -196,13 +198,13 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                 // reading .error showed 'Unknown error' for every real message.
                 const detail = errorData?.detail ?? errorData?.error;
                 addToast(
-                    `Failed to delete account: ${typeof detail === 'string' ? detail : 'Unknown error'}`,
+                    t('Failed to delete account: {reason}', { reason: typeof detail === 'string' ? detail : t('Unknown error') }),
                     'error',
                 );
             }
         } catch (error) {
             console.error("Error deleting account:", error);
-            addToast('A network error occurred. Please try again later.', 'error');
+            addToast(t('A network error occurred. Please try again later.'), 'error');
         }
     };
 
@@ -222,6 +224,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                     size="icon-sm"
                     className="close-button"
                     onClick={() => navigate('/chat')}
+                    aria-label={t('Close settings')}
                 >
                     <X className="size-4" />
                 </Button>
@@ -238,7 +241,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                 row is a courtesy, not the control: every panel behind it asks
                 the API, which refuses on its own. */}
             <div className="settings-shell">
-                <nav className="settings-rail" aria-label="Settings sections">
+                <nav className="settings-rail" aria-label={t('Settings sections')}>
                     {visibleSections.map((s) => (
                         <button
                             key={s.id}
@@ -256,8 +259,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                     {!canLeaveSettings && (
                         <div className="settings-section">
                             <p className="text-sm">
-                                <strong>{orgContext?.name || 'This organization'}</strong> has no
-                                plan yet. Choose one below to start using it.
+                                {t('{organization} has no plan yet. Choose one below to start using it.', { organization: orgContext?.name || t('This organization') })}
                             </p>
                             {/* An exit. Somebody who signed up for their own company
                                 while already belonging to another was trapped here:
@@ -267,15 +269,13 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                 chooser would auto-resolve and return them here. */}
                             {otherOrganizations > 0 && (
                                 <p className="text-sm text-muted-foreground" style={{ marginTop: 8 }}>
-                                    Or{' '}
                                     <button
                                         type="button"
                                         className="auth-link"
                                         onClick={() => navigate('/select-organization')}
                                     >
-                                        switch to another organization
-                                    </button>{' '}
-                                    you belong to.
+                                        {t('Or switch to another organization you belong to.')}
+                                    </button>
                                 </p>
                             )}
                         </div>
@@ -292,10 +292,10 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                 during onboarding, which is easy to skip. */}
                             {orgContext?.can_rename_organization && (
                                 <div className="settings-section">
-                                    <h2 className="section-title">Organization</h2>
+                                    <h2 className="section-title">{t('Organization')}</h2>
                                     <div className="section-content">
                                         <label className="settings-label" htmlFor="org-name-input">
-                                            Company name
+                                            {t('Company name')}
                                         </label>
                                         <div className="settings-inline-form">
                                             <Input
@@ -312,18 +312,16 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                                     orgName.trim() === (orgContext.name || '')
                                                 }
                                             >
-                                                {isRenaming ? 'Saving...' : 'Save'}
+                                                {isRenaming ? t('Saving...') : t('Save')}
                                             </Button>
                                         </div>
                                         <p className="text-sm text-muted-foreground">
-                                            Your team sees this name when you invite them.
+                                            {t('Your team sees this name when you invite them.')}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
-                                            {orgContext.seats_used}{' '}
-                                            {orgContext.seats_used === 1 ? 'member' : 'members'}
                                             {orgContext.seat_limit
-                                                ? ` of ${orgContext.seat_limit} seats`
-                                                : ''}
+                                                ? tp(orgContext.seats_used, '{count} member of {limit} seats', '{count} members of {limit} seats', { limit: orgContext.seat_limit })
+                                                : tp(orgContext.seats_used, '{count} member', '{count} members')}
                                         </p>
                                     </div>
                                 </div>
@@ -333,14 +331,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
 
                     {active === 'team' && (
                         <div className="settings-section">
-                            <h2 className="section-title">Team</h2>
+                            <h2 className="section-title">{t('Team')}</h2>
                             <TeamPanel />
                         </div>
                     )}
 
                     {active === 'usage' && (
                             <div className="settings-section">
-                                <h2 className="section-title">Usage</h2>
+                                <h2 className="section-title">{t('Usage')}</h2>
                                 <UsagePanel />
                             </div>
                     )}
@@ -351,7 +349,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                     and what it has been doing are the same question, and this
                                     is the screen somebody is already on when they ask it. */}
                                 <div className="settings-section">
-                                    <h2 className="section-title">Connections</h2>
+                                    <h2 className="section-title">{t('Connections')}</h2>
                                     <ConnectionsPanel />
                                 </div>
                         </>
@@ -359,8 +357,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
 
                     {active === 'language' && (
                             <div className="settings-section">
-                                <h2 className="section-title">Language</h2>
+                                <h2 className="section-title">{t('Language')}</h2>
                                 <div className="section-content" style={{ maxWidth: 360 }}>
+                                    <h3 className="settings-label">{t('Interface language')}</h3>
+                                    <InterfaceLanguageSetting />
+                                    <h3 className="settings-label" style={{ marginTop: 20 }}>{t('Answer language')}</h3>
                                     <LanguageSetting />
                                 </div>
                             </div>
@@ -368,7 +369,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
 
                     {active === 'password' && (
                             <div className="settings-section">
-                                <h2 className="section-title">Password</h2>
+                                <h2 className="section-title">{t('Password')}</h2>
                                 <div className="section-content" style={{ maxWidth: 360 }}>
                                     <ChangePasswordForm />
                                 </div>
@@ -377,7 +378,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
 
                     {active === 'theme' && (
                             <div className="settings-section">
-                                <h2 className="section-title">Theme</h2>
+                                <h2 className="section-title">{t('Theme')}</h2>
                                 <div className="section-content">
                                     <DarkModeToggle darkMode={darkMode} setDarkMode={setDarkMode} />
                                 </div>
@@ -388,7 +389,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                         <>
                                 {/* Account Management Section */}
                                 <div className="settings-section">
-                                    <h2 className="section-title text-destructive">Delete Account</h2>
+                                    <h2 className="section-title text-destructive">{t('Delete Account')}</h2>
                                     <div className="section-content">
                                         {/* Says what actually happens. It promised to erase
                                             "uploaded files" full stop, which is wrong for a
@@ -397,33 +398,30 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                             would mean one person leaving takes their
                                             colleagues' knowledge base with them. */}
                                         <p className="text-sm text-muted-foreground">
-                                            This permanently erases:
+                                            {t('This permanently erases:')}
                                         </p>
                                         <ul className="list-disc ml-5 text-sm text-muted-foreground">
-                                            <li>Your account, sign-in and payment details</li>
-                                            <li>Your chat history</li>
+                                            <li>{t('Your account, sign-in and payment details')}</li>
+                                            <li>{t('Your chat history')}</li>
                                             {(impact?.organizations || []).map((o: any) => (
                                                 <li key={o.organization_id}>
                                                     <strong>{o.name}</strong>
-                                                    {o.documents > 0 && `, and its ${o.documents} document${o.documents === 1 ? '' : 's'}`}
-                                                    {o.other_members > 0 && `. ${o.other_members} other ${o.other_members === 1 ? 'person loses' : 'people lose'} access`}
+                                                    {o.documents > 0 && tp(o.documents, ', and its {count} document', ', and its {count} documents')}
+                                                    {o.other_members > 0 && tp(o.other_members, '. {count} other person loses access', '. {count} other people lose access')}
                                                 </li>
                                             ))}
-                                            {!impact && <li>Any company you own, and everything in it</li>}
+                                            {!impact && <li>{t('Any company you own, and everything in it')}</li>}
                                         </ul>
                                         {impact?.loses_access > 0 && (
                                             <p className="text-sm text-destructive">
-                                                You own a company other people are using. Deleting your
-                                                account ends it for them too: you hold the card, so the
-                                                subscription goes with you and nobody can take it over.
+                                                {t('You own a company other people are using. Deleting your account ends it for them too: you hold the card, so the subscription goes with you and nobody can take it over.')}
                                             </p>
                                         )}
                                         <p className="text-sm text-muted-foreground">
-                                            Documents in a company you only belong to stay with that
-                                            company. It cannot be undone.
+                                            {t('Documents in a company you only belong to stay with that company. It cannot be undone.')}
                                         </p>
                                         <Button variant="destructive" onClick={() => setConfirmingDelete(true)} className="w-fit">
-                                            Delete My Account
+                                            {t('Delete My Account')}
                                         </Button>
                                     </div>
                                 </div>
@@ -434,19 +432,24 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
 
             <ConfirmDialog
                 open={confirmingDelete}
-                title="Delete your account?"
+                title={t('Delete your account?')}
                 // The last screen before it happens says the number, not a
                 // category. "3 people lose access to 12 documents" is a
                 // sentence somebody can weigh; "uploaded documents" is not.
                 description={
                     impact?.loses_access > 0
-                        ? `This deletes ${impact.organizations.map((o: any) => o.name).join(', ')}. `
-                          + `${impact.loses_access} other ${impact.loses_access === 1 ? 'person loses' : 'people lose'} access`
-                          + `${impact.documents_deleted > 0 ? ` and ${impact.documents_deleted} document${impact.documents_deleted === 1 ? '' : 's'} are deleted` : ''}. `
-                          + 'It cannot be undone.'
-                        : 'This permanently removes your payment details, chat history, uploaded documents and account credentials. It cannot be undone.'
+                        ? [
+                            t('This deletes {organizations}.', { organizations: impact.organizations.map((o: any) => o.name).join(', ') }),
+                            tp(impact.loses_access, '{count} other person loses access.', '{count} other people lose access.'),
+                            impact.documents_deleted > 0
+                                ? tp(impact.documents_deleted, '{count} document is deleted.', '{count} documents are deleted.')
+                                : '',
+                            t('It cannot be undone.'),
+                          ].filter(Boolean).join(' ')
+                        : t('This permanently removes your payment details, chat history, uploaded documents and account credentials. It cannot be undone.')
                 }
-                confirmLabel="Delete my account"
+                confirmLabel={t('Delete my account')}
+
                 destructive
                 onConfirm={handleDeleteAccount}
                 onCancel={() => setConfirmingDelete(false)}

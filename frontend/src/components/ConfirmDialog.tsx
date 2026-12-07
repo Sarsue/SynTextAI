@@ -9,6 +9,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useT } from '../i18n';
 
 interface ConfirmDialogProps {
     open: boolean;
@@ -34,12 +35,14 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     open,
     title,
     description,
-    confirmLabel = 'Confirm',
-    cancelLabel = 'Cancel',
+    confirmLabel,
+    cancelLabel,
     destructive = false,
     onConfirm,
     onCancel,
-}) => (
+}) => {
+    const { t } = useT();
+    return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
         <AlertDialogContent>
             <AlertDialogHeader>
@@ -72,16 +75,18 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 )}
             </AlertDialogHeader>
             <AlertDialogFooter>
-                <AlertDialogCancel onClick={onCancel}>{cancelLabel}</AlertDialogCancel>
+                <AlertDialogCancel onClick={onCancel}>{cancelLabel ?? t('Cancel')}</AlertDialogCancel>
                 <AlertDialogAction
                     onClick={onConfirm}
                     className={destructive ? 'bg-destructive text-white hover:bg-destructive/90' : undefined}
                 >
-                    {confirmLabel}
+                    {confirmLabel ?? t('Confirm')}
                 </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
-);
+    );
+};
+
 
 export default ConfirmDialog;

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { AnswerTrace as Trace } from './types';
 import './AnswerTrace.css';
+import { t, tp, useT } from '../i18n';
 
 /**
  * How an answer was made, collapsed to one line under it.
@@ -16,24 +17,26 @@ import './AnswerTrace.css';
  * models, costs and ids on purpose.
  */
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-const summaryLine = (t: Trace): string => {
-    const parts: string[] = [];
-    if (t.checked) {
-        parts.push(`Checked ${plural(t.checked.claims, 'claim', 'claims')}`);
+const summaryLine = (trace: Trace): string => {
+    let line: string;
+    if (trace.checked && trace.path === 'multi') {
+        line = t('Checked {claims} across {documents}', {
+            claims: tp(trace.checked.claims, '{count} claim', '{count} claims'),
+            documents: tp(trace.documents.length, '{count} document', '{count} documents'),
+        });
+    } else if (trace.checked) {
+        line = tp(trace.checked.claims, 'Checked {count} claim', 'Checked {count} claims');
+    } else if (trace.path === 'multi') {
+        line = tp(trace.documents.length, 'Asked {count} document', 'Asked {count} documents');
+    } else {
+        line = t('Searched your documents');
     }
-    if (t.path === 'multi') {
-        parts.push(`${parts.length ? 'across' : 'Asked'} ${plural(t.documents.length, 'document', 'documents')}`);
-    } else if (!t.checked) {
-        parts.push('Searched your documents');
-    }
-    let line = parts.join(' ');
-    if (t.seconds != null) line += ` · ${t.seconds.toFixed(1)}s`;
+    if (trace.seconds != null) line += ` · ${trace.seconds.toFixed(1)}s`;
     return line;
 };
 
 const AnswerTrace: React.FC<{ trace: Trace }> = ({ trace }) => {
+    useT();
     const [open, setOpen] = useState(false);
     const { documents, checked } = trace;
     const multi = trace.path === 'multi';
@@ -55,22 +58,22 @@ const AnswerTrace: React.FC<{ trace: Trace }> = ({ trace }) => {
                     <li>
                         <div className="answer-trace-step">
                             {multi
-                                ? `Asked ${plural(documents.length, 'document', 'documents')} separately`
-                                : 'Searched your documents'}
+                                ? tp(documents.length, 'Asked {count} document separately', 'Asked {count} documents separately')
+                                : t('Searched your documents')}
                         </div>
                         <p className="answer-trace-note">
                             {multi
-                                ? 'The question needed more than one document, so each was read on its own.'
+                                ? t('The question needed more than one document, so each was read on its own.')
                                 : documents.length
-                                    ? `Read passages from ${plural(documents.length, 'document', 'documents')}.`
-                                    : 'Read the passages that best matched the question.'}
+                                    ? tp(documents.length, 'Read passages from {count} document.', 'Read passages from {count} documents.')
+                                    : t('Read the passages that best matched the question.')}
                         </p>
                         {documents.length > 0 && (
                             <ul className="answer-trace-docs">
                                 {documents.map((d, i) => (
                                     <li key={i} className={d.answered ? '' : 'is-quiet'}>
                                         {d.name}
-                                        {multi && !d.answered && <span> · had no answer</span>}
+                                        {multi && !d.answered && <span> · {t('had no answer')}</span>}
                                     </li>
                                 ))}
                             </ul>
@@ -79,25 +82,26 @@ const AnswerTrace: React.FC<{ trace: Trace }> = ({ trace }) => {
 
                     {multi && (
                         <li>
-                            <div className="answer-trace-step">Combined their answers</div>
+                            <div className="answer-trace-step">{t('Combined their answers')}</div>
                             <p className="answer-trace-note">
-                                Each fact keeps the page it came from.
+                                {t('Each fact keeps the page it came from.')}
                             </p>
                         </li>
                     )}
 
                     {checked && (
                         <li>
-                            <div className="answer-trace-step">Checked each citation against its page</div>
+                            <div className="answer-trace-step">{t('Checked each citation against its page')}</div>
                             <ul className="answer-trace-counts">
-                                <li><span className="num">{checked.confirmed}</span> confirmed</li>
+                                <li><span className="num">{checked.confirmed}</span> {t('confirmed')}</li>
                                 {checked.moved > 0 && (
-                                    <li><span className="num">{checked.moved}</span> moved to the page that says it</li>
+                                    <li><span className="num">{checked.moved}</span> {t('moved to the page that says it')}</li>
                                 )}
                                 {checked.unconfirmed > 0 && (
                                     <li className="is-caution">
-                                        <span className="num">{checked.unconfirmed}</span> could not be confirmed, marked in the answer
+                                        <span className="num">{checked.unconfirmed}</span> {t('could not be confirmed, marked in the answer')}
                                     </li>
+
                                 )}
                             </ul>
                         </li>

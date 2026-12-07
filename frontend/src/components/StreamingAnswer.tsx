@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AnswerProgress } from './types';
 import './StreamingAnswer.css';
+import { t, tp, useT } from '../i18n';
 
 /**
  * An answer while it is being made: what step it is on, how long it has
@@ -25,10 +26,10 @@ import './StreamingAnswer.css';
 /** The agents choose their own searches, so the step names what they chose:
  *  the query being searched, the document being read. */
 const STAGES: Record<string, (info: Record<string, number | string>) => string> = {
-    searching: (i) => (i.query ? `Searching \u201c${i.query}\u201d` : 'Searching your documents'),
-    reading: (i) => (i.document ? `Reading ${i.document}` : 'Reading your documents'),
-    writing: () => 'Writing',
-    checking: (i) => `Checking ${i.claims} ${i.claims === 1 ? 'claim' : 'claims'}`,
+    searching: (i) => (i.query ? t('Searching “{query}”', { query: i.query }) : t('Searching your documents')),
+    reading: (i) => (i.document ? t('Reading {document}', { document: i.document }) : t('Reading your documents')),
+    writing: () => t('Writing'),
+    checking: (i) => tp(Number(i.claims), 'Checking {count} claim', 'Checking {count} claims'),
 };
 
 const MARKER = /\[Segments?\s*(\d+(?:\s*,\s*\d+)*)[^\]]*\]/gi;
@@ -48,6 +49,7 @@ const displayText = (raw: string): string => {
 };
 
 const StreamingAnswer: React.FC<{ progress: AnswerProgress }> = ({ progress }) => {
+    useT();
     const [now, setNow] = useState(Date.now());
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 100);
@@ -55,7 +57,7 @@ const StreamingAnswer: React.FC<{ progress: AnswerProgress }> = ({ progress }) =
     }, []);
 
     const seconds = progress.elapsed + Math.max(0, now - progress.receivedAt) / 1000;
-    const label = (STAGES[progress.stage] ?? (() => 'Working'))(progress.info);
+    const label = (STAGES[progress.stage] ?? (() => t('Working')))(progress.info);
     const text = useMemo(() => displayText(progress.text), [progress.text]);
 
     return (
@@ -78,7 +80,8 @@ const StreamingAnswer: React.FC<{ progress: AnswerProgress }> = ({ progress }) =
                 <span>{label} · {seconds.toFixed(1)}s</span>
             </div>
             {text && progress.stage !== 'checking' && (
-                <div className="streaming-note">Citations are checked before the answer is final.</div>
+                <div className="streaming-note">{t('Citations are checked before the answer is final.')}</div>
+
             )}
         </div>
     );

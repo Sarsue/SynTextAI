@@ -15,6 +15,7 @@ import { apiFetch } from '../api';
 import { Sparkles, FileText, Library } from 'lucide-react';
 import { useUserContext } from '../UserContext';
 import './DraftsPanel.css';
+import { useT } from '../i18n';
 
 // Matches the API's own default page size.
 const PAGE_SIZE = 20;
@@ -41,6 +42,7 @@ const DraftsPanel: React.FC<DraftsPanelProps> = ({
     workspaceId, onOpenDraft, onWrite, refreshKey = 0,
 }) => {
     const { user, orgContext } = useUserContext();
+    const { t } = useT();
     const canManageDocuments = orgContext ? orgContext.can_manage_documents : true;
 
     const [drafts, setDrafts] = useState<DraftSummary[]>([]);
@@ -98,7 +100,7 @@ const DraftsPanel: React.FC<DraftsPanelProps> = ({
                 aria-expanded={open}
             >
                 <Sparkles className="size-4" />
-                <span>Documents we wrote</span>
+                <span>{t('Documents we wrote')}</span>
                 {drafts.length > 0 && <span className="drafts-count">{drafts.length}</span>}
             </button>
 
@@ -106,14 +108,13 @@ const DraftsPanel: React.FC<DraftsPanelProps> = ({
                 <div className="drafts-panel-body">
                     {canManageDocuments && (
                         <button type="button" className="drafts-write-cta" onClick={onWrite}>
-                            <Sparkles className="size-3.5" /> Write a document
+                            <Sparkles className="size-3.5" /> {t('Write a document')}
                         </button>
                     )}
 
                     {drafts.length === 0 ? (
                         <p className="drafts-empty">
-                            Nothing yet. Written documents appear here, and answer no
-                            questions until you add them to the knowledge base.
+                            {t('Nothing yet. Written documents appear here, and answer no questions until you add them to the knowledge base.')}
                         </p>
                     ) : (
                         <ul className="drafts-list">
@@ -126,10 +127,10 @@ const DraftsPanel: React.FC<DraftsPanelProps> = ({
                                             the approved document clears the id while
                                             status stays 'ingested'. */}
                                         {d.status === 'ingested' && d.ingested_file_id !== null
-                                            ? <span className="drafts-badge in-kb" title="In the knowledge base">
+                                            ? <span className="drafts-badge in-kb" title={t('In the knowledge base')}>
                                                   <Library className="size-3" />
                                               </span>
-                                            : <span className="drafts-badge">Draft</span>}
+                                            : <span className="drafts-badge">{t('Draft')}</span>}
                                     </button>
                                 </li>
                             ))}
@@ -142,7 +143,8 @@ const DraftsPanel: React.FC<DraftsPanelProps> = ({
                             className="drafts-more"
                             onClick={() => setLimit(l => l + PAGE_SIZE)}
                         >
-                            Show {Math.min(PAGE_SIZE, total - drafts.length)} more of {total}
+                            {t('Show {count} more of {total}', { count: Math.min(PAGE_SIZE, total - drafts.length), total })}
+
                         </button>
                     )}
                 </div>

@@ -24,6 +24,7 @@ import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import ConfirmDialog from './ConfirmDialog';
 import './DraftView.css';
+import { useT } from '../i18n';
 
 
 /** The name the server chose, or a usable fallback.
@@ -67,6 +68,7 @@ interface DraftViewProps {
 const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onDeleted }) => {
     const { user } = useUserContext();
     const { addToast } = useToast();
+    const { t, tp } = useT();
 
     const [draft, setDraft] = useState<Draft | null>(null);
     const [title, setTitle] = useState('');
@@ -131,7 +133,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                 setContent(data.content);
                 setSaved({ title: data.title, content: data.content });
             } catch {
-                if (!cancelled) addToast('Could not open that document', 'error');
+                if (!cancelled) addToast(t('Could not open that document'), 'error');
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -149,13 +151,13 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             });
             if (!res.ok) {
                 const data = await res.json();
-                addToast(data.detail || 'Could not save', 'error');
+                addToast(data.detail || t('Could not save'), 'error');
                 return;
             }
             setSaved({ title, content });
-            addToast('Saved', 'success');
+            addToast(t('Saved'), 'success');
         } catch {
-            addToast('Could not save', 'error');
+            addToast(t('Could not save'), 'error');
         } finally {
             setSaving(false);
         }
@@ -173,7 +175,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                     body: JSON.stringify({ title, content }),
                 });
                 if (!saveRes.ok) {
-                    addToast('Could not save your edits, so nothing was downloaded', 'error');
+                    addToast(t('Could not save your edits, so nothing was downloaded'), 'error');
                     return;
                 }
                 setSaved({ title, content });
@@ -181,7 +183,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
 
             const res = await authFetch(`/api/v1/drafts/${draftId}/export?format=${format}`);
             if (!res.ok) {
-                addToast(`Could not build the ${format === 'pdf' ? 'PDF' : 'Word document'}`, 'error');
+                addToast(format === 'pdf' ? t('Could not build the PDF') : t('Could not build the Word document'), 'error');
                 return;
             }
             // The endpoint needs the auth header, so this cannot be a plain
@@ -198,7 +200,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             // started reading the blob by the time click() returns.
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch {
-            addToast(`Could not build the ${format === 'pdf' ? 'PDF' : 'Word document'}`, 'error');
+            addToast(format === 'pdf' ? t('Could not build the PDF') : t('Could not build the Word document'), 'error');
         } finally {
             setExporting(null);
         }
@@ -217,7 +219,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                     body: JSON.stringify({ title, content }),
                 });
                 if (!saveRes.ok) {
-                    addToast('Could not save your edits, so nothing was added', 'error');
+                    addToast(t('Could not save your edits, so nothing was added'), 'error');
                     return;
                 }
                 setSaved({ title, content });
@@ -226,14 +228,14 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             const res = await authFetch(`/api/v1/drafts/${draftId}/ingest`, { method: 'POST' });
             const data = await res.json();
             if (!res.ok) {
-                addToast(data.detail || 'Could not add it to the knowledge base', 'error');
+                addToast(data.detail || t('Could not add it to the knowledge base'), 'error');
                 return;
             }
-            addToast('Added to the knowledge base. It can answer questions once processed.', 'success');
+            addToast(t('Added to the knowledge base. It can answer questions once processed.'), 'success');
             setDraft(d => (d ? { ...d, status: 'ingested', ingested_file_id: data.file_id } : d));
             onIngested?.();
         } catch {
-            addToast('Could not add it to the knowledge base', 'error');
+            addToast(t('Could not add it to the knowledge base'), 'error');
         } finally {
             setIngesting(false);
         }
@@ -244,14 +246,14 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
         try {
             const res = await authFetch(`/api/v1/drafts/${draftId}`, { method: 'DELETE' });
             if (!res.ok) {
-                addToast('Could not delete it', 'error');
+                addToast(t('Could not delete it'), 'error');
                 return;
             }
-            addToast('Deleted', 'success');
+            addToast(t('Deleted'), 'success');
             onDeleted?.();
             onClose();
         } catch {
-            addToast('Could not delete it', 'error');
+            addToast(t('Could not delete it'), 'error');
         }
     };
 
@@ -259,15 +261,15 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
         return (
             <div className="draft-view draft-view-loading">
                 <Loader2 className="size-5 animate-spin" />
-                <span>Opening the document</span>
+                <span>{t('Opening the document')}</span>
             </div>
         );
     }
     if (!draft) {
         return (
             <div className="draft-view draft-view-loading">
-                <span>That document could not be opened.</span>
-                <Button variant="ghost" onClick={onClose}>Close</Button>
+                <span>{t('That document could not be opened.')}</span>
+                <Button variant="ghost" onClick={onClose}>{t('Close')}</Button>
             </div>
         );
     }
@@ -292,10 +294,10 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                     className="draft-title-input"
                     value={title}
                     onChange={e => setTitle(e.target.value)}
-                    aria-label="Document title"
-                    placeholder="Untitled document"
+                    aria-label={t('Document title')}
+                    placeholder={t('Untitled document')}
                 />
-                <Button variant="ghost" size="icon-sm" onClick={onClose} title="Close">
+                <Button variant="ghost" size="icon-sm" onClick={onClose} title={t('Close')}>
                     <X className="size-4" />
                 </Button>
             </header>
@@ -305,8 +307,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             <div className="draft-provenance">
                 <Sparkles className="size-3.5" />
                 <span>
-                    <strong>Written by SyntextAI</strong> from this workspace's documents.
-                    Check it before anyone relies on it.
+                    {t("Written by SyntextAI from this workspace's documents. Check it before anyone relies on it.")}
                 </span>
             </div>
 
@@ -315,7 +316,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                 answers, and the draft has carried this since it was written. */}
             {draft.prompt && (
                 <details className="draft-request">
-                    <summary>What this was asked for</summary>
+                    <summary>{t('What this was asked for')}</summary>
                     <p>{draft.prompt}</p>
                 </details>
             )}
@@ -323,43 +324,43 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             {inKnowledgeBase ? (
                 <div className="draft-ingested-note">
                     <Library className="size-3.5" />
-                    In the knowledge base. This document can answer questions.
+                    {t('In the knowledge base. This document can answer questions.')}
                 </div>
             ) : (
                 <div className="draft-not-ingested-note">
-                    Not in the knowledge base yet, so it does not answer any questions.
+                    {t('Not in the knowledge base yet, so it does not answer any questions.')}
                 </div>
             )}
 
             <div className="draft-toolbar">
-                <div className="draft-mode-toggle" role="group" aria-label="Edit or preview">
+                <div className="draft-mode-toggle" role="group" aria-label={t('Edit or preview')}>
                     <button
                         type="button"
                         className={mode === 'preview' ? 'active' : ''}
                         onClick={() => setMode('preview')}
                     >
-                        Read
+                        {t('Read')}
                     </button>
                     <button
                         type="button"
                         className={mode === 'edit' ? 'active' : ''}
                         onClick={() => setMode('edit')}
                     >
-                        Edit
+                        {t('Edit')}
                     </button>
                 </div>
 
                 <div className="draft-actions">
                     <Button variant="ghost" size="sm" onClick={handleSave} disabled={!dirty || saving}>
                         {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-                        {dirty ? 'Save' : 'Saved'}
+                        {dirty ? t('Save') : t('Saved')}
                     </Button>
                     <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleExport('docx')}
                         disabled={exporting !== null}
-                        title="Download as a Word document"
+                        title={t('Download as a Word document')}
                     >
                         {exporting === 'docx'
                             ? <Loader2 className="size-3.5 animate-spin" />
@@ -371,7 +372,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                         size="sm"
                         onClick={() => handleExport('pdf')}
                         disabled={exporting !== null}
-                        title="Download as a PDF"
+                        title={t('Download as a PDF')}
                     >
                         {exporting === 'pdf'
                             ? <Loader2 className="size-3.5 animate-spin" />
@@ -381,10 +382,10 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                     {!inKnowledgeBase && (
                         <Button size="sm" onClick={() => setConfirmIngest(true)} disabled={ingesting}>
                             {ingesting ? <Loader2 className="size-3.5 animate-spin" /> : <Library className="size-3.5" />}
-                            Add to knowledge base
+                            {t('Add to knowledge base')}
                         </Button>
                     )}
-                    <Button variant="ghost" size="icon-sm" onClick={() => setConfirmDelete(true)} title="Delete document">
+                    <Button variant="ghost" size="icon-sm" onClick={() => setConfirmDelete(true)} title={t('Delete document')}>
                         <Trash2 className="size-3.5" />
                     </Button>
                 </div>
@@ -397,7 +398,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                         value={content}
                         onChange={e => setContent(e.target.value)}
                         spellCheck
-                        aria-label="Document text"
+                        aria-label={t('Document text')}
                     />
                 ) : (
                     <article className="draft-rendered">
@@ -409,7 +410,8 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             {sourceNames.length > 0 && (
                 <footer className="draft-sources">
                     <div className="draft-sources-label">
-                        Written from {sourceNames.length} {sourceNames.length === 1 ? 'document' : 'documents'}
+                        {tp(sourceNames.length, 'Written from {count} document', 'Written from {count} documents')}
+
                     </div>
                     <ul>
                         {sourceNames.map(name => (
@@ -421,26 +423,25 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
 
             <ConfirmDialog
                 open={confirmIngest}
-                title="Add this to the knowledge base?"
+                title={t('Add this to the knowledge base?')}
                 description={
-                    "Once added, this document answers your team's questions and gets cited " +
-                    "like any other. Read it first: anything wrong in it becomes an answer."
+                    t("Once added, this document answers your team's questions and gets cited like any other. Read it first: anything wrong in it becomes an answer.")
                 }
-                confirmLabel="Add it"
-                cancelLabel="Not yet"
+                confirmLabel={t('Add it')}
+                cancelLabel={t('Not yet')}
                 onConfirm={handleIngest}
                 onCancel={() => setConfirmIngest(false)}
             />
             <ConfirmDialog
                 open={confirmDelete}
-                title="Delete this document?"
+                title={t('Delete this document?')}
                 description={
                     inKnowledgeBase
-                        ? "The copy already in your knowledge base stays. This removes the draft only."
-                        : "This cannot be undone."
+                        ? t('The copy already in your knowledge base stays. This removes the draft only.')
+                        : t('This cannot be undone.')
                 }
-                confirmLabel="Delete"
-                cancelLabel="Keep it"
+                confirmLabel={t('Delete')}
+                cancelLabel={t('Keep it')}
                 destructive
                 onConfirm={handleDelete}
                 onCancel={() => setConfirmDelete(false)}

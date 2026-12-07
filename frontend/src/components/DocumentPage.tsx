@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import FileViewerComponent from './FileViewerComponent';
 import { ProcessingStatus, UploadedFile } from './types';
 import { useUserContext } from '../UserContext';
+import { t, useT } from '../i18n';
 
 /**
  * One document, opened at one page, from an address.
@@ -43,6 +44,7 @@ const typeFromName = (name: string): UploadedFile['file_type'] => {
 const DocumentPage: React.FC = () => {
     const { fileId, page } = useParams<{ fileId: string; page?: string }>();
     const navigate = useNavigate();
+    useT();
     const { user, darkMode } = useUserContext();
 
     const [file, setFile] = useState<UploadedFile | null>(null);
@@ -54,7 +56,7 @@ const DocumentPage: React.FC = () => {
 
     useEffect(() => {
         if (!Number.isInteger(numericId) || numericId <= 0) {
-            setError('That link does not point at a document.');
+            setError(t('That link does not point at a document.'));
             return;
         }
         // requireUser holds this route, so a null user here is the moment before
@@ -78,15 +80,14 @@ const DocumentPage: React.FC = () => {
                         // them apart would tell a stranger holding a guessed id
                         // whether the document exists.
                         setError(
-                            'That document is not available. It may have been removed, '
-                            + 'or you may not have access to it.'
+                            t('That document is not available. It may have been removed, or you may not have access to it.')
                         );
                     }
                     return;
                 }
                 const body = await response.json();
                 if (cancelled) return;
-                const name = body.file_name || 'Document';
+                const name = body.file_name || t('Document');
                 setFile({
                     id: numericId,
                     file_name: name,
@@ -96,7 +97,7 @@ const DocumentPage: React.FC = () => {
                     superseded_by_id: body.superseded_by_id ?? null,
                 });
             } catch {
-                if (!cancelled) setError('Could not open this document.');
+                if (!cancelled) setError(t('Could not open this document.'));
             }
         })();
         return () => { cancelled = true; };
@@ -110,7 +111,7 @@ const DocumentPage: React.FC = () => {
         return (
             <div className="auth-page">
                 <div className="error-message">{error}</div>
-                <button className="link-button" onClick={leave}>Back to SyntextAI</button>
+                <button className="link-button" onClick={leave}>{t('Back to SyntextAI')}</button>
             </div>
         );
     }
@@ -118,7 +119,8 @@ const DocumentPage: React.FC = () => {
     if (!file) {
         return (
             <div className="auth-page">
-                <span className="auth-loading">Opening document...</span>
+                <span className="auth-loading">{t('Opening document...')}</span>
+
             </div>
         );
     }

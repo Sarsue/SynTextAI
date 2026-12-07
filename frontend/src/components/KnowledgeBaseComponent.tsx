@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../api';
 import './KnowledgeBase.css';
+import { useT } from '../i18n';
 import { UploadedFile } from './types';
 import { KnownWebSocketMessage, FileStatusUpdatePayload, FileStatusUpdateMessage } from '../types/websocketTypes';
 import WorkspaceSelector from './WorkspaceSelector';
@@ -71,6 +72,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
     const [currentWorkspaceId, setCurrentWorkspaceId] = useState<number | null>(null);
     const [workspaces, setWorkspaces] = useState<Array<{id: number; name: string}>>([]);
     const { addToast } = useToast();
+    const { t } = useT();
     const { user, orgContext, activeOrganizationId } = useUserContext();
     // Managing documents is an organization permission. Members read and ask
     // questions; owners and admins curate what is in the knowledge base.
@@ -156,16 +158,16 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
             });
 
             if (response.ok) {
-                addToast('File moved successfully', 'success');
+                addToast(t('File moved successfully'), 'success');
                 // Reload files to reflect the change
                 await loadUserFiles(filePagination.page, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
             } else {
                 const data = await response.json();
-                addToast(data.detail || 'Failed to move file', 'error');
+                addToast(data.detail || t('Failed to move file'), 'error');
             }
         } catch (error) {
             console.error('Error moving file:', error);
-            addToast('Failed to move file', 'error');
+            addToast(t('Failed to move file'), 'error');
         } finally {
             setFileStatus(prev => ({
                 ...prev,
@@ -201,18 +203,18 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
             if (response.ok) {
                 addToast(
                     replacementId === null
-                        ? 'Document is current again and will be used in answers'
-                        : 'Document marked as replaced. It will no longer be used in answers',
+                        ? t('Document is current again and will be used in answers')
+                        : t('Document marked as replaced. It will no longer be used in answers'),
                     'success',
                 );
                 await loadUserFiles(filePagination.page, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
             } else {
                 const data = await response.json();
-                addToast(data.detail || 'Could not update the document', 'error');
+                addToast(data.detail || t('Could not update the document'), 'error');
             }
         } catch (error) {
             console.error('Error marking document as replaced:', error);
-            addToast('Could not update the document', 'error');
+            addToast(t('Could not update the document'), 'error');
         } finally {
             setFileStatus(prev => ({
                 ...prev,
@@ -261,19 +263,19 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
     const getStatusDisplay = (status: UploadedFile['status']) => {
         switch (status) {
             case 'processed':
-                return { icon: <CheckCircle2 className="size-3.5 text-green-600" />, label: 'Ready' };
+                return { icon: <CheckCircle2 className="size-3.5 text-green-600" />, label: t('Ready') };
             case 'failed':
-                return { icon: <XCircle className="size-3.5 text-destructive" />, label: 'Failed' };
+                return { icon: <XCircle className="size-3.5 text-destructive" />, label: t('Failed') };
             case 'uploaded':
-                return { icon: <Upload className="size-3.5" />, label: 'Uploaded' };
+                return { icon: <Upload className="size-3.5" />, label: t('Uploaded') };
             case 'extracting':
-                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: 'Extracting content...' };
+                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: t('Extracting content...') };
             case 'embedding':
-                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: 'Generating embeddings...' };
+                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: t('Generating embeddings...') };
             case 'storing':
-                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: 'Storing content...' };
+                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: t('Storing content...') };
             default:
-                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: 'Processing...' };
+                return { icon: <Loader2 className="size-3.5 animate-spin" />, label: t('Processing...') };
         }
     };
 
@@ -281,30 +283,30 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
         <div className={`knowledgebase-container ${darkMode ? 'dark-mode' : ''}`}>
             <WorkspaceSelector darkMode={darkMode} onWorkspaceChange={handleWorkspaceChange} />
             <div className="knowledgebase-header">
-                <h3><Library className="size-4" /> Knowledge Base</h3>
+                <h3><Library className="size-4" /> {t('Knowledge Base')}</h3>
             </div>
             <div className="file-status-legend">
-                <p><span className="status-indicator processing"></span> Processing</p>
-                <p><span className="status-indicator ready"></span> Ready</p>
-                <p><span className="status-indicator failed"></span> Failed</p>
+                <p><span className="status-indicator processing"></span> {t('Processing')}</p>
+                <p><span className="status-indicator ready"></span> {t('Ready')}</p>
+                <p><span className="status-indicator failed"></span> {t('Failed')}</p>
             </div>
             <div className="kb-header">
-                <h4>Your Files</h4>
+                <h4>{t('Your Files')}</h4>
             </div>
             {error && (
                 <div className="error-message">
-                    Error loading files: {error}
+                    {t('Error loading files: {error}', { error: String(error) })}
                 </div>
             )}
             <ul className="file-list">
                 {isLoadingFiles && files.length === 0 && (
                     <li className="empty-file-list">
-                        Loading files...
+                        {t('Loading files...')}
                     </li>
                 )}
                 {!isLoadingFiles && files.length === 0 && (
                     <li className="empty-file-list">
-                        No files uploaded yet
+                        {t('No files uploaded yet')}
                     </li>
                 )}
                 {files.length > 0 && (
@@ -339,8 +341,8 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                 healthy and silently answers
                                                 nothing. */}
                                             {currentFile.superseded_by_id && (
-                                                <span className="file-replaced-badge" title="Replaced by a newer document, so it is not used in answers">
-                                                    <Archive className="size-3" /> Replaced
+                                                <span className="file-replaced-badge" title={t('Replaced by a newer document, so it is not used in answers')}>
+                                                    <Archive className="size-3" /> {t('Replaced')}
                                                 </span>
                                             )}
                                         </span>
@@ -354,7 +356,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                         size="icon-sm"
                                                         onClick={(e) => e.stopPropagation()}
                                                         disabled={fileStatus[currentFile.id]?.isMoving || false}
-                                                        title="Move to workspace"
+                                                        title={t('Move to workspace')}
                                                     >
                                                         {fileStatus[currentFile.id]?.isMoving
                                                             ? <Loader2 className="size-3.5 animate-spin" />
@@ -362,7 +364,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                    <DropdownMenuLabel>Move to</DropdownMenuLabel>
+                                                    <DropdownMenuLabel>{t('Move to')}</DropdownMenuLabel>
                                                     {workspaces
                                                         .filter(ws => ws.id !== currentWorkspaceId)
                                                         .map(workspace => (
@@ -394,7 +396,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                         handleSupersede(currentFile.id, null);
                                                     }}
                                                     disabled={fileStatus[currentFile.id]?.isMarking || false}
-                                                    title="Use this document in answers again"
+                                                    title={t('Use this document in answers again')}
                                                 >
                                                     {fileStatus[currentFile.id]?.isMarking
                                                         ? <Loader2 className="size-3.5 animate-spin" />
@@ -408,7 +410,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                             size="icon-sm"
                                                             onClick={(e) => e.stopPropagation()}
                                                             disabled={fileStatus[currentFile.id]?.isMarking || false}
-                                                            title="Mark as replaced by a newer document"
+                                                            title={t('Mark as replaced by a newer document')}
                                                         >
                                                             {fileStatus[currentFile.id]?.isMarking
                                                                 ? <Loader2 className="size-3.5 animate-spin" />
@@ -416,7 +418,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                                                        <DropdownMenuLabel>Replaced by</DropdownMenuLabel>
+                                                        <DropdownMenuLabel>{t('Replaced by')}</DropdownMenuLabel>
                                                         {files
                                                             .filter(f => f.id !== currentFile.id && !f.superseded_by_id)
                                                             .map(f => (
@@ -449,7 +451,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                     handleDeleteClick(currentFile, e);
                                                 }}
                                                 disabled={fileStatus[currentFile.id]?.isDeleting || false}
-                                                title="Delete file"
+                                                title={t('Delete file')}
                                             >
                                                 {fileStatus[currentFile.id]?.isDeleting
                                                     ? <Loader2 className="size-3.5 animate-spin" />
@@ -471,15 +473,15 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
             <div className="kb-help-text">
                 {canManageDocuments ? (
                     <>
-                        <p>Upload PDF, DOCX, or TXT files using the 📎 button in the chat, or import them from Drive.</p>
-                        <p>Processing happens automatically in the background.</p>
-                        <p>Files are ready when marked with a ✓.</p>
+                        <p>{t('Upload PDF, DOCX, TXT or MD files with the 📎 button in the chat.')}</p>
+                        <p>{t('Processing happens automatically in the background.')}</p>
+                        <p>{t('Files are ready when marked with a ✓.')}</p>
                     </>
                 ) : (
                     <>
-                        <p>These are your team's shared documents.</p>
-                        <p>Ask a question in the chat and answers will cite them.</p>
-                        <p>Your workspace owner manages what's here.</p>
+                        <p>{t('These are your team\'s shared documents.')}</p>
+                        <p>{t('Ask a question in the chat and answers will cite them.')}</p>
+                        <p>{t('Your workspace owner manages what\'s here.')}</p>
                     </>
                 )}
             </div>
@@ -491,10 +493,10 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                     onClick={() => handlePageChange(filePagination.page - 1)}
                     disabled={filePagination.page <= 1}
                 >
-                    <ChevronLeft className="size-3.5" /> Prev
+                    <ChevronLeft className="size-3.5" /> {t('Prev')}
                 </Button>
                 <span className="kb-pagination-label">
-                    Page {filePagination.page} of {Math.ceil(filePagination.totalItems / filePagination.pageSize) || 1}
+                    {t('Page {page} of {pages}', { page: filePagination.page, pages: Math.ceil(filePagination.totalItems / filePagination.pageSize) || 1 })}
                 </span>
                 <Button
                     variant="outline"
@@ -502,7 +504,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                     onClick={() => handlePageChange(filePagination.page + 1)}
                     disabled={filePagination.page * filePagination.pageSize >= filePagination.totalItems}
                 >
-                    Next <ChevronRight className="size-3.5" />
+                    {t('Next')} <ChevronRight className="size-3.5" />
                 </Button>
                 <Select
                     value={String(filePagination.pageSize)}
@@ -512,18 +514,19 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="10">10 / page</SelectItem>
-                        <SelectItem value="25">25 / page</SelectItem>
-                        <SelectItem value="50">50 / page</SelectItem>
+                        <SelectItem value="10">{t('{count} / page', { count: 10 })}</SelectItem>
+                        <SelectItem value="25">{t('{count} / page', { count: 25 })}</SelectItem>
+                        <SelectItem value="50">{t('{count} / page', { count: 50 })}</SelectItem>
+
                     </SelectContent>
                 </Select>
             </div>
 
             <ConfirmDialog
                 open={pendingDelete !== null}
-                title={pendingDelete ? `Delete ${pendingDelete.file_name}?` : 'Delete this document?'}
-                description="The document and everything extracted from it will be removed, and answers will no longer cite it. This cannot be undone."
-                confirmLabel="Delete"
+                title={pendingDelete ? t('Delete {name}?', { name: pendingDelete.file_name }) : t('Delete this document?')}
+                description={t('The document and everything extracted from it will be removed, and answers will no longer cite it. This cannot be undone.')}
+                confirmLabel={t('Delete')}
                 destructive
                 onConfirm={confirmDelete}
                 onCancel={() => setPendingDelete(null)}

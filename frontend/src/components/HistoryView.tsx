@@ -5,6 +5,7 @@ import './HistoryView.css';
 import { useUserContext } from '../UserContext';
 import { Button } from '@/components/ui/button';
 import ConfirmDialog from './ConfirmDialog';
+import { useT } from '../i18n';
 
 interface HistoryViewProps {
     histories: History[];
@@ -22,6 +23,7 @@ const HistoryView: React.FC<HistoryViewProps> = ({
     const [selectedHistoryId, setSelectedHistoryId] = React.useState<number | null>(null);
     const [pendingDelete, setPendingDelete] = React.useState<History | null>(null);
     const { darkMode } = useUserContext(); // Access the darkMode state
+    const { t } = useT();
 
     const onSelectHistory = (history: History) => {
         setCurrentHistory(history.id);
@@ -34,7 +36,7 @@ const HistoryView: React.FC<HistoryViewProps> = ({
             {/* Action button always visible at the top */}
             <div className="history-actions">
                 <Button onClick={onNewChat} className="w-full">
-                    <Plus className="size-4" /> New chat
+                    <Plus className="size-4" /> {t('New chat')}
                 </Button>
             </div>
 
@@ -55,7 +57,7 @@ const HistoryView: React.FC<HistoryViewProps> = ({
                                 the conversation, which is what identifies it. */}
                             {history.messages.length > 0
                                 ? history.messages[0].content.slice(0, 140) + (history.messages[0].content.length > 140 ? '...' : '')
-                                : (history.title || 'New chat')}
+                                : (history.title || t('New chat'))}
                         </span>
                         <Button
                             variant="ghost"
@@ -65,6 +67,7 @@ const HistoryView: React.FC<HistoryViewProps> = ({
                                 e.stopPropagation();
                                 setPendingDelete(history);
                             }}
+                            aria-label={t('Delete conversation')}
                         >
                             <X className="size-4" />
                         </Button>
@@ -74,9 +77,10 @@ const HistoryView: React.FC<HistoryViewProps> = ({
 
             <ConfirmDialog
                 open={pendingDelete !== null}
-                title="Delete this conversation?"
-                description="The conversation and its answers will be removed. This cannot be undone."
-                confirmLabel="Delete"
+                title={t('Delete this conversation?')}
+                description={t('The conversation and its answers will be removed. This cannot be undone.')}
+                confirmLabel={t('Delete')}
+
                 destructive
                 onConfirm={() => {
                     if (pendingDelete) onDeleteHistory(pendingDelete);

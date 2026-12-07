@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import { useUserContext } from '../UserContext';
 import './OAuthConsent.css';
+import { useT } from '../i18n';
 
 interface Workspace {
     id: number;
@@ -26,11 +27,13 @@ interface Workspace {
 const OAuthConsent: React.FC = () => {
     const [params] = useSearchParams();
     const { user, activeOrganizationId } = useUserContext();
+    const { t } = useT();
 
     const clientId = params.get('client_id') || '';
     // The name the client registered for itself. Nothing verified it, which is
     // why the redirect host is printed next to it below.
-    const clientName = params.get('client_name') || 'An application';
+    const clientName = params.get('client_name') || t('An application');
+
     const redirectUri = params.get('redirect_uri') || '';
     const scope = params.get('scope') || 'knowledge:read';
     const codeChallenge = params.get('code_challenge') || '';
@@ -82,7 +85,7 @@ const OAuthConsent: React.FC = () => {
                 setWorkspaces(list);
                 setWorkspaceId(list.length ? list[0].id : null);
             } catch {
-                if (!cancelled) setError('Could not load your workspaces right now.');
+                if (!cancelled) setError(t('Could not load your workspaces right now.'));
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -114,7 +117,7 @@ const OAuthConsent: React.FC = () => {
             // router: this is the handover back to the app that started it.
             window.location.href = body.redirect_to;
         } catch {
-            setError('Could not complete that. Nothing was connected.');
+            setError(t('Could not complete that. Nothing was connected.'));
             setSubmitting(false);
         }
     };
@@ -130,38 +133,37 @@ const OAuthConsent: React.FC = () => {
         return (
             <div className="consent">
                 <p className="consent-error">
-                    This authorization link is incomplete. Start again from the app
-                    you were connecting.
+                    {t('This authorization link is incomplete. Start again from the app you were connecting.')}
                 </p>
             </div>
         );
     }
 
-    if (loading) return <p className="consent-status">Loading…</p>;
+    if (loading) return <p className="consent-status">{t('Loading...')}</p>;
 
     return (
         <div className="consent">
-            <h1 className="consent-title">Connect to SyntextAI</h1>
+            <h1 className="consent-title">{t('Connect to SyntextAI')}</h1>
 
             <p className="consent-lead">
-                <strong>{clientName}</strong>
-                {redirectHost ? <> at <code>{redirectHost}</code></> : null}
-                {' '}wants to read one of your workspaces.
+                {redirectHost
+                    ? t('{app} at {host} wants to read one of your workspaces.', { app: clientName, host: redirectHost })
+                    : t('{app} wants to read one of your workspaces.', { app: clientName })}
             </p>
 
             <ul className="consent-grants">
-                <li>Search the documents in the workspace you choose</li>
-                <li>Read pages it finds, and cite them</li>
-                <li>Nothing else. It cannot upload, delete, or change anything</li>
+                <li>{t('Search the documents in the workspace you choose')}</li>
+                <li>{t('Read pages it finds, and cite them')}</li>
+                <li>{t('Nothing else. It cannot upload, delete, or change anything')}</li>
             </ul>
 
             {workspaces.length === 0 ? (
                 <p className="consent-error">
-                    You do not have a workspace to connect yet.
+                    {t('You do not have a workspace to connect yet.')}
                 </p>
             ) : (
                 <label className="consent-field">
-                    <span className="consent-label">Workspace</span>
+                    <span className="consent-label">{t('Workspace')}</span>
                     <select
                         className="consent-input"
                         value={workspaceId ?? ''}
@@ -175,14 +177,14 @@ const OAuthConsent: React.FC = () => {
             )}
 
             <p className="consent-note">
-                You can revoke this at any time in Settings, under Connections.
+                {t('You can revoke this at any time in Settings, under Connections.')}
             </p>
 
             {error && <p className="consent-error">{error}</p>}
 
             <div className="consent-actions">
                 <button type="button" className="consent-deny" onClick={deny}>
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button
                     type="button"
@@ -190,7 +192,8 @@ const OAuthConsent: React.FC = () => {
                     onClick={allow}
                     disabled={workspaceId === null || submitting}
                 >
-                    {submitting ? 'Connecting…' : 'Allow'}
+                    {submitting ? t('Connecting...') : t('Allow')}
+
                 </button>
             </div>
         </div>

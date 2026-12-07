@@ -4,6 +4,7 @@ import { ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FeedbackReason, MessageFeedback } from './types';
 import { useUserContext } from '../UserContext';
+import { N_, useT } from '../i18n';
 
 /**
  * Was this answer any good?
@@ -32,10 +33,10 @@ import { useUserContext } from '../UserContext';
  */
 
 const CHIPS: { value: FeedbackReason; label: string }[] = [
-    { value: 'wrong', label: 'Wrong answer' },
-    { value: 'incomplete', label: 'Incomplete' },
-    { value: 'not_in_documents', label: 'Not in my documents' },
-    { value: 'wrong_source', label: 'Cited the wrong place' },
+    { value: 'wrong', label: N_('Wrong answer') },
+    { value: 'incomplete', label: N_('Incomplete') },
+    { value: 'not_in_documents', label: N_('Not in my documents') },
+    { value: 'wrong_source', label: N_('Cited the wrong place') },
 ];
 
 // Matches MAX_FEEDBACK_COMMENT on the route, which rejects anything longer.
@@ -49,6 +50,7 @@ interface AnswerFeedbackProps {
 
 const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, onChange }) => {
     const { user, activeOrganizationId } = useUserContext();
+    const { t } = useT();
     const [expanded, setExpanded] = useState(false);
     const [comment, setComment] = useState('');
     const [saving, setSaving] = useState(false);
@@ -161,12 +163,12 @@ const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, on
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Good answer"
+                    aria-label={t('Good answer')}
                     aria-pressed={rating === 1}
                     className={rating === 1 ? 'is-active' : ''}
                     disabled={saving}
                     onClick={() => press(1)}
-                    title="Good answer"
+                    title={t('Good answer')}
                 >
                     {/* Filled, not tinted. The pressed state used
                         color: var(--primary), a token this app never defines,
@@ -179,12 +181,12 @@ const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, on
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Bad answer"
+                    aria-label={t('Bad answer')}
                     aria-pressed={rating === -1}
                     className={rating === -1 ? 'is-active' : ''}
                     disabled={saving}
                     onClick={() => press(-1)}
-                    title="Bad answer"
+                    title={t('Bad answer')}
                 >
                     <ThumbsDown className="size-3.5" fill={rating === -1 ? 'currentColor' : 'none'} />
                 </Button>
@@ -201,7 +203,7 @@ const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, on
                                 aria-pressed={feedback?.reason === chip.value}
                                 onClick={() => chooseChip(chip.value)}
                             >
-                                {chip.label}
+                                {t(chip.label)}
                             </button>
                         ))}
                     </div>
@@ -210,13 +212,13 @@ const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, on
                             type="text"
                             maxLength={MAX_COMMENT}
                             value={comment}
-                            placeholder="What was wrong? (optional)"
-                            aria-label="What was wrong with this answer"
+                            placeholder={t('What was wrong? (optional)')}
+                            aria-label={t('What was wrong with this answer')}
                             onChange={(e) => setComment(e.target.value)}
                             onKeyDown={(e) => { if (e.key === 'Enter') saveComment(); }}
                         />
                         <Button variant="outline" size="sm" onClick={saveComment} disabled={saving}>
-                            Save
+                            {t('Save')}
                         </Button>
                     </div>
                     {/* Deliberate, because the second press on the thumb now
@@ -228,7 +230,8 @@ const AnswerFeedback: React.FC<AnswerFeedbackProps> = ({ messageId, feedback, on
                         onClick={removeRating}
                         disabled={saving}
                     >
-                        Remove rating
+                        {t('Remove rating')}
+
                     </button>
                 </div>
             )}

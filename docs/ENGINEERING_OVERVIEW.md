@@ -180,6 +180,36 @@ Tests run against a real Postgres, in their own database:
 docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cacheprovider --rootdir /app -o asyncio_mode=auto -o asyncio_default_test_loop_scope=session -o asyncio_default_fixture_loop_scope=session
 ```
 
+## Interface translation
+
+The signed-in app speaks 11 languages: English, Chinese (Simplified), Spanish,
+French, Portuguese, German, Italian, Dutch, Korean, Vietnamese, Russian.
+`frontend/src/i18n/index.ts` is the whole module. No library.
+
+- **The English text is the key.** `t('Save changes')` looks the string up in
+  `i18n/locales/<lang>.json`; a missing entry shows English. `{name}`
+  placeholders are filled from the second argument.
+- **Plurals:** `tp(count, 'One file', '{count} files')`. The English plural is
+  the key; the value is a plain string (zh, ko, vi) or an object keyed by
+  `Intl.PluralRules` category (`one`/`other`, plus `few`/`many` for Russian).
+- **Tables built at module load** mark labels with `N_('...')` and translate
+  them at render with `t(label)`.
+- **Which language:** the browser's, unless the person picks one in
+  Settings > Language > Interface language (stored per browser in
+  localStorage, `syntext.interfaceLanguage`). Each language loads as its own
+  chunk before first paint. Dates use the same language.
+- **Answer language is separate.** That server setting decides what language
+  answers come back in; its option names come from `Intl.DisplayNames`.
+
+To add a string: wrap it in `t()`, add the entry to all ten JSON files, run
+`npm run check:i18n`. The check also runs inside `npm run build`, so a
+production image will not build with a missing or placeholder-mismatched entry.
+
+All ten files were machine-drafted by Claude on 2026-12-06 and still need a
+native speaker's review (`_review` in each file). Still English: `Home.tsx`
+(the marketing page), server error `detail` messages, and titles the server
+writes, such as "New Chat".
+
 ## Accounts: one company per install, invitation only
 
 Decided 2026-12-01, narrowed 2026-12-02: **Syntext is self-hosted only.** No

@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUserContext } from './UserContext';
 import ChangePasswordForm from './components/ChangePasswordForm';
+import { useT } from './i18n';
 
 /**
  * The owner's first sign-in: replace the starting password from .env.
@@ -13,16 +14,18 @@ import ChangePasswordForm from './components/ChangePasswordForm';
 const ChangePassword: React.FC = () => {
     const navigate = useNavigate();
     const { darkMode } = useUserContext();
+    const { t } = useT();
 
     return (
         <div className={`auth-page ${darkMode ? 'dark-mode' : ''}`}>
             <div className="auth-card">
-                <h1 className="auth-title">Choose your password</h1>
+                <h1 className="auth-title">{t('Choose your password')}</h1>
                 <p className="auth-sub">
-                    You signed in with the starting password from setup. Choose your own to continue.
+                    {t('You signed in with the starting password from setup. Choose your own to continue.')}
                 </p>
                 <ChangePasswordForm
-                    submitLabel="Save and continue"
+                    submitLabel={t('Save and continue')}
+
                     onDone={() => navigate('/select-organization', { replace: true })}
                 />
             </div>

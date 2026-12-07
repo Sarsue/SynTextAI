@@ -12,6 +12,7 @@ import { useUserContext } from './UserContext';
 import { useAnalytics } from './hooks/useAnalytics';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
+import { useT } from './i18n';
 
 export interface AuthRef {
   logOut: () => Promise<void>;
@@ -26,6 +27,7 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
   const [password, setPassword] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
   const { addToast } = useToast();
+  const { t } = useT();
 
   // Who invited them, if they got here from an invite. AcceptInvite parks the
   // token and sends them here to sign in; naming the company keeps the heading
@@ -79,11 +81,11 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
       await login(email.trim(), password);
       // Navigation is handled by the effect above once the user is set.
     } catch (err) {
-      addToast(err instanceof Error ? err.message : 'Could not sign in.', 'error');
+      addToast(err instanceof Error ? err.message : t('Could not sign in.'), 'error');
     } finally {
       setIsSigningIn(false);
     }
-  }, [email, password, isSigningIn, login, addToast]);
+  }, [email, password, isSigningIn, login, addToast, t]);
 
   const logOut = useCallback(async () => {
     if (isLoggingOut.current) return;
@@ -107,7 +109,7 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
   useImperativeHandle(ref, () => ({ logOut }), [logOut]);
 
   if (authLoading) {
-    return <div className="auth-page"><span className="auth-loading">Loading...</span></div>;
+    return <div className="auth-page"><span className="auth-loading">{t('Loading...')}</span></div>;
   }
 
   if (needsSetup && !user) {
@@ -115,10 +117,9 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
       <div className="auth-page">
         <div className="auth-card">
           <h1 className="auth-title">Syntext</h1>
-          <p className="auth-sub">This install is not set up yet.</p>
+          <p className="auth-sub">{t('This install is not set up yet.')}</p>
           <p className="auth-hint">
-            Add these three lines to the <code>.env</code> file on the server, then restart
-            Syntext. You will sign in with that email and password.
+            {t('Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.')}
           </p>
           <pre className="auth-hint" style={{ textAlign: 'left', whiteSpace: 'pre-wrap' }}>
 {`OWNER_EMAIL=you@yourcompany.com
@@ -137,14 +138,14 @@ COMPANY_NAME=Your Company`}
           <h1 className="auth-title">Syntext</h1>
           <p className="auth-sub">
             {hasPendingInvite
-              ? (invitedTo ? `Sign in to join ${invitedTo}.` : 'Sign in to join your team.')
-              : 'Sign in to your account.'}
+              ? (invitedTo ? t('Sign in to join {name}.', { name: invitedTo }) : t('Sign in to join your team.'))
+              : t('Sign in to your account.')}
           </p>
           <form className="auth-form" onSubmit={handleSignIn}>
             <input
               className="auth-input"
               type="email"
-              placeholder="Email"
+              placeholder={t('Email')}
               value={email}
               onChange={e => setEmail(e.target.value)}
               autoComplete="email"
@@ -153,29 +154,30 @@ COMPANY_NAME=Your Company`}
             <input
               className="auth-input"
               type="password"
-              placeholder="Password"
+              placeholder={t('Password')}
               value={password}
               onChange={e => setPassword(e.target.value)}
               autoComplete="current-password"
               required
             />
             <Button type="submit" className="w-full" disabled={isSigningIn}>
-              {isSigningIn ? 'Signing in...' : 'Sign in'}
+              {isSigningIn ? t('Signing in...') : t('Sign in')}
             </Button>
           </form>
           {/* Accounts are by invitation, so this is how an invited person who
               has never signed in gets one. It used to hide exactly when they
               arrived from an invite link, which left them no way in. */}
           <p className="auth-hint">
-            {hasPendingInvite ? 'New to Syntext?' : 'Were you invited?'}{' '}
+            {hasPendingInvite ? t('New to Syntext?') : t('Were you invited?')}{' '}
             <button type="button" className="auth-link" onClick={() => navigate('/signup')}>
-              Create your account
+              {t('Create your account')}
             </button>
           </p>
         </div>
       ) : (
         <Button onClick={logOut} disabled={isLoggingOut.current}>
-          {isLoggingOut.current ? 'Signing out...' : 'Sign out'}
+          {isLoggingOut.current ? t('Signing out...') : t('Sign out')}
+
         </Button>
       )}
     </div>
