@@ -151,7 +151,7 @@ const Welcome: React.FC = () => {
                             <div className="welcome-icon">🎉</div>
                             <h2>{t("You're ready to go")}</h2>
                             <p>
-                                {t('Choose a plan, then upload your first document and invite your team.')}
+                                {t('Upload your first document, then invite your team.')}
                             </p>
                             <p>{t('Your staff get instant cited answers, and stop interrupting you.')}</p>
                         </div>

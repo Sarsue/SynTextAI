@@ -122,7 +122,6 @@ const TeamPanel: React.FC = () => {
     // install often has no mail server, and invites are the only way in, so the
     // admin has to be able to see and copy the link to send it themselves.
     const [unsentInvite, setUnsentInvite] = useState<{ email: string; url: string } | null>(null);
-    const [nextSeatCents, setNextSeatCents] = useState<number | null>(null);
 
     // The workspace list, for the per-person access checkboxes. Fetched here
     // rather than passed in: this panel is reached from Settings now, and
@@ -144,29 +143,8 @@ const TeamPanel: React.FC = () => {
         }
     }, [user, activeOrganizationId, orgContext]);
 
-    // What the next seat costs, so the price of adding somebody is on screen
-    // before the invite goes out rather than on the next invoice.
-    const loadNextSeatPrice = useCallback(async () => {
-        if (!user) return;
-        try {
-            const seatRes = await apiFetch('/api/v1/subscriptions/seats', {
-                
-            });
-            if (seatRes.ok) {
-                const seatData = await seatRes.json();
-                setNextSeatCents(
-                    typeof seatData?.next_seat_cents === 'number' ? seatData.next_seat_cents : null
-                );
-            }
-        } catch {
-            // Leaves the line off. Better silent than a wrong price.
-            setNextSeatCents(null);
-        }
-    }, [user]);
-
     useEffect(() => {
         loadWorkspaces();
-        loadNextSeatPrice();
         fetchOrgMembers();
         fetchTeamEvents();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -376,8 +354,8 @@ const TeamPanel: React.FC = () => {
 
     return (
         <div className="team-panel">
-            {/* Removing somebody ends their access and stops their seat being
-                charged, so it asks first and says what it actually does. */}
+            {/* Removing somebody ends their access straight away, so it asks
+                first and says what it actually does. */}
             <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -385,7 +363,7 @@ const TeamPanel: React.FC = () => {
                     </AlertDialogHeader>
                     <div className="warning-message">
                         <p>{t('They lose access to every workspace in this organization straight away.')}</p>
-                        <p>{t('Their seat stops being charged from today. Nothing they uploaded is deleted.')}</p>
+                        <p>{t('Nothing they uploaded is deleted.')}</p>
                     </div>
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
@@ -514,14 +492,6 @@ const TeamPanel: React.FC = () => {
                                 </Button>
                             </div>
                         </div>
-                    )}
-
-                    {nextSeatCents !== null && (
-                        <p className="text-xs text-muted-foreground mt-2">
-                            {nextSeatCents > 0
-                                ? t('Adding this person costs ${amount}/month.', { amount: (nextSeatCents / 100).toFixed(0) })
-                                : t('This person fits within your included seats, at no extra cost.')}
-                        </p>
                     )}
 
                     {/* Current members, with what each of them can see.
@@ -698,7 +668,7 @@ const TeamPanel: React.FC = () => {
                                                     for one person and not another with no
                                                     explanation. */}
                                                 {m.role === 'owner'
-                                                    ? t('Sees every workspace. Manages billing.')
+                                                    ? t('Sees every workspace. Manages the company and its people.')
                                                     : t('Sees every workspace. Uploads, deletes, and manages people.')}
                                             </div>
                                         )}

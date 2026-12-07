@@ -26,7 +26,6 @@
     "one": "Aggiungo il primo file. Il massimo è 10.",
     "other": "Aggiungo i primi {count} file. Il massimo è 10."
   },
-  "Adding this person costs ${amount}/month.": "Aggiungere questa persona costa ${amount} al mese.",
   "Admin": "Admin",
   "All chat history related to these files": "Tutta la cronologia chat legata a questi file",
   "All files in this workspace": "Tutti i file di questo workspace",
@@ -78,7 +77,6 @@
     "other": "Verifica di {count} affermazioni"
   },
   "Choose a descriptive name for organizing your files": "Scegli un nome chiaro per organizzare i tuoi file",
-  "Choose a plan, then upload your first document and invite your team.": "Scegli un piano, poi carica il primo documento e invita il tuo team.",
   "Choose a workspace first.": "Scegli prima un workspace.",
   "Choose a workspace, press Allow": "Scegli un workspace e premi Consenti",
   "Choose an organization": "Scegli un'organizzazione",
@@ -333,7 +331,6 @@
   "Open {name}, page {page}": "Apri {name}, pagina {page}",
   "Opening document...": "Apertura del documento...",
   "Opening the document": "Apertura del documento",
-  "Or switch to another organization you belong to.": "Oppure passa a un'altra organizzazione di cui fai parte.",
   "Organization": "Organizzazione",
   "Owner": "Proprietario",
   "PDF and Word (.docx) files supported": "File PDF e Word (.docx) supportati",
@@ -403,7 +400,6 @@
   "Searching your documents": "Ricerca nei tuoi documenti",
   "Searching “{query}”": "Ricerca di \"{query}\"",
   "Searching...": "Ricerca...",
-  "Sees every workspace. Manages billing.": "Vede tutti i workspace. Gestisce la fatturazione.",
   "Sees every workspace. Uploads, deletes, and manages people.": "Vede tutti i workspace. Carica, elimina e gestisce le persone.",
   "Send": "Invia",
   "Send message": "Invia messaggio",
@@ -453,7 +449,6 @@
   "The paragraphs that answer the question, and nothing else. Not your whole library, not your other workspaces, and not documents the person who connected it cannot already open.": "I paragrafi che rispondono alla domanda, e nient'altro. Non tutta la tua libreria, non gli altri workspace, e nessun documento che chi l'ha collegato non possa già aprire.",
   "The question needed more than one document, so each was read on its own.": "La domanda richiedeva più di un documento, quindi ognuno è stato letto da solo.",
   "The server speaks the Model Context Protocol over HTTP, and authenticates with OAuth 2.1 using PKCE. A client that speaks either needs nothing from this page except the address.": "Il server parla il Model Context Protocol su HTTP e si autentica con OAuth 2.1 e PKCE. A un client che parla l'uno o l'altro serve solo l'indirizzo.",
-  "Their seat stops being charged from today. Nothing they uploaded is deleted.": "Il suo posto non viene più addebitato da oggi. Nulla di ciò che ha caricato viene eliminato.",
   "Theme": "Tema",
   "These are your team's shared documents.": "Questi sono i documenti condivisi del tuo team.",
   "They lose access to every workspace in this organization straight away.": "Perde subito l'accesso a tutti i workspace di questa organizzazione.",
@@ -465,10 +460,7 @@
   "This invite has been used. Sign in to reach your team.": "Questo invito è già stato usato. Accedi per raggiungere il tuo team.",
   "This invite link is invalid or has expired.": "Questo link di invito non è valido o è scaduto.",
   "This is for the fiftieth question against the same hundred documents, asked by eleven people, where the documents change and half the askers should not see all of them.": "Serve per la cinquantesima domanda sugli stessi cento documenti, fatta da undici persone, quando i documenti cambiano e metà di chi chiede non dovrebbe vederli tutti.",
-  "This organization": "Questa organizzazione",
   "This permanently erases:": "Questo elimina definitivamente:",
-  "This permanently removes your payment details, chat history, uploaded documents and account credentials. It cannot be undone.": "Questo rimuove definitivamente i dati di pagamento, la cronologia chat, i documenti caricati e le credenziali dell'account. Non si può annullare.",
-  "This person fits within your included seats, at no extra cost.": "Questa persona rientra nei posti inclusi, senza costi aggiuntivi.",
   "This will permanently delete:": "Verranno eliminati definitivamente:",
   "Try fewer words, or the words you would expect to see written in the document.": "Prova con meno parole, o con quelle che ti aspetteresti di trovare scritte nel documento.",
   "Turning it off": "Come disattivarlo",
@@ -510,7 +502,6 @@
   "Workspace Name": "Nome del workspace",
   "Workspace created successfully!": "Workspace creato!",
   "Workspace deleted successfully!": "Workspace eliminato!",
-  "Workspace limit reached. Upgrade to premium to create more workspaces!": "Limite di workspace raggiunto. Passa a premium per crearne altri!",
   "Workspace name cannot be empty": "Il nome del workspace non può essere vuoto",
   "Workspace renamed successfully!": "Workspace rinominato!",
   "Write": "Scrivi",
@@ -534,7 +525,6 @@
   "You have already joined": "Sei già dentro",
   "You must be logged in to create a workspace": "Devi aver effettuato l'accesso per creare un workspace",
   "You no longer have access to {name}. If that's a mistake, ask whoever manages it.": "Non hai più accesso a {name}. Se è un errore, chiedi a chi lo gestisce.",
-  "You own a company other people are using. Deleting your account ends it for them too: you hold the card, so the subscription goes with you and nobody can take it over.": "Possiedi un'azienda che altre persone usano. Eliminare il tuo account la chiude anche per loro: la carta è tua, quindi l'abbonamento se ne va con te e nessuno può subentrare.",
   "You pick which workspace it may read. Claude does not get to choose, and it only ever gets the one.": "Scegli tu quale workspace può leggere. Claude non sceglie, e ne riceve sempre solo uno.",
   "You signed in with the starting password from setup. Choose your own to continue.": "Hai effettuato l'accesso con la password iniziale dell'installazione. Scegline una tua per continuare.",
   "You're in": "Sei dentro",
@@ -543,7 +533,6 @@
   "You've joined {name}. Redirecting...": "Ti sei unito a {name}. Reindirizzamento...",
   "Your Files": "I tuoi file",
   "Your account has been deleted.": "Il tuo account è stato eliminato.",
-  "Your account, sign-in and payment details": "Il tuo account, i dati di accesso e di pagamento",
   "Your browser cannot play this video.": "Il tuo browser non può riprodurre questo video.",
   "Your chat history": "La tua cronologia chat",
   "Your documents stay private to your workspace": "I tuoi documenti restano privati nel tuo workspace",
@@ -565,7 +554,6 @@
   "failed to process": "elaborazione non riuscita",
   "had no answer": "non aveva una risposta",
   "moved to the page that says it": "spostate alla pagina che lo dice",
-  "plan needs attention": "il piano richiede attenzione",
   "questions asked": "domande fatte",
   "someone": "qualcuno",
   "that organization": "quell'organizzazione",
@@ -596,10 +584,6 @@
     "one": "{count} membro",
     "other": "{count} membri"
   },
-  "{count} members of {limit} seats": {
-    "one": "{count} membro su {limit} posti",
-    "other": "{count} membri su {limit} posti"
-  },
   "{count} other people lose access.": {
     "one": "Un'altra persona perde l'accesso.",
     "other": "Altre {count} persone perdono l'accesso."
@@ -618,6 +602,11 @@
   },
   "{email} removed. They no longer have access.": "{email} rimosso. Non ha più accesso.",
   "{helpful} helpful, {unhelpful} not": "{helpful} utili, {unhelpful} no",
-  "{organization} has no plan yet. Choose one below to start using it.": "{organization} non ha ancora un piano. Scegline uno qui sotto per iniziare.",
-  "{who} joined": "{who} si è unito"
+  "{who} joined": "{who} si è unito",
+  "Upload your first document, then invite your team.": "Carica il tuo primo documento, poi invita il tuo team.",
+  "Your account and sign-in details": "Il tuo account e i dati di accesso",
+  "You own a company other people are using. Deleting your account ends it for them too.": "Sei proprietario di un'azienda che altre persone usano. Eliminare il tuo account la chiude anche per loro.",
+  "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Questo rimuove per sempre la cronologia delle chat, i documenti caricati e le credenziali dell'account. Non si può annullare.",
+  "Nothing they uploaded is deleted.": "Nulla di ciò che hanno caricato viene eliminato.",
+  "Sees every workspace. Manages the company and its people.": "Vede ogni workspace. Gestisce l'azienda e le sue persone."
 }

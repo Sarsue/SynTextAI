@@ -26,7 +26,6 @@
     "one": "Het eerste bestand wordt toegevoegd. Het maximum is 10.",
     "other": "De eerste {count} bestanden worden toegevoegd. Het maximum is 10."
   },
-  "Adding this person costs ${amount}/month.": "Deze persoon toevoegen kost ${amount} per maand.",
   "Admin": "Beheerder",
   "All chat history related to these files": "Alle chatgeschiedenis rond deze bestanden",
   "All files in this workspace": "Alle bestanden in deze werkruimte",
@@ -78,7 +77,6 @@
     "other": "{count} beweringen controleren"
   },
   "Choose a descriptive name for organizing your files": "Kies een duidelijke naam om je bestanden te ordenen",
-  "Choose a plan, then upload your first document and invite your team.": "Kies een abonnement, upload dan je eerste document en nodig je team uit.",
   "Choose a workspace first.": "Kies eerst een werkruimte.",
   "Choose a workspace, press Allow": "Kies een werkruimte en klik op Toestaan",
   "Choose an organization": "Kies een organisatie",
@@ -333,7 +331,6 @@
   "Open {name}, page {page}": "{name} openen, pagina {page}",
   "Opening document...": "Document openen...",
   "Opening the document": "Document openen",
-  "Or switch to another organization you belong to.": "Of wissel naar een andere organisatie waar je bij hoort.",
   "Organization": "Organisatie",
   "Owner": "Eigenaar",
   "PDF and Word (.docx) files supported": "PDF- en Word-bestanden (.docx) worden ondersteund",
@@ -403,7 +400,6 @@
   "Searching your documents": "Je documenten doorzoeken",
   "Searching “{query}”": "Zoeken naar \"{query}\"",
   "Searching...": "Bezig met zoeken...",
-  "Sees every workspace. Manages billing.": "Ziet elke werkruimte. Beheert de facturatie.",
   "Sees every workspace. Uploads, deletes, and manages people.": "Ziet elke werkruimte. Uploadt, verwijdert en beheert mensen.",
   "Send": "Versturen",
   "Send message": "Bericht versturen",
@@ -453,7 +449,6 @@
   "The paragraphs that answer the question, and nothing else. Not your whole library, not your other workspaces, and not documents the person who connected it cannot already open.": "De alinea's die de vraag beantwoorden, en verder niets. Niet je hele bibliotheek, niet je andere werkruimtes, en geen documenten die de persoon die koppelde niet al kan openen.",
   "The question needed more than one document, so each was read on its own.": "De vraag had meer dan één document nodig, dus elk is apart gelezen.",
   "The server speaks the Model Context Protocol over HTTP, and authenticates with OAuth 2.1 using PKCE. A client that speaks either needs nothing from this page except the address.": "De server spreekt het Model Context Protocol via HTTP en authenticeert met OAuth 2.1 met PKCE. Een client die een van beide spreekt, heeft van deze pagina alleen het adres nodig.",
-  "Their seat stops being charged from today. Nothing they uploaded is deleted.": "De plek wordt vanaf vandaag niet meer gefactureerd. Niets wat de persoon uploadde wordt verwijderd.",
   "Theme": "Thema",
   "These are your team's shared documents.": "Dit zijn de gedeelde documenten van je team.",
   "They lose access to every workspace in this organization straight away.": "De persoon verliest meteen toegang tot elke werkruimte in deze organisatie.",
@@ -465,10 +460,7 @@
   "This invite has been used. Sign in to reach your team.": "Deze uitnodiging is al gebruikt. Log in om bij je team te komen.",
   "This invite link is invalid or has expired.": "Deze uitnodigingslink is ongeldig of verlopen.",
   "This is for the fiftieth question against the same hundred documents, asked by eleven people, where the documents change and half the askers should not see all of them.": "Dit is voor de vijftigste vraag over dezelfde honderd documenten, gesteld door elf mensen, waarbij de documenten veranderen en de helft van de vragenstellers ze niet allemaal mag zien.",
-  "This organization": "Deze organisatie",
   "This permanently erases:": "Dit wist definitief:",
-  "This permanently removes your payment details, chat history, uploaded documents and account credentials. It cannot be undone.": "Dit verwijdert definitief je betaalgegevens, chatgeschiedenis, geüploade documenten en inloggegevens. Dit kan niet ongedaan worden gemaakt.",
-  "This person fits within your included seats, at no extra cost.": "Deze persoon past binnen je inbegrepen plekken, zonder extra kosten.",
   "This will permanently delete:": "Dit wordt definitief verwijderd:",
   "Try fewer words, or the words you would expect to see written in the document.": "Probeer minder woorden, of de woorden die je in het document zou verwachten.",
   "Turning it off": "Uitzetten",
@@ -510,7 +502,6 @@
   "Workspace Name": "Naam van de werkruimte",
   "Workspace created successfully!": "Werkruimte gemaakt!",
   "Workspace deleted successfully!": "Werkruimte verwijderd!",
-  "Workspace limit reached. Upgrade to premium to create more workspaces!": "Limiet voor werkruimtes bereikt. Upgrade naar premium om er meer te maken!",
   "Workspace name cannot be empty": "De naam van de werkruimte mag niet leeg zijn",
   "Workspace renamed successfully!": "Werkruimte hernoemd!",
   "Write": "Schrijven",
@@ -534,7 +525,6 @@
   "You have already joined": "Je bent al lid",
   "You must be logged in to create a workspace": "Je moet ingelogd zijn om een werkruimte te maken",
   "You no longer have access to {name}. If that's a mistake, ask whoever manages it.": "Je hebt geen toegang meer tot {name}. Is dat een vergissing, vraag het dan aan wie het beheert.",
-  "You own a company other people are using. Deleting your account ends it for them too: you hold the card, so the subscription goes with you and nobody can take it over.": "Je bent eigenaar van een bedrijf dat anderen gebruiken. Als je je account verwijdert, stopt het ook voor hen: de kaart staat op jouw naam, dus het abonnement verdwijnt met jou en niemand kan het overnemen.",
   "You pick which workspace it may read. Claude does not get to choose, and it only ever gets the one.": "Jij kiest welke werkruimte het mag lezen. Claude kiest niet, en krijgt er altijd maar één.",
   "You signed in with the starting password from setup. Choose your own to continue.": "Je bent ingelogd met het startwachtwoord uit de installatie. Kies je eigen wachtwoord om door te gaan.",
   "You're in": "Je bent binnen",
@@ -543,7 +533,6 @@
   "You've joined {name}. Redirecting...": "Je bent lid geworden van {name}. Doorsturen...",
   "Your Files": "Je bestanden",
   "Your account has been deleted.": "Je account is verwijderd.",
-  "Your account, sign-in and payment details": "Je account, inlog- en betaalgegevens",
   "Your browser cannot play this video.": "Je browser kan deze video niet afspelen.",
   "Your chat history": "Je chatgeschiedenis",
   "Your documents stay private to your workspace": "Je documenten blijven privé binnen je werkruimte",
@@ -565,7 +554,6 @@
   "failed to process": "verwerking mislukt",
   "had no answer": "had geen antwoord",
   "moved to the page that says it": "verplaatst naar de pagina waar het staat",
-  "plan needs attention": "abonnement vraagt aandacht",
   "questions asked": "gestelde vragen",
   "someone": "iemand",
   "that organization": "die organisatie",
@@ -596,10 +584,6 @@
     "one": "{count} lid",
     "other": "{count} leden"
   },
-  "{count} members of {limit} seats": {
-    "one": "{count} lid van {limit} plekken",
-    "other": "{count} leden van {limit} plekken"
-  },
   "{count} other people lose access.": {
     "one": "Nog {count} persoon verliest toegang.",
     "other": "Nog {count} personen verliezen toegang."
@@ -618,6 +602,11 @@
   },
   "{email} removed. They no longer have access.": "{email} verwijderd. Deze persoon heeft geen toegang meer.",
   "{helpful} helpful, {unhelpful} not": "{helpful} nuttig, {unhelpful} niet",
-  "{organization} has no plan yet. Choose one below to start using it.": "{organization} heeft nog geen abonnement. Kies er hieronder een om te beginnen.",
-  "{who} joined": "{who} is lid geworden"
+  "{who} joined": "{who} is lid geworden",
+  "Upload your first document, then invite your team.": "Upload je eerste document en nodig daarna je team uit.",
+  "Your account and sign-in details": "Je account en inloggegevens",
+  "You own a company other people are using. Deleting your account ends it for them too.": "Je bent eigenaar van een bedrijf dat anderen gebruiken. Als je je account verwijdert, stopt het ook voor hen.",
+  "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Dit verwijdert je chatgeschiedenis, geüploade documenten en accountgegevens voorgoed. Dit kan niet ongedaan worden gemaakt.",
+  "Nothing they uploaded is deleted.": "Niets van wat ze hebben geüpload wordt verwijderd.",
+  "Sees every workspace. Manages the company and its people.": "Ziet elke werkruimte. Beheert het bedrijf en de mensen."
 }

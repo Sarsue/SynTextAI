@@ -58,19 +58,10 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
     const [isRenaming, setIsRenaming] = React.useState(false);
     const [confirmingDelete, setConfirmingDelete] = React.useState(false);
 
-    // Self-hosted: nothing gates /chat, so settings can always be closed.
-    const canLeaveSettings = true;
-
-    // How many other organizations this person could switch to. Fetched only
-    // when they are stuck, so the way out is offered only when there is one.
-    // What deleting this account would actually destroy.
-    //
-    // The copy below used to promise that documents in a shared company stay
-    // with the company. That stopped being true: every company you own goes,
-    // other members included, because you hold the card and your leaving ends
-    // the subscription. Saying so in general terms would be alarming for
-    // somebody who owns nothing and vague for somebody who owns a team, so the
-    // real numbers are fetched and named.
+    // What deleting this account would actually destroy. Every company you
+    // own goes with you, other members included. A general warning would be
+    // alarming for somebody who owns nothing and vague for somebody who owns a
+    // team, so the real numbers are fetched and named.
     const [impact, setImpact] = React.useState<any>(null);
     React.useEffect(() => {
         if (!user) return;
@@ -90,29 +81,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         })();
         return () => { cancelled = true; };
     }, [user]);
-
-    const [otherOrganizations, setOtherOrganizations] = React.useState(0);
-    React.useEffect(() => {
-        if (canLeaveSettings || !user) return;
-        let cancelled = false;
-        (async () => {
-            try {
-                const res = await apiFetch('/api/v1/organizations', {
-                    
-                });
-                if (!res.ok) return;
-                const data = await res.json();
-                const others = (data.items || []).filter(
-                    (o: any) => o.organization_id !== orgContext?.organization_id
-                );
-                if (!cancelled) setOtherOrganizations(others.length);
-            } catch {
-                // Leaves the link off. Better than offering a way out that
-                // might loop straight back here.
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [canLeaveSettings, user, orgContext?.organization_id]);
 
     // Seed the field once the organization context arrives.
     React.useEffect(() => {
@@ -211,24 +179,15 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
 
     return (
         <div className={`settings-container ${darkMode ? 'dark-mode' : ''}`}>
-            {/* Close, only when there is somewhere to go.
-
-                /chat requires the organization to be entitled, so before a trial
-                exists this button navigated to /chat and was bounced straight
-                back here. It read as an unresponsive button when it was really a
-                redirect loop. Hide it until closing actually leads somewhere, and
-                say why below. */}
-            {canLeaveSettings && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="close-button"
-                    onClick={() => navigate('/chat')}
-                    aria-label={t('Close settings')}
-                >
-                    <X className="size-4" />
-                </Button>
-            )}
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                className="close-button"
+                onClick={() => navigate('/chat')}
+                aria-label={t('Close settings')}
+            >
+                <X className="size-4" />
+            </Button>
 
             {/* A rail of sections, one panel at a time.
 
@@ -256,31 +215,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                 </nav>
 
                 <div className="settings-panel">
-                    {!canLeaveSettings && (
-                        <div className="settings-section">
-                            <p className="text-sm">
-                                {t('{organization} has no plan yet. Choose one below to start using it.', { organization: orgContext?.name || t('This organization') })}
-                            </p>
-                            {/* An exit. Somebody who signed up for their own company
-                                while already belonging to another was trapped here:
-                                closing goes to /chat, /chat requires a plan, and it
-                                bounced straight back with nothing to click. Only
-                                offered when there is somewhere else to go, or the
-                                chooser would auto-resolve and return them here. */}
-                            {otherOrganizations > 0 && (
-                                <p className="text-sm text-muted-foreground" style={{ marginTop: 8 }}>
-                                    <button
-                                        type="button"
-                                        className="auth-link"
-                                        onClick={() => navigate('/select-organization')}
-                                    >
-                                        {t('Or switch to another organization you belong to.')}
-                                    </button>
-                                </p>
-                            )}
-                        </div>
-                    )}
-
                     {active === 'organization' && (
                         <>
                             {/* Organization, for owners and admins.
@@ -319,9 +253,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                             {t('Your team sees this name when you invite them.')}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
-                                            {orgContext.seat_limit
-                                                ? tp(orgContext.seats_used, '{count} member of {limit} seats', '{count} members of {limit} seats', { limit: orgContext.seat_limit })
-                                                : tp(orgContext.seats_used, '{count} member', '{count} members')}
+                                            {tp(orgContext.seats_used, '{count} member', '{count} members')}
                                         </p>
                                     </div>
                                 </div>
@@ -401,7 +333,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                             {t('This permanently erases:')}
                                         </p>
                                         <ul className="list-disc ml-5 text-sm text-muted-foreground">
-                                            <li>{t('Your account, sign-in and payment details')}</li>
+                                            <li>{t('Your account and sign-in details')}</li>
                                             <li>{t('Your chat history')}</li>
                                             {(impact?.organizations || []).map((o: any) => (
                                                 <li key={o.organization_id}>
@@ -414,7 +346,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                         </ul>
                                         {impact?.loses_access > 0 && (
                                             <p className="text-sm text-destructive">
-                                                {t('You own a company other people are using. Deleting your account ends it for them too: you hold the card, so the subscription goes with you and nobody can take it over.')}
+                                                {t('You own a company other people are using. Deleting your account ends it for them too.')}
                                             </p>
                                         )}
                                         <p className="text-sm text-muted-foreground">
@@ -446,7 +378,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                 : '',
                             t('It cannot be undone.'),
                           ].filter(Boolean).join(' ')
-                        : t('This permanently removes your payment details, chat history, uploaded documents and account credentials. It cannot be undone.')
+                        : t('This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.')
                 }
                 confirmLabel={t('Delete my account')}
 
