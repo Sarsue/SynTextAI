@@ -131,8 +131,6 @@ const SelectOrganization: React.FC = () => {
                                 {org.role === 'owner' ? t('Owner') : org.role === 'admin' ? t('Admin') : t('Staff')}
                                 {' · '}
                                 {tp(org.member_count, '{count} person', '{count} people')}
-                                {!org.entitled && ` · ${t('plan needs attention')}`}
-
                             </span>
                         </span>
                     </button>

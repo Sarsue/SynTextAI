@@ -213,14 +213,6 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
             }
 
             if (!response.ok) {
-                // Handle specific error codes
-                const errorCode = data?.detail?.error_code || data?.error_code;
-                if (response.status === 402 && errorCode === 'WORKSPACE_LIMIT_REACHED') {
-                    addToast(t('Workspace limit reached. Upgrade to premium to create more workspaces!'), 'error');
-                    setShowCreateModal(false);
-                    return;
-                }
-
                 const errorMessage =
                     (typeof data?.detail === 'string' ? data.detail : data?.detail?.message) ||
                     data?.message ||
