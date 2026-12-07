@@ -63,6 +63,10 @@
     letter-spacing: 0.5px;
     color: var(--text-secondary);
     font-weight: 600;
+    /* One line in every language; Korean would otherwise break mid-word. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .workspace-name {

@@ -510,7 +510,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                     value={String(filePagination.pageSize)}
                     onValueChange={(value) => handlePageSizeChange(Number(value))}
                 >
-                    <SelectTrigger size="sm" className="w-28">
+                    <SelectTrigger size="sm" className="w-auto min-w-28">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
