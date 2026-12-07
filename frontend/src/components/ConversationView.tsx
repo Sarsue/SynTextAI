@@ -13,6 +13,7 @@ import { useUserContext } from '../UserContext';
 import FileViewerComponent from './FileViewerComponent';
 import { UploadedFile } from './types';
 import { Button } from '@/components/ui/button';
+import { useT } from '../i18n';
 
 interface ConversationViewProps {
     files: UploadedFile[];
@@ -35,6 +36,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
     // ever saw it and every citation opened the document at page 1.
     const [selectedFragment, setSelectedFragment] = useState<string>('');
     const [fileError, setFileError] = useState<string | null>(null);
+    const { t } = useT();
     const [isOpeningFile, setIsOpeningFile] = useState(false);
     const { darkMode, user } = useUserContext();
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -102,7 +104,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
                     const accessUrl = await resolveAccessUrl(matchingFile.id);
                     setIsOpeningFile(false);
                     if (!accessUrl) {
-                        setFileError(`Could not open ${matchingFile.file_name}. You may no longer have access to it.`);
+                        setFileError(t('Could not open {name}. You may no longer have access to it.', { name: matchingFile.file_name }));
                         return;
                     }
                     setSelectedFile({ ...matchingFile, file_url: accessUrl });
@@ -228,7 +230,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
                         </div>
                         {sources && (
                             <div className="citation-box">
-                                <div className="citation-label">Sources</div>
+                                <div className="citation-label">{t('Sources')}</div>
                                 {renderMarkdown(sources, handleFileLinkClick)}
                                 {/* A page the vision model read off a figure, which the
                                     text layer could not confirm. The backend marks the
@@ -237,9 +239,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
                                     is easy to read straight past. */}
                                 {sources.includes(UNVERIFIED_MARKER) && (
                                     <p className="citation-caution">
-                                        One source was read from a figure and could not be
-                                        checked against the document's own text. Open it
-                                        before relying on any figure it gave.
+                                        {t("One source was read from a figure and could not be checked against the document's own text. Open it before relying on any figure it gave.")}
                                     </p>
                                 )}
                             </div>
@@ -255,7 +255,8 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
                                         variant="ghost"
                                         size="icon-sm"
                                         onClick={() => handleCopy(message)}
-                                        title="Copy answer"
+                                        title={t('Copy answer')}
+                                        aria-label={t('Copy answer')}
                                     >
                                         <Copy className="size-3.5" />
                                     </Button>
@@ -278,7 +279,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
             })}
 
             {isOpeningFile && (
-                <div className="opening-file-notice" aria-live="polite">Opening document…</div>
+                <div className="opening-file-notice" aria-live="polite">{t('Opening document...')}</div>
             )}
 
             {progress ? (
@@ -289,7 +290,8 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
                         <span className="thinking-dots" aria-hidden="true">
                             <i /><i /><i />
                         </span>
-                        <span className="thinking-label">Reading your documents…</span>
+                        <span className="thinking-label">{t('Reading your documents...')}</span>
+
                     </div>
                 </div>
             )}

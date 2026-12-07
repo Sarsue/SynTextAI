@@ -10,6 +10,8 @@
  * Components should call apiFetch rather than fetch directly, so there is one
  * place the credential policy lives.
  */
+import { t } from './i18n';
+
 
 export interface AuthUser {
     id: number;
@@ -51,7 +53,7 @@ export async function login(email: string, password: string): Promise<AuthUser> 
         method: 'POST',
         body: JSON.stringify({ email, password }),
     });
-    if (!res.ok) throw new Error(await detail(res, 'Could not sign in.'));
+    if (!res.ok) throw new Error(await detail(res, t('Could not sign in.')));
     return res.json();
 }
 
@@ -63,7 +65,7 @@ export async function register(email: string, password: string): Promise<AuthUse
         method: 'POST',
         body: JSON.stringify({ email, password }),
     });
-    if (!res.ok) throw new Error(await detail(res, 'Could not create your account.'));
+    if (!res.ok) throw new Error(await detail(res, t('Could not create your account.')));
     return res.json();
 }
 
@@ -93,7 +95,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
         method: 'POST',
         body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
     });
-    if (!res.ok) throw new Error(await detail(res, 'Could not change your password.'));
+    if (!res.ok) throw new Error(await detail(res, t('Could not change your password.')));
     return res.json();
 }
 
@@ -102,7 +104,7 @@ export async function resetPassword(token: string, password: string): Promise<vo
         method: 'POST',
         body: JSON.stringify({ token, password }),
     });
-    if (!res.ok) throw new Error(await detail(res, 'Could not reset your password.'));
+    if (!res.ok) throw new Error(await detail(res, t('Could not reset your password.')));
 }
 
 // Whether this install has no owner yet (OWNER_EMAIL and friends missing from

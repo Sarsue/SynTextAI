@@ -4,6 +4,7 @@ import { useUserContext } from './UserContext';
 import { useToast } from './contexts/ToastContext';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
+import { useT } from './i18n';
 
 /**
  * Creating an account, for somebody who was invited.
@@ -18,6 +19,7 @@ const SignUp: React.FC = () => {
     const navigate = useNavigate();
     const { user, darkMode, register } = useUserContext();
     const { addToast } = useToast();
+    const { t } = useT();
     const [isWorking, setIsWorking] = useState(false);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -46,17 +48,17 @@ const SignUp: React.FC = () => {
             sessionStorage.removeItem('pending_invite_token');
             navigate('/select-organization', { replace: true });
         } catch (err) {
-            addToast(err instanceof Error ? err.message : 'Could not create your account.', 'error');
+            addToast(err instanceof Error ? err.message : t('Could not create your account.'), 'error');
         } finally {
             setIsWorking(false);
         }
-    }, [email, password, register, navigate, addToast]);
+    }, [email, password, register, navigate, addToast, t]);
 
     return (
         <div className={`auth-page ${darkMode ? 'dark-mode' : ''}`}>
             <div className="auth-card">
                 <h1 className="auth-title">Syntext</h1>
-                <p className="auth-sub">Create your account.</p>
+                <p className="auth-sub">{t('Create your account.')}</p>
 
                 <form onSubmit={createAccount}>
                     <input
@@ -64,7 +66,7 @@ const SignUp: React.FC = () => {
                         className="auth-input"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="The email you were invited at"
+                        placeholder={t('The email you were invited at')}
                         autoComplete="email"
                         required
                     />
@@ -73,23 +75,24 @@ const SignUp: React.FC = () => {
                         className="auth-input"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Password (at least 10 characters)"
+                        placeholder={t('Password (at least 10 characters)')}
                         autoComplete="new-password"
                         minLength={10}
                         required
                     />
                     <p className="auth-hint auth-hint-quiet">
-                        Accounts are by invitation. Use the email address your invite was sent to.
+                        {t('Accounts are by invitation. Use the email address your invite was sent to.')}
                     </p>
                     <Button className="w-full" type="submit" disabled={isWorking}>
-                        {isWorking ? 'Creating...' : 'Create account'}
+                        {isWorking ? t('Creating...') : t('Create account')}
                     </Button>
                 </form>
 
                 <p className="auth-hint">
-                    Already have an account?{' '}
+                    {t('Already have an account?')}{' '}
                     <button type="button" className="auth-link" onClick={() => navigate('/login')}>
-                        Sign in
+                        {t('Sign in')}
+
                     </button>
                 </p>
             </div>

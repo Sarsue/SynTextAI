@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useCallback, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
+import { t } from '../i18n';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -35,7 +36,8 @@ function toSentence(message: unknown): string {
       .filter(Boolean);
     if (parts.length) return parts.join(' ');
   }
-  return 'Something went wrong. Please try again.';
+  return t('Something went wrong. Please try again.');
+
 }
 
 export const ToastProvider: React.FC<{children: ReactNode}> = ({ children }) => {

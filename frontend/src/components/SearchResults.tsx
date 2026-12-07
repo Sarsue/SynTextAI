@@ -6,6 +6,7 @@ import { useUserContext } from '../UserContext';
 import FileViewerComponent from './FileViewerComponent';
 import { UploadedFile } from './types';
 import './SearchResults.css';
+import { useT } from '../i18n';
 
 export interface SearchHit {
     file_id: number;
@@ -39,6 +40,7 @@ const SearchResults: React.FC<SearchResultsProps> = ({
     files,
 }) => {
     const { darkMode, user } = useUserContext();
+    const { t, tp } = useT();
     const [openFile, setOpenFile] = useState<UploadedFile | null>(null);
     const [openFragment, setOpenFragment] = useState<string>('');
     const [openError, setOpenError] = useState<string | null>(null);
@@ -59,12 +61,12 @@ const SearchResults: React.FC<SearchResultsProps> = ({
                 credentials: 'include',
             });
             if (!response.ok) {
-                setOpenError(`Could not open ${hit.file_name}. You may no longer have access to it.`);
+                setOpenError(t('Could not open {name}. You may no longer have access to it.', { name: hit.file_name }));
                 return;
             }
             const data = await response.json();
             if (typeof data?.url !== 'string') {
-                setOpenError(`Could not open ${hit.file_name}.`);
+                setOpenError(t('Could not open {name}.', { name: hit.file_name }));
                 return;
             }
 
@@ -77,7 +79,7 @@ const SearchResults: React.FC<SearchResultsProps> = ({
             } as UploadedFile);
             setOpenFragment(hit.page_number ? `#page=${hit.page_number}` : '');
         } catch {
-            setOpenError(`Could not open ${hit.file_name}.`);
+            setOpenError(t('Could not open {name}.', { name: hit.file_name }));
         }
     };
 
@@ -92,8 +94,8 @@ const SearchResults: React.FC<SearchResultsProps> = ({
         const terms = query
             .toLowerCase()
             .split(/\s+/)
-            .filter((t) => t.length > 2)
-            .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            .filter((w) => w.length > 2)
+            .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
         if (terms.length === 0) return text;
 
         const pattern = new RegExp(`(${terms.join('|')})`, 'ig');
@@ -105,7 +107,7 @@ const SearchResults: React.FC<SearchResultsProps> = ({
     if (isSearching) {
         return (
             <div className={`search-results ${darkMode ? 'dark-mode' : ''}`}>
-                <p className="search-status">Searching…</p>
+                <p className="search-status">{t('Searching...')}</p>
             </div>
         );
     }
@@ -115,10 +117,9 @@ const SearchResults: React.FC<SearchResultsProps> = ({
             <div className={`search-results ${darkMode ? 'dark-mode' : ''}`}>
                 <div className="search-empty">
                     <SearchIcon className="search-empty-icon" aria-hidden="true" />
-                    <p className="search-empty-title">Find a passage</p>
+                    <p className="search-empty-title">{t('Find a passage')}</p>
                     <p className="search-empty-body">
-                        Search your documents and go straight to the page. No answer is
-                        written, so nothing is invented.
+                        {t('Search your documents and go straight to the page. No answer is written, so nothing is invented.')}
                     </p>
                 </div>
             </div>
@@ -129,10 +130,9 @@ const SearchResults: React.FC<SearchResultsProps> = ({
         return (
             <div className={`search-results ${darkMode ? 'dark-mode' : ''}`}>
                 <div className="search-empty">
-                    <p className="search-empty-title">Nothing matched “{query}”</p>
+                    <p className="search-empty-title">{t('Nothing matched “{query}”', { query })}</p>
                     <p className="search-empty-body">
-                        Try fewer words, or the words you would expect to see written in
-                        the document.
+                        {t('Try fewer words, or the words you would expect to see written in the document.')}
                     </p>
                 </div>
             </div>
@@ -142,7 +142,7 @@ const SearchResults: React.FC<SearchResultsProps> = ({
     return (
         <div className={`search-results ${darkMode ? 'dark-mode' : ''}`}>
             <p className="search-status">
-                {results.length} {results.length === 1 ? 'page' : 'pages'} for “{query}”
+                {tp(results.length, '{count} page for “{query}”', '{count} pages for “{query}”', { query })}
             </p>
 
             {openError && <p className="search-error">{openError}</p>}
@@ -154,17 +154,20 @@ const SearchResults: React.FC<SearchResultsProps> = ({
                             type="button"
                             className="search-hit"
                             onClick={() => open(hit)}
-                            aria-label={`Open ${hit.file_name}${hit.page_number ? `, page ${hit.page_number}` : ''}`}
+                            aria-label={hit.page_number
+                                ? t('Open {name}, page {page}', { name: hit.file_name, page: hit.page_number })
+                                : t('Open {name}', { name: hit.file_name })}
                         >
                             <span className="search-hit-head">
                                 <FileText className="search-hit-icon" aria-hidden="true" />
                                 <span className="search-hit-name">{hit.file_name}</span>
                                 {hit.page_number != null && (
-                                    <span className="search-hit-page">Page {hit.page_number}</span>
+                                    <span className="search-hit-page">{t('Page {page}', { page: hit.page_number })}</span>
                                 )}
                                 {hit.passages > 1 && (
                                     <span className="search-hit-passages">
-                                        {hit.passages} passages
+                                        {tp(hit.passages, '{count} passage', '{count} passages')}
+
                                     </span>
                                 )}
                             </span>

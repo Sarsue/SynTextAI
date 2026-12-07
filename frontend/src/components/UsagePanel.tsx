@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 
 import { useUserContext } from '../UserContext';
 import './UsagePanel.css';
+import { N_, useT } from '../i18n';
 
 interface Usage {
     window_days: number;
@@ -43,10 +44,10 @@ const duration = (seconds: number): string => {
 
 /** The four chips from the answer feedback form, in words rather than keys. */
 const REASON_LABELS: Record<string, string> = {
-    wrong: 'The answer was wrong',
-    incomplete: 'The answer was incomplete',
-    not_in_documents: 'Not in our documents',
-    wrong_source: 'Cited the wrong source',
+    wrong: N_('The answer was wrong'),
+    incomplete: N_('The answer was incomplete'),
+    not_in_documents: N_('Not in our documents'),
+    wrong_source: N_('Cited the wrong source'),
 };
 
 /**
@@ -63,6 +64,7 @@ const REASON_LABELS: Record<string, string> = {
  */
 const UsagePanel: React.FC = () => {
     const { user, activeOrganizationId, orgContext } = useUserContext();
+    const { t, tp } = useT();
     const [usage, setUsage] = useState<Usage | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -91,7 +93,7 @@ const UsagePanel: React.FC = () => {
                 const body = await res.json();
                 if (!cancelled) setUsage(body);
             } catch {
-                if (!cancelled) setError('Could not load usage right now.');
+                if (!cancelled) setError(t('Could not load usage right now.'));
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -100,7 +102,7 @@ const UsagePanel: React.FC = () => {
     }, [user, activeOrganizationId, canSee]);
 
     if (!canSee) return null;
-    if (loading) return <p className="usage-status">Loading usage…</p>;
+    if (loading) return <p className="usage-status">{t('Loading usage...')}</p>;
     if (error) return <p className="usage-status">{error}</p>;
     if (!usage) return null;
 
@@ -109,16 +111,16 @@ const UsagePanel: React.FC = () => {
 
     return (
         <div className="usage-panel">
-            <p className="usage-window">Last {usage.window_days} days</p>
+            <p className="usage-window">{tp(usage.window_days, 'Last {count} day', 'Last {count} days')}</p>
 
             <div className="usage-figures">
                 <div className="usage-figure">
                     <span className="usage-number">{usage.questions_asked}</span>
-                    <span className="usage-label">questions asked</span>
+                    <span className="usage-label">{t('questions asked')}</span>
                 </div>
                 <div className="usage-figure">
                     <span className="usage-number">{documents.total}</span>
-                    <span className="usage-label">documents</span>
+                    <span className="usage-label">{t('documents')}</span>
                 </div>
                 {/* How long a document takes to become answerable, counted from
                     when a worker picks it up. Waiting in the queue is left out
@@ -136,13 +138,13 @@ const UsagePanel: React.FC = () => {
                     <div
                         className="usage-figure"
                         title={
-                            `${ingestion.documents} document${ingestion.documents === 1 ? '' : 's'}. ` +
-                            `Half took under ${duration(ingestion.median_seconds ?? 0)}. ` +
-                            `Slowest ${duration(ingestion.slowest_seconds ?? 0)}.`
+                            tp(ingestion.documents, '{count} document.', '{count} documents.') + ' ' +
+                            t('Half took under {duration}.', { duration: duration(ingestion.median_seconds ?? 0) }) + ' ' +
+                            t('Slowest {duration}.', { duration: duration(ingestion.slowest_seconds ?? 0) })
                         }
                     >
                         <span className="usage-number">{duration(ingestion.average_seconds)}</span>
-                        <span className="usage-label">average processing</span>
+                        <span className="usage-label">{t('average processing')}</span>
                     </div>
                 )}
                 {/* Only when there are any. A zero here is good news and does
@@ -150,14 +152,14 @@ const UsagePanel: React.FC = () => {
                 {documents.failed > 0 && (
                     <div className="usage-figure usage-figure-warn">
                         <span className="usage-number">{documents.failed}</span>
-                        <span className="usage-label">failed to process</span>
+                        <span className="usage-label">{t('failed to process')}</span>
                     </div>
                 )}
             </div>
 
             {usage.most_active.length > 0 && (
                 <div className="usage-block">
-                    <h3 className="usage-heading">Who is using it</h3>
+                    <h3 className="usage-heading">{t('Who is using it')}</h3>
                     <ul className="usage-list">
                         {usage.most_active.map((person) => (
                             <li key={person.email}>
@@ -171,15 +173,15 @@ const UsagePanel: React.FC = () => {
 
             {rated > 0 && (
                 <div className="usage-block">
-                    <h3 className="usage-heading">What your team thought of the answers</h3>
+                    <h3 className="usage-heading">{t('What your team thought of the answers')}</h3>
                     <p className="usage-line">
-                        {feedback.helpful} helpful, {feedback.unhelpful} not
+                        {t('{helpful} helpful, {unhelpful} not', { helpful: feedback.helpful, unhelpful: feedback.unhelpful })}
                     </p>
                     {feedback.reasons.length > 0 && (
                         <ul className="usage-list">
                             {feedback.reasons.map((r) => (
                                 <li key={r.reason}>
-                                    <span>{REASON_LABELS[r.reason] ?? r.reason}</span>
+                                    <span>{REASON_LABELS[r.reason] ? t(REASON_LABELS[r.reason]) : r.reason}</span>
                                     <span className="usage-count">{r.count}</span>
                                 </li>
                             ))}
@@ -190,10 +192,10 @@ const UsagePanel: React.FC = () => {
 
             {documents.never_retrieved.length > 0 && (
                 <div className="usage-block">
-                    <h3 className="usage-heading">Documents nothing has needed yet</h3>
+                    <h3 className="usage-heading">{t('Documents nothing has needed yet')}</h3>
                     <p className="usage-line usage-muted">
-                        No answer has drawn on these. Usually that means nobody has asked
-                        about them, occasionally that they did not read properly.
+                        {t('No answer has drawn on these. Usually that means nobody has asked about them, occasionally that they did not read properly.')}
+
                     </p>
                     <ul className="usage-list">
                         {documents.never_retrieved.map((name) => (

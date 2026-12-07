@@ -10,6 +10,7 @@ import SearchResults, { SearchHit } from './SearchResults';
 import HistoryView from './HistoryView';
 import { Message, History, MessageFeedback } from '../components/types';
 import './ChatApp.css';
+import { useT } from '../i18n';
 
 import { useUserContext , ALL_WORKSPACES } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
@@ -72,6 +73,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         draftsChangedAt
     } = useUserContext();
     const { addToast } = useToast();
+    const { t } = useT();
+
     const { webSocketStatus } = useUserContext();
     const { capture, identify } = useAnalytics();
     const location = useLocation();
@@ -144,7 +147,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         setAwaitingReplyFor(historyId);
         awaitingTimeoutRef.current = setTimeout(() => {
             setAwaitingReplyFor(null);
-            addToast('Still working on that answer. Refresh to see it once it lands.', 'error');
+            addToast(t('Still working on that answer. Refresh to see it once it lands.'), 'error');
         }, 180000);
     }, [addToast]);
 
@@ -329,10 +332,10 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 });
                 await handleSendMessage(lastUserMessage.content, historyId);
             } else {
-                addToast('No user message found to regenerate.', 'warning');
+                addToast(t('No user message found to regenerate.'), 'warning');
             }
         } else {
-            addToast('No messages in history to regenerate.', 'warning');
+            addToast(t('No messages in history to regenerate.'), 'warning');
         }
     };
 
@@ -375,7 +378,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     const callApiWithToken = async (apiUrl: string, method: string, body?: any) => {
         if (!user) {
             console.error('User not available for callApiWithToken');
-            addToast('Authentication session expired. Please refresh.', 'error');
+            addToast(t('Authentication session expired. Please refresh.'), 'error');
             return Promise.reject(new Error('User not available'));
         }
         // The session is the httpOnly cookie apiFetch sends automatically, so
@@ -387,7 +390,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             });
         } catch (error) {
             console.error('Unexpected error calling API:', error);
-            addToast('Failed to communicate with the server.', 'error');
+            addToast(t('Failed to communicate with the server.'), 'error');
             return Promise.reject(error);
         }
     };
@@ -476,7 +479,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 // rate limit gets 429, and both deserve their own words.
                 const detail = await response.json().catch(() => null);
                 addToast(
-                    detail?.detail || 'Could not search right now. Please try again.',
+                    detail?.detail || t('Could not search right now. Please try again.'),
                     'error',
                 );
                 setSearchResults([]);
@@ -486,7 +489,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             setSearchResults(Array.isArray(data?.results) ? data.results : []);
         } catch (error) {
             console.error('Search failed:', error);
-            addToast('Could not search right now. Please try again.', 'error');
+            addToast(t('Could not search right now. Please try again.'), 'error');
             setSearchResults([]);
         } finally {
             setIsSearching(false);
@@ -503,7 +506,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     const handleWriteDocument = async (prompt: string) => {
         if (!user) return;
         if (currentWorkspaceId === null) {
-            addToast('Choose a workspace first.', 'info');
+            addToast(t('Choose a workspace first.'), 'info');
             return;
         }
         setIsSending(true);
@@ -533,7 +536,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             const data = await response.json();
             if (!response.ok) {
                 addToast(
-                    typeof data.detail === 'string' ? data.detail : 'Could not write that',
+                    typeof data.detail === 'string' ? data.detail : t('Could not write that'),
                     'error',
                 );
                 return;
@@ -542,7 +545,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             setOpenDraftId(data.id);
         } catch (error) {
             console.error('Error writing document:', error);
-            addToast('Could not write that', 'error');
+            addToast(t('Could not write that'), 'error');
         } finally {
             clearInterval(tick);
             setIsSending(false);
@@ -639,7 +642,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         addToast(
                             typeof detail === 'string'
                                 ? detail
-                                : 'File upload failed. Please try again.',
+                                : t('File upload failed. Please try again.'),
                             'error',
                         );
                     }
@@ -650,7 +653,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         file_count: files.length,
                     });
                     
-                    addToast('An error occurred during file upload. Please try again.', 'error'); 
+                    addToast(t('An error occurred during file upload. Please try again.'), 'error'); 
                 }
                 if (!message.trim()) {
                     setIsSending(false); // Re-enable input if only uploading files
@@ -716,7 +719,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 ? await createHistoryResponse.json().catch(() => null)
                 : null;
             if (!createHistoryData?.id) {
-                addToast('Could not start a new conversation.', 'error');
+                addToast(t('Could not start a new conversation.'), 'error');
                 return;
             }
             historyId = createHistoryData.id as number;
@@ -742,7 +745,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         });
 
         if (!response?.ok) {
-            addToast('Could not send your message.', 'error');
+            addToast(t('Could not send your message.'), 'error');
             return;
         }
 
@@ -815,7 +818,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 }));
                 setCurrentHistory(newHistory.id);
                 
-                addToast('New chat started', 'success');
+                addToast(t('New chat started'), 'success');
             } else {
                 // Track failed chat creation
                 capture(AnalyticsEvents.BUTTON_CLICK, {
@@ -823,12 +826,12 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                     error: response ? await response.text() : 'No response',
                 });
                 
-                addToast('Failed to start new chat', 'error');
+                addToast(t('Failed to start new chat'), 'error');
             }
         } catch (error) {
             console.error('Error starting new chat:', error);
             trackError(error as Error, { action: 'new_chat' });
-            addToast('Error starting new chat', 'error');
+            addToast(t('Error starting new chat'), 'error');
         }
     };
 
@@ -863,13 +866,13 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 if (currentHistory === historyId) {
                     setCurrentHistory(null); // Or set to the latest, or none
                 }
-                addToast('Chat history deleted', 'success');
+                addToast(t('Chat history deleted'), 'success');
             } else {
-                addToast('Failed to delete history', 'error');
+                addToast(t('Failed to delete history'), 'error');
             }
         } catch (error) {
             console.error('Error deleting history:', error);
-            addToast('Error deleting history', 'error');
+            addToast(t('Error deleting history'), 'error');
         }
     };
 
@@ -932,7 +935,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             console.log('Loaded Histories:', histories);
         } catch (error) {
             console.error('Error fetching chat histories:', error);
-            addToast('Could not load chat histories.', 'error');
+            addToast(t('Could not load chat histories.'), 'error');
         }
     };
 
@@ -964,9 +967,9 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         trackAction(AnalyticsEvents.FILE_DELETE_INITIATED, 'file_management', `file_id: ${fileId}`);
         try {
             await deleteFileFromContext(fileId, currentWorkspaceId ?? ALL_WORKSPACES);
-            addToast('File deleted successfully!', 'success');
+            addToast(t('File deleted successfully!'), 'success');
         } catch (error) {
-            addToast('Failed to delete file.', 'error');
+            addToast(t('Failed to delete file.'), 'error');
             console.error('Error deleting file:', error);
         }
     }, [deleteFileFromContext, addToast, currentWorkspaceId]);
@@ -978,7 +981,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         const response = await callApiWithToken(`api/v1/files/${file.id}/access-url`, 'GET');
         const data = response?.ok ? await response.json().catch(() => null) : null;
         if (!data?.url) {
-            addToast(`Could not open ${file.file_name}.`, 'error');
+            addToast(t('Could not open {name}.', { name: file.file_name }), 'error');
             return;
         }
         setSelectedFile({ ...file, file_url: data.url });
@@ -993,7 +996,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     };
 
     if (!user && authLoading) {
-        return <div className="loading-container"><div className="spinner"></div><p>Loading user session...</p></div>;
+        return <div className="loading-container"><div className="spinner"></div><p>{t('Loading user session...')}</p></div>;
     }
     if (!user) {
         return <Navigate to="/login" replace />;
@@ -1004,9 +1007,9 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             {isMobile && (
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="mobile-tabs">
                     <TabsList className="w-full">
-                        <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
-                        <TabsTrigger value="chat">Chat</TabsTrigger>
-                        <TabsTrigger value="history">History</TabsTrigger>
+                        <TabsTrigger value="knowledge">{t('Knowledge')}</TabsTrigger>
+                        <TabsTrigger value="chat">{t('Chat')}</TabsTrigger>
+                        <TabsTrigger value="history">{t('History')}</TabsTrigger>
                     </TabsList>
                 </Tabs>
             )}
@@ -1055,7 +1058,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                                                one. */
                                             <span className="signed-in-role">
                                                 {' · '}
-                                                {orgContext.role === 'admin' ? 'Admin' : 'Staff'}
+                                                {orgContext.role === 'admin' ? t('Admin') : t('Staff')}
                                             </span>
                                         )}
                                     </div>
@@ -1063,7 +1066,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                             </div>
                         )}
                         <Button onClick={handleSettingsClick} variant="outline" className="w-full">
-                            ⚙️ Settings
+                            ⚙️ {t('Settings')}
                         </Button>
                         {/* Escape hatch for the rare person who belongs to more
                             than one company, so switching does not require
@@ -1074,7 +1077,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                                 variant="ghost"
                                 className="w-full"
                             >
-                                Switch organization
+                                {t('Switch organization')}
                             </Button>
                         )}
                     </div>
@@ -1132,7 +1135,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
 
                 <aside className={`sidebar-right history-column ${activeTab === 'history' ? 'active' : ''}`}>
                     <div className="logout-button-container">
-                        <Button onClick={handleLogout} variant="outline">Logout</Button>
+                        <Button onClick={handleLogout} variant="outline">{t('Logout')}</Button>
                         <WebSocketStatusIndicator />
                     </div>
                     <HistoryView

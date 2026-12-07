@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import { parseServerTime } from '../utils/serverTime';
+import { getLanguage, t, useT } from '../i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -44,24 +45,23 @@ interface OrgMember {
 }
 
 function describeTeamEvent(ev: any): string {
-    const who = ev.subject_email || 'someone';
-    const by = ev.actor_email ? ` by ${ev.actor_email}` : '';
-    const role = ev.detail?.role ? ` as ${ev.detail.role}` : '';
+    const who = ev.subject_email || t('someone');
+    const by = ev.actor_email ? ' ' + t('by {actor}', { actor: ev.actor_email }) : '';
+    const roleName = ev.detail?.role === 'admin' ? t('Admin') : ev.detail?.role === 'staff' ? t('Staff') : ev.detail?.role;
+    const role = roleName ? ' ' + t('as {role}', { role: roleName }) : '';
     switch (ev.event_type) {
         case 'invite_sent':
-            // Worth saying out loud: an invite whose email did not leave still
-            // happened, and the owner has to relay the link by hand.
             return ev.detail?.email_delivered === false
-                ? `Invited ${who}${role}${by}, email not delivered`
-                : `Invited ${who}${role}${by}`;
+                ? `${t('Invited {who}', { who })}${role}${by}, ${t('email not delivered')}`
+                : `${t('Invited {who}', { who })}${role}${by}`;
         case 'invite_revoked':
-            return `Cancelled the invite to ${who}${by}`;
+            return `${t('Cancelled the invite to {who}', { who })}${by}`;
         case 'invite_accepted':
-            return `${who} joined`;
+            return t('{who} joined', { who });
         case 'member_removed':
-            return `Removed ${who}${role}${by}`;
+            return `${t('Removed {who}', { who })}${role}${by}`;
         case 'member_access_changed':
-            return `Changed access for ${who}${role}${by}`;
+            return `${t('Changed access for {who}', { who })}${role}${by}`;
         default:
             return `${ev.event_type} ${who}${by}`;
     }
@@ -70,7 +70,7 @@ function describeTeamEvent(ev: any): string {
 function formatEventTime(value?: string | null): string {
     const d = parseServerTime(value);
     if (!d) return '';
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(getLanguage(), {
         month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
     });
 }
@@ -93,7 +93,9 @@ function formatEventTime(value?: string | null): string {
 const TeamPanel: React.FC = () => {
     const { user, activeOrganizationId, orgContext } = useUserContext();
     const { addToast } = useToast();
-    const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+    useT();
+    const [workspaces, setWorkspaces]
+ = useState<Workspace[]>([]);
     // existed. Removed rather than kept warm for a caller that never came.
     const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
     const [cancellingInviteId, setCancellingInviteId] = useState<number | null>(null);
@@ -182,12 +184,12 @@ const TeamPanel: React.FC = () => {
                 // Names the outcome, not the click. "Removed" alone leaves the
                 // owner wondering whether it took effect now or at renewal,
                 // which is the question they had when they opened the dialog.
-                addToast(`${email} removed. They no longer have access.`, 'success');
+                addToast(t('{email} removed. They no longer have access.', { email }), 'success');
                 await fetchOrgMembers();
                 await fetchTeamEvents();
             } else {
                 const data = await res.json().catch(() => ({}));
-                addToast(data.detail || 'Could not remove member', 'error');
+                addToast(data.detail || t('Could not remove member'), 'error');
             }
         } catch {
             addToast('Could not remove member', 'error');
@@ -207,12 +209,12 @@ const TeamPanel: React.FC = () => {
             if (res.ok) {
                 // Says what happened to the link, because that is the thing the
                 // owner is actually worried about still being out there.
-                addToast(`Invite to ${email} cancelled. Their link no longer works.`, 'success');
+                addToast(t('Invite to {email} cancelled. Their link no longer works.', { email }), 'success');
                 await fetchOrgMembers();
                 await fetchTeamEvents();
             } else {
                 const data = await res.json().catch(() => ({}));
-                addToast(data.detail || 'Could not cancel the invite', 'error');
+                addToast(data.detail || t('Could not cancel the invite'), 'error');
             }
         } catch {
             addToast('Could not cancel the invite', 'error');
@@ -242,7 +244,7 @@ const TeamPanel: React.FC = () => {
         // than silently returning and leaving the panel blank.
         const orgId = activeOrganizationId ?? orgContext?.organization_id ?? null;
         if (!user || !orgId) {
-            setMembersError('Could not work out which organization you are in. Reload and try again.');
+            setMembersError(t('Could not work out which organization you are in. Reload and try again.'));
             return;
         }
         setMembersError(null);
@@ -255,11 +257,11 @@ const TeamPanel: React.FC = () => {
                 setOrgMembers(data.items || []);
             } else {
                 const data = await res.json().catch(() => ({}));
-                setMembersError(data.detail || 'Could not load the team.');
+                setMembersError(data.detail || t('Could not load the team.'));
             }
         } catch (err) {
             console.error('Error fetching organization members:', err);
-            setMembersError('Could not load the team.');
+            setMembersError(t('Could not load the team.'));
         }
 
         // Who has been invited and not yet arrived. Read from the organization
@@ -310,12 +312,12 @@ const TeamPanel: React.FC = () => {
                 },
             );
             if (res.ok) {
-                addToast('Access updated', 'success');
+                addToast(t('Access updated'), 'success');
                 await fetchOrgMembers();
                 await fetchTeamEvents();
             } else {
                 const data = await res.json().catch(() => ({}));
-                addToast(data.detail || 'Could not change access', 'error');
+                addToast(data.detail || t('Could not change access'), 'error');
             }
         } catch {
             addToast('Could not change access', 'error');
@@ -350,10 +352,10 @@ const TeamPanel: React.FC = () => {
                 // 'Invite sent' and the invite sat there unmentioned.
                 if (data.email_sent === false && data.invite_url) {
                     setUnsentInvite({ email: inviteEmail.trim(), url: data.invite_url });
-                    addToast('Invite created. Email is not set up, so send the link yourself.', 'warning');
+                    addToast(t('Invite created. Email is not set up, so send the link yourself.'), 'warning');
                 } else {
                     setUnsentInvite(null);
-                    addToast(`Invite sent to ${inviteEmail}`, 'success');
+                    addToast(t('Invite sent to {email}', { email: inviteEmail }), 'success');
                 }
                 setInviteEmail('');
                 setInviteRole('staff');
@@ -363,7 +365,7 @@ const TeamPanel: React.FC = () => {
                 await fetchTeamEvents();
             } else {
                 const data = await res.json().catch(() => ({}));
-                addToast(data.detail || 'Failed to send invite', 'error');
+                addToast(data.detail || t('Failed to send invite'), 'error');
             }
         } catch {
             addToast('Failed to send invite', 'error');
@@ -379,19 +381,19 @@ const TeamPanel: React.FC = () => {
             <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Remove {memberToRemove?.email}?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('Remove {email}?', { email: memberToRemove?.email ?? '' })}</AlertDialogTitle>
                     </AlertDialogHeader>
                     <div className="warning-message">
-                        <p>They lose access to every workspace in this organization straight away.</p>
-                        <p>Their seat stops being charged from today. Nothing they uploaded is deleted.</p>
+                        <p>{t('They lose access to every workspace in this organization straight away.')}</p>
+                        <p>{t('Their seat stops being charged from today. Nothing they uploaded is deleted.')}</p>
                     </div>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
                         <Button
                             variant="destructive"
                             onClick={() => memberToRemove && removeFromOrganization(memberToRemove.user_id, memberToRemove.email)}
                         >
-                            Remove
+                            {t('Remove')}
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -401,7 +403,7 @@ const TeamPanel: React.FC = () => {
                     <div className="form-group" style={{ display: 'flex', gap: 8 }}>
                         <Input
                             type="email"
-                            placeholder="colleague@company.com"
+                            placeholder={t('colleague@company.com')}
                             value={inviteEmail}
                             onChange={e => setInviteEmail(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && handleSendInvite()}
@@ -409,13 +411,13 @@ const TeamPanel: React.FC = () => {
                             style={{ flex: 1 }}
                         />
                         <Button onClick={handleSendInvite} disabled={isSendingInvite || !inviteEmail.trim()}>
-                            {isSendingInvite ? 'Sending...' : 'Invite'}
+                            {isSendingInvite ? t('Sending...') : t('Invite')}
                         </Button>
                     </div>
 
                     {/* What they will be, chosen before they are let in. */}
                     <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 13, minWidth: 44 }}>Role</span>
+                        <span style={{ fontSize: 13, minWidth: 44 }}>{t('Role')}</span>
                         <Select
                             value={inviteRole}
                             disabled={isSendingInvite}
@@ -425,14 +427,14 @@ const TeamPanel: React.FC = () => {
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="staff">Staff</SelectItem>
-                                <SelectItem value="admin">Admin</SelectItem>
+                                <SelectItem value="staff">{t('Staff')}</SelectItem>
+                                <SelectItem value="admin">{t('Admin')}</SelectItem>
                             </SelectContent>
                         </Select>
                         <span style={{ fontSize: 12, color: '#888' }}>
                             {inviteRole === 'admin'
-                                ? 'Uploads, deletes, manages people.'
-                                : 'Reads and asks questions.'}
+                                ? t('Uploads, deletes, manages people.')
+                                : t('Reads and asks questions.')}
                         </span>
                     </div>
 
@@ -449,7 +451,7 @@ const TeamPanel: React.FC = () => {
                                     setInviteWorkspaceIds(e.target.checked ? [] : workspaces.map(w => w.id));
                                 }}
                             />
-                            <span>Every workspace, including new ones</span>
+                            <span>{t('Every workspace, including new ones')}</span>
                         </label>
 
                         {inviteScope === 'workspace' && (
@@ -480,13 +482,13 @@ const TeamPanel: React.FC = () => {
                     </div>
 
                     <p className="text-xs text-muted-foreground mt-2">
-                        You can change both from the list below at any time.
+                        {t('You can change both from the list below at any time.')}
                     </p>
 
                     {unsentInvite && (
                         <div className="mt-3 rounded-md border p-3 text-sm">
                             <p className="mb-2">
-                                Send this link to {unsentInvite.email}. It lets them create their account.
+                                {t('Send this link to {email}. It lets them create their account.', { email: unsentInvite.email })}
                             </p>
                             <div className="flex items-center gap-2">
                                 <input
@@ -494,7 +496,7 @@ const TeamPanel: React.FC = () => {
                                     value={unsentInvite.url}
                                     onFocus={(e) => e.currentTarget.select()}
                                     className="flex-1 rounded border px-2 py-1 text-xs font-mono"
-                                    aria-label="Invite link"
+                                    aria-label={t('Invite link')}
                                 />
                                 <Button
                                     size="sm"
@@ -502,13 +504,13 @@ const TeamPanel: React.FC = () => {
                                     onClick={async () => {
                                         try {
                                             await navigator.clipboard.writeText(unsentInvite.url);
-                                            addToast('Link copied', 'success');
+                                            addToast(t('Link copied'), 'success');
                                         } catch {
-                                            addToast('Could not copy. Select the link and copy it.', 'error');
+                                            addToast(t('Could not copy. Select the link and copy it.'), 'error');
                                         }
                                     }}
                                 >
-                                    Copy
+                                    {t('Copy')}
                                 </Button>
                             </div>
                         </div>
@@ -517,8 +519,8 @@ const TeamPanel: React.FC = () => {
                     {nextSeatCents !== null && (
                         <p className="text-xs text-muted-foreground mt-2">
                             {nextSeatCents > 0
-                                ? `Adding this person costs $${(nextSeatCents / 100).toFixed(0)}/month.`
-                                : 'This person fits within your included seats, at no extra cost.'}
+                                ? t('Adding this person costs ${amount}/month.', { amount: (nextSeatCents / 100).toFixed(0) })
+                                : t('This person fits within your included seats, at no extra cost.')}
                         </p>
                     )}
 
@@ -529,13 +531,13 @@ const TeamPanel: React.FC = () => {
                         change that costs nothing. */}
                     {(
                         <div style={{ marginTop: 20 }}>
-                            <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: '#888', marginBottom: 8 }}>Members</div>
+                            <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: '#888', marginBottom: 8 }}>{t('Members')}</div>
                             {membersError && (
                                 <div className="error-message" style={{ fontSize: 13, marginBottom: 8 }}>{membersError}</div>
                             )}
                             {!membersError && orgMembers.length === 0 && (
                                 <div style={{ fontSize: 13, color: '#888' }}>
-                                    Nobody else yet. Invite someone above.
+                                    {t('Nobody else yet. Invite someone above.')}
                                 </div>
                             )}
                             {orgMembers.map(m => {
@@ -553,7 +555,7 @@ const TeamPanel: React.FC = () => {
                                             <span style={{ fontSize: 14 }}>{m.email}</span>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                                 {m.role === 'owner' ? (
-                                                    <span style={{ fontSize: 12, color: '#888' }}>Owner</span>
+                                                    <span style={{ fontSize: 12, color: '#888' }}>{t('Owner')}</span>
                                                 ) : (
                                                     /* What they may do, next to what they may
                                                        see, because an owner deciding one is
@@ -584,8 +586,8 @@ const TeamPanel: React.FC = () => {
                                                                 every screen, and none of them
                                                                 matched the word support, the
                                                                 database and the docs use. */}
-                                                            <SelectItem value="staff">Staff</SelectItem>
-                                                            <SelectItem value="admin">Admin</SelectItem>
+                                                            <SelectItem value="staff">{t('Staff')}</SelectItem>
+                                                            <SelectItem value="admin">{t('Admin')}</SelectItem>
                                                         </SelectContent>
                                                     </Select>
                                                 )}
@@ -594,7 +596,7 @@ const TeamPanel: React.FC = () => {
                                                         variant="ghost"
                                                         size="icon-sm"
                                                         onClick={() => setMemberToRemove(m)}
-                                                        title="Remove from the organization"
+                                                        title={t('Remove from the organization')}
                                                     >
                                                         <X className="size-3.5" />
                                                     </Button>
@@ -619,8 +621,8 @@ const TeamPanel: React.FC = () => {
                                                     holding the controls that prove otherwise. */}
                                                 <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
                                                     {m.role === 'admin'
-                                                        ? 'Uploads, deletes, and manages people, in the workspaces below.'
-                                                        : 'Reads and asks questions. Changes nothing.'}
+                                                        ? t('Uploads, deletes, and manages people, in the workspaces below.')
+                                                        : t('Reads and asks questions. Changes nothing.')}
                                                 </div>
                                                 {/* Said plainly rather than left
                                                     to be inferred from a column
@@ -630,7 +632,7 @@ const TeamPanel: React.FC = () => {
                                                     the one it hid. */}
                                                 {m.scope !== 'organization' && m.workspace_ids.length === 0 && (
                                                     <div style={{ fontSize: 12, color: '#b45309', marginBottom: 6 }}>
-                                                        No workspace yet, so they can see no documents. Tick one below.
+                                                        {t('No workspace yet, so they can see no documents. Tick one below.')}
                                                     </div>
                                                 )}
                                                 {/* Checkboxes, not one-of-many: access is a
@@ -651,7 +653,7 @@ const TeamPanel: React.FC = () => {
                                                         }
                                                     />
                                                     <span style={{ fontWeight: 500 }}>
-                                                        Every workspace, including new ones
+                                                        {t('Every workspace, including new ones')}
                                                     </span>
                                                 </label>
 
@@ -674,7 +676,7 @@ const TeamPanel: React.FC = () => {
                                                                                 : [...m.workspace_ids, ws.id];
                                                                             if (next.length === 0) {
                                                                                 addToast(
-                                                                                    'Keep at least one workspace, or remove them from the organization.',
+                                                                                    t('Keep at least one workspace, or remove them from the organization.'),
                                                                                     'warning',
                                                                                 );
                                                                                 return;
@@ -696,8 +698,8 @@ const TeamPanel: React.FC = () => {
                                                     for one person and not another with no
                                                     explanation. */}
                                                 {m.role === 'owner'
-                                                    ? 'Sees every workspace. Manages billing.'
-                                                    : 'Sees every workspace. Uploads, deletes, and manages people.'}
+                                                    ? t('Sees every workspace. Manages billing.')
+                                                    : t('Sees every workspace. Uploads, deletes, and manages people.')}
                                             </div>
                                         )}
                                     </div>
@@ -710,20 +712,20 @@ const TeamPanel: React.FC = () => {
                     {/* Pending invites */}
                     {pendingInvites.length > 0 && (
                         <div style={{ marginTop: 20 }}>
-                            <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: '#888', marginBottom: 8 }}>Pending Invites</div>
+                            <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: '#888', marginBottom: 8 }}>{t('Pending Invites')}</div>
                             {pendingInvites.map(inv => (
                                 <div key={inv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid rgba(128,128,128,0.15)' }}>
                                     <span style={{ fontSize: 14 }}>{inv.email}</span>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                                         <span style={{ fontSize: 12, color: '#888' }}>
-                                            {cancellingInviteId === inv.id ? 'Cancelling...' : 'Pending'}
+                                            {cancellingInviteId === inv.id ? t('Cancelling...') : t('Pending')}
                                         </span>
                                         <Button
                                             variant="ghost"
                                             size="icon-sm"
                                             disabled={cancellingInviteId === inv.id}
                                             onClick={() => cancelInvite(inv.id, inv.email)}
-                                            title="Cancel this invite"
+                                            title={t('Cancel this invite')}
                                         >
                                             <X className="size-3.5" />
                                         </Button>
@@ -746,7 +748,7 @@ const TeamPanel: React.FC = () => {
                                 onClick={() => setShowTeamHistory(v => !v)}
                                 style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: '#888', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
                             >
-                                History {showTeamHistory ? '▾' : '▸'}
+                                {t('History')} {showTeamHistory ? '▾' : '▸'}
                             </button>
                             {showTeamHistory && (
                                 <div style={{ marginTop: 8, maxHeight: 220, overflowY: 'auto' }}>

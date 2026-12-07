@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Building2, Loader2 } from 'lucide-react';
 import { useUserContext } from '../UserContext';
 import { Button } from '@/components/ui/button';
+import { t, tp, useT } from '../i18n';
 
 interface OrganizationSummary {
     organization_id: number;
@@ -25,6 +26,7 @@ interface OrganizationSummary {
  */
 const SelectOrganization: React.FC = () => {
     const navigate = useNavigate();
+    useT();
     const { user, darkMode, setActiveOrganization, logout } = useUserContext();
     const [orgs, setOrgs] = useState<OrganizationSummary[] | null>(null);
 
@@ -87,7 +89,7 @@ const SelectOrganization: React.FC = () => {
                 // the user behind it is gone. Nothing here can recover, so end
                 // the session rather than showing a button that loops.
                 console.error('Could not load organizations:', e);
-                await leave('Your session has ended. Sign in again to continue.');
+                await leave(t('Your session has ended. Sign in again to continue.'));
             }
         })();
 
@@ -113,8 +115,8 @@ const SelectOrganization: React.FC = () => {
 
     return (
         <div className={`select-org ${darkMode ? 'dark-mode' : ''}`} style={styles.wrap}>
-            <h1 style={styles.title}>Choose an organization</h1>
-            <p style={styles.sub}>You belong to more than one. Pick the one you're working in.</p>
+            <h1 style={styles.title}>{t('Choose an organization')}</h1>
+            <p style={styles.sub}>{t("You belong to more than one. Pick the one you're working in.")}</p>
 
             <div style={styles.list}>
                 {orgs.map(org => (
@@ -126,10 +128,11 @@ const SelectOrganization: React.FC = () => {
                                 {/* Staff, not Member. 'member' was removed from the
                                     code this morning for being a third word for a
                                     role that already had one, and it survived here. */}
-                                {org.role === 'owner' ? 'Owner' : org.role === 'admin' ? 'Admin' : 'Staff'}
+                                {org.role === 'owner' ? t('Owner') : org.role === 'admin' ? t('Admin') : t('Staff')}
                                 {' · '}
-                                {org.member_count} {org.member_count === 1 ? 'person' : 'people'}
-                                {!org.entitled && ' · plan needs attention'}
+                                {tp(org.member_count, '{count} person', '{count} people')}
+                                {!org.entitled && ` · ${t('plan needs attention')}`}
+
                             </span>
                         </span>
                     </button>

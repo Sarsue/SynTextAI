@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 import './FileViewerComponent.css';
 import { UploadedFile, ProcessingStatus } from './types';
 import { useUserContext } from '../UserContext';
+import { useT } from '../i18n';
 import {
     Dialog,
     DialogContent,
@@ -32,6 +33,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
     // The token is fetched here rather than passed down: ChatApp's
     // callApiWithToken is a closure over its own state and is not exported.
     const { user } = useUserContext();
+    const { t } = useT();
 
     const pdfViewerRef = useRef<HTMLIFrameElement>(null);
     const videoPlayerRef = useRef<HTMLVideoElement>(null);
@@ -64,12 +66,12 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
     };
 
     const STATUS_MESSAGES: Record<ProcessingStatus, string> = {
-        uploaded: 'File has been uploaded and is queued for processing.',
-        extracting: 'Extracting content from the file...',
-        embedding: 'Generating embeddings for semantic search...',
-        storing: 'Storing extracted content and metadata...',
-        processed: 'Processed successfully.',
-        failed: 'File processing failed. Please try again later.'
+        uploaded: t('File has been uploaded and is queued for processing.'),
+        extracting: t('Extracting content from the file...'),
+        embedding: t('Generating embeddings for semantic search...'),
+        storing: t('Storing extracted content and metadata...'),
+        processed: t('Processed successfully.'),
+        failed: t('File processing failed. Please try again later.')
     };
 
     useEffect(() => {
@@ -78,7 +80,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
         setFileType(type);
 
         if (type === 'unknown' && (fileUrl || file.file_name)) {
-            onError(`Unsupported file type or could not determine type for: ${file.file_name}`);
+            onError(t('Unsupported file type or could not determine type for: {name}', { name: file.file_name }));
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fileUrl, file.file_name]);
@@ -102,7 +104,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                 const body = await res.json();
                 if (!cancelled) setPages(body.pages || []);
             } catch (e) {
-                if (!cancelled) setPagesError('Could not load this document\u2019s text.');
+                if (!cancelled) setPagesError(t('Could not load the text of this document.'));
             }
         })();
         return () => { cancelled = true; };
@@ -118,11 +120,11 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
 
     const renderFileContent = () => {
         if (!fileType) {
-            return <div className="loading-indicator">Loading file...</div>;
+            return <div className="loading-indicator">{t('Loading file...')}</div>;
         }
 
         if (file.status !== 'processed') {
-            const statusMessage = STATUS_MESSAGES[file.status] || 'File is being processed...';
+            const statusMessage = STATUS_MESSAGES[file.status] || t('File is being processed...');
             return <div className="processing-indicator">{statusMessage}</div>;
         }
 
@@ -138,7 +140,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                         ref={pdfViewerRef}
                         src={pdfIframeSrc}
                         className="pdf-viewer"
-                        title={`PDF Viewer - ${file.file_name}`}
+                        title={t('PDF viewer: {name}', { name: file.file_name })}
                     />
                 </div>
             );
@@ -151,7 +153,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                         className="video-player"
                         controls
                     >
-                        Your browser does not support the video tag.
+                        {t('Your browser cannot play this video.')}
                     </video>
                 </div>
             );
@@ -166,10 +168,10 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                 return <div className="error-message">{pagesError}</div>;
             }
             if (!pages) {
-                return <div className="loading-indicator">Loading document…</div>;
+                return <div className="loading-indicator">{t('Loading document...')}</div>;
             }
             if (pages.length === 0) {
-                return <div className="processing-indicator">No text was extracted from this document.</div>;
+                return <div className="processing-indicator">{t('No text was extracted from this document.')}</div>;
             }
             return (
                 <div className="extracted-container file-content-area">
@@ -184,7 +186,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                             }
                         >
                             <div className="extracted-page__label">
-                                Page {p.page_number ?? i + 1}
+                                {t('Page {page}', { page: p.page_number ?? i + 1 })}
                             </div>
                             <pre className="extracted-page__text">{p.content}</pre>
                         </section>
@@ -192,7 +194,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                 </div>
             );
         } else {
-            return <div className="error-message">Unsupported file type: {fileType}</div>;
+            return <div className="error-message">{t('Unsupported file type: {type}', { type: fileType })}</div>;
         }
     };
 
@@ -211,7 +213,8 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                 <DialogHeader className="px-4 py-3 border-b shrink-0 pr-12">
                     <DialogTitle className="truncate text-left">{file.file_name}</DialogTitle>
                     <DialogDescription className="sr-only">
-                        Document preview for {file.file_name}
+                        {t('Document preview for {name}', { name: file.file_name })}
+
                     </DialogDescription>
                 </DialogHeader>
 

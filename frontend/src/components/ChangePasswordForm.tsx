@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import { Button } from '@/components/ui/button';
+import { useT } from '../i18n';
 
 /**
  * Change your own password: current, new, and the new one again.
@@ -12,8 +13,9 @@ import { Button } from '@/components/ui/button';
  */
 const ChangePasswordForm: React.FC<{ onDone?: () => void; submitLabel?: string }> = ({
     onDone,
-    submitLabel = 'Change password',
+    submitLabel,
 }) => {
+    const { t } = useT();
     const { changePassword } = useUserContext();
     const { addToast } = useToast();
     const [current, setCurrent] = useState('');
@@ -24,7 +26,7 @@ const ChangePasswordForm: React.FC<{ onDone?: () => void; submitLabel?: string }
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (next !== again) {
-            addToast('The new passwords do not match.', 'error');
+            addToast(t('The new passwords do not match.'), 'error');
             return;
         }
         setIsWorking(true);
@@ -33,10 +35,10 @@ const ChangePasswordForm: React.FC<{ onDone?: () => void; submitLabel?: string }
             setCurrent('');
             setNext('');
             setAgain('');
-            addToast('Password changed.', 'success');
+            addToast(t('Password changed.'), 'success');
             onDone?.();
         } catch (err) {
-            addToast(err instanceof Error ? err.message : 'Could not change your password.', 'error');
+            addToast(err instanceof Error ? err.message : t('Could not change your password.'), 'error');
         } finally {
             setIsWorking(false);
         }
@@ -49,7 +51,7 @@ const ChangePasswordForm: React.FC<{ onDone?: () => void; submitLabel?: string }
                 className="auth-input"
                 value={current}
                 onChange={(e) => setCurrent(e.target.value)}
-                placeholder="Current password"
+                placeholder={t('Current password')}
                 autoComplete="current-password"
                 required
             />
@@ -58,7 +60,7 @@ const ChangePasswordForm: React.FC<{ onDone?: () => void; submitLabel?: string }
                 className="auth-input"
                 value={next}
                 onChange={(e) => setNext(e.target.value)}
-                placeholder="New password (at least 10 characters)"
+                placeholder={t('New password (at least 10 characters)')}
                 autoComplete="new-password"
                 minLength={10}
                 required
@@ -68,13 +70,14 @@ const ChangePasswordForm: React.FC<{ onDone?: () => void; submitLabel?: string }
                 className="auth-input"
                 value={again}
                 onChange={(e) => setAgain(e.target.value)}
-                placeholder="New password again"
+                placeholder={t('New password again')}
                 autoComplete="new-password"
                 minLength={10}
                 required
             />
             <Button className="w-full" type="submit" disabled={isWorking}>
-                {isWorking ? 'Saving...' : submitLabel}
+                {isWorking ? t('Saving...') : (submitLabel ?? t('Change password'))}
+
             </Button>
         </form>
     );

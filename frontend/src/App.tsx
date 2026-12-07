@@ -14,6 +14,7 @@ import OAuthConsent from './components/OAuthConsent';
 import SelectOrganization from './components/SelectOrganization';
 import DocumentPage from './components/DocumentPage';
 import AnalyticsProvider from './components/AnalyticsProvider';
+import { useT } from './i18n';
 
 /**
  * Until somebody replaces a password another person chose for them (the owner's
@@ -31,6 +32,7 @@ const ForcePasswordChange: React.FC = () => {
 const App: React.FC = () => {
     const { user, orgContext, authLoading, activeOrganizationId } = useUserContext();
     const authRef = React.useRef<AuthRef>(null);
+    const { t } = useT();
 
     // Guards must not decide while the answer is still arriving.
     //
@@ -48,7 +50,8 @@ const App: React.FC = () => {
 
     const waiting = (
         <div className="auth-page">
-            <span className="auth-loading">Loading...</span>
+            <span className="auth-loading">{t('Loading...')}</span>
+
         </div>
     );
 

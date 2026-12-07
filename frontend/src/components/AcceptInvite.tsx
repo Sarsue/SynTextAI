@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useUserContext } from '../UserContext';
 import '../index.css';
 import { Button } from '@/components/ui/button';
+import { useT } from '../i18n';
 
 type InviteStatus = 'loading' | 'ready' | 'invalid' | 'accepting' | 'done' | 'error';
 
@@ -19,6 +20,7 @@ const AcceptInvite: React.FC = () => {
     const { token } = useParams<{ token: string }>();
     const { user, darkMode, setActiveOrganization } = useUserContext();
     const navigate = useNavigate();
+    const { t } = useT();
 
     const [pageStatus, setPageStatus] = useState<InviteStatus>('loading');
     const [inviteInfo, setInviteInfo] = useState<InviteInfo | null>(null);
@@ -46,14 +48,15 @@ const AcceptInvite: React.FC = () => {
                 }
                 if (!res.ok) {
                     const data = await res.json().catch(() => ({}));
-                    setErrorMsg(data.detail || 'This invite link is invalid or has expired.');
+                    setErrorMsg(data.detail || t('This invite link is invalid or has expired.'));
                     setPageStatus('invalid');
                 } else {
                     setInviteInfo(await res.json());
                     setPageStatus('ready');
                 }
             })
-            .catch(() => { setErrorMsg('Could not reach the server.'); setPageStatus('invalid'); });
+            .catch(() => { setErrorMsg(t('Could not reach the server.')); setPageStatus('invalid'); });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, user, navigate]);
 
     const handleAccept = async () => {
@@ -85,11 +88,11 @@ const AcceptInvite: React.FC = () => {
                 setTimeout(() => navigate('/chat'), 1800);
             } else {
                 const data = await res.json().catch(() => ({}));
-                setErrorMsg(data.detail || 'Could not accept the invite.');
+                setErrorMsg(data.detail || t('Could not accept the invite.'));
                 setPageStatus('error');
             }
         } catch {
-            setErrorMsg('Something went wrong. Please try again.');
+            setErrorMsg(t('Something went wrong. Please try again.'));
             setPageStatus('error');
         }
     };
@@ -97,7 +100,7 @@ const AcceptInvite: React.FC = () => {
     if (pageStatus === 'loading') {
         return (
             <div className="auth-page">
-                <div className="invite-card"><p className="auth-loading">Checking invite...</p></div>
+                <div className="invite-card"><p className="auth-loading">{t('Checking invite...')}</p></div>
             </div>
         );
     }
@@ -112,17 +115,17 @@ const AcceptInvite: React.FC = () => {
             <div className="auth-page">
                 <div className="invite-card">
                     <h2 className="invite-title">
-                        {alreadyAccepted ? 'You have already joined' : 'Invite unavailable'}
+                        {alreadyAccepted ? t('You have already joined') : t('Invite unavailable')}
                     </h2>
                     <p className="invite-sub">
                         {alreadyAccepted
-                            ? 'This invite has been used. Sign in to reach your team.'
+                            ? t('This invite has been used. Sign in to reach your team.')
                             : errorMsg}
                     </p>
                     {alreadyAccepted ? (
-                        <Button variant="outline" className="w-full" onClick={() => navigate('/login')}>Sign in</Button>
+                        <Button variant="outline" className="w-full" onClick={() => navigate('/login')}>{t('Sign in')}</Button>
                     ) : (
-                        <Button variant="outline" className="w-full" onClick={() => navigate('/')}>Go home</Button>
+                        <Button variant="outline" className="w-full" onClick={() => navigate('/')}>{t('Go home')}</Button>
                     )}
                 </div>
             </div>
@@ -133,8 +136,8 @@ const AcceptInvite: React.FC = () => {
         return (
             <div className="auth-page">
                 <div className="invite-card">
-                    <h2 className="invite-title">You're in</h2>
-                    <p className="invite-sub">You've joined <strong>{inviteInfo?.organization_name || inviteInfo?.workspace_name}</strong>. Redirecting...</p>
+                    <h2 className="invite-title">{t("You're in")}</h2>
+                    <p className="invite-sub">{t("You've joined {name}. Redirecting...", { name: inviteInfo?.organization_name || inviteInfo?.workspace_name || '' })}</p>
                 </div>
             </div>
         );
@@ -143,12 +146,12 @@ const AcceptInvite: React.FC = () => {
     return (
         <div className="auth-page">
             <div className="invite-card">
-                <h2 className="invite-title">You've been invited</h2>
+                <h2 className="invite-title">{t("You've been invited")}</h2>
                 <p className="invite-sub">
-                    Join <strong>{inviteInfo?.organization_name || inviteInfo?.workspace_name}</strong> on Syntext
+                    {t('Join {name} on Syntext', { name: inviteInfo?.organization_name || inviteInfo?.workspace_name || '' })}
                 </p>
                 {!user && (
-                    <p className="invite-hint">New here? You will create your account next, with the email this invite was sent to. Already have one? Just sign in.</p>
+                    <p className="invite-hint">{t('New here? You will create your account next, with the email this invite was sent to. Already have one? Just sign in.')}</p>
                 )}
                 <Button
                     variant="outline"
@@ -156,7 +159,8 @@ const AcceptInvite: React.FC = () => {
                     onClick={handleAccept}
                     disabled={pageStatus === 'accepting'}
                 >
-                    {pageStatus === 'accepting' ? 'Joining...' : 'Accept invite'}
+                    {pageStatus === 'accepting' ? t('Joining...') : t('Accept invite')}
+
                 </Button>
             </div>
         </div>

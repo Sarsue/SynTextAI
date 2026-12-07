@@ -6,9 +6,11 @@ import { usePostHog } from './components/AnalyticsProvider';
 import './Welcome.css';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useT } from './i18n';
 
 const Welcome: React.FC = () => {
     const navigate = useNavigate();
+    const { t } = useT();
     const { user, darkMode, activeOrganizationId, setActiveOrganization } = useUserContext();
     const [step, setStep] = useState(1);
     const [companyName, setCompanyName] = useState('');
@@ -90,7 +92,7 @@ const Welcome: React.FC = () => {
         <div className={`welcome-container ${darkMode ? 'dark-mode' : ''}`}>
             <div className="welcome-card">
                 <div className="welcome-header">
-                    <h1>Welcome to SynText AI!</h1>
+                    <h1>{t('Welcome to SynText AI!')}</h1>
                     <div className="steps-indicator">
                         {Array.from({ length: totalSteps }).map((_, idx) => (
                             <div 
@@ -105,16 +107,16 @@ const Welcome: React.FC = () => {
                     {step === 1 && (
                         <div className="welcome-step">
                             <div className="welcome-icon">👋</div>
-                            <h2>Welcome, {user?.name?.split(' ')[0] || 'there'}!</h2>
+                            <h2>{user?.name?.split(' ')[0] ? t('Welcome, {name}!', { name: user.name.split(' ')[0] }) : t('Welcome!')}</h2>
                             <p>
-                                Syntext AI turns your company documents into an instant knowledge base your whole team can use.
+                                {t('Syntext AI turns your company documents into an instant knowledge base your whole team can use.')}
                             </p>
                             {/* Organizations are created with a name derived from the
                                 signup email, which reads as "drsmith's Organization".
                                 That is what teammates see in invite emails and in the
                                 organization chooser, so ask for the real one now. */}
                             <label className="welcome-label" htmlFor="org-name">
-                                What's your company called?
+                                {t("What's your company called?")}
                             </label>
                             <Input
                                 id="org-name"
@@ -124,7 +126,7 @@ const Welcome: React.FC = () => {
                                 autoFocus
                             />
                             <p className="welcome-hint">
-                                Your team will see this name when you invite them. You can change it later.
+                                {t('Your team will see this name when you invite them. You can change it later.')}
                             </p>
                         </div>
                     )}
@@ -132,14 +134,14 @@ const Welcome: React.FC = () => {
                     {step === 2 && (
                         <div className="welcome-step">
                             <div className="welcome-icon">📂</div>
-                            <h2>Upload your documents</h2>
+                            <h2>{t('Upload your documents')}</h2>
                             <p>
-                                Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.
+                                {t('Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.')}
                             </p>
                             <ul className="feature-list">
-                                <li>PDF and Word (.docx) files supported</li>
-                                <li>Upload as many as you need</li>
-                                <li>Your documents stay private to your workspace</li>
+                                <li>{t('PDF and Word (.docx) files supported')}</li>
+                                <li>{t('Upload as many as you need')}</li>
+                                <li>{t('Your documents stay private to your workspace')}</li>
                             </ul>
                         </div>
                     )}
@@ -147,11 +149,11 @@ const Welcome: React.FC = () => {
                     {step === 3 && (
                         <div className="welcome-step">
                             <div className="welcome-icon">🎉</div>
-                            <h2>You're ready to go</h2>
+                            <h2>{t("You're ready to go")}</h2>
                             <p>
-                                Choose a plan, then upload your first document and invite your team.
+                                {t('Choose a plan, then upload your first document and invite your team.')}
                             </p>
-                            <p>Your staff will get instant cited answers — and stop interrupting you.</p>
+                            <p>{t('Your staff get instant cited answers, and stop interrupting you.')}</p>
                         </div>
                     )}
                 </div>
@@ -160,15 +162,16 @@ const Welcome: React.FC = () => {
                     {step < totalSteps ? (
                         <>
                             <Button variant="ghost" className="skip-button" onClick={handleSkip}>
-                                Skip Tour
+                                {t('Skip Tour')}
                             </Button>
                             <Button onClick={handleNext} disabled={isSaving}>
-                                {isSaving ? 'Saving...' : 'Next'}
+                                {isSaving ? t('Saving...') : t('Next')}
                             </Button>
                         </>
                     ) : (
                         <Button className="complete-button" onClick={handleNext}>
-                            Get Started
+                            {t('Get Started')}
+
                         </Button>
                     )}
                 </div>

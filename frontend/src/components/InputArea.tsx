@@ -7,6 +7,7 @@ import './InputArea.css';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { useT } from '../i18n';
 
 export type ComposerMode = 'ask' | 'find' | 'write';
 
@@ -56,6 +57,7 @@ const InputArea: React.FC<InputAreaProps> = ({
     // the control appear a moment late is the cheaper mistake.
     const canUpload = orgContext?.can_manage_documents ?? false;
     const { addToast } = useToast();
+    const { t, tp } = useT();
 
     // Exactly what the processor factory can read: pdf, docx, txt and md.
     //
@@ -95,7 +97,7 @@ const InputArea: React.FC<InputAreaProps> = ({
         if (textOnly) {
             if (!message.trim()) {
                 addToast(
-                    isWriting ? 'Describe the document you want.' : 'Type what you want to find.',
+                    isWriting ? t('Describe the document you want.') : t('Type what you want to find.'),
                     'info',
                 );
                 return;
@@ -117,18 +119,18 @@ const InputArea: React.FC<InputAreaProps> = ({
         }
 
         if (!message.trim() && attachedFiles.length === 0) {
-            addToast('Please type a message or attach a file.', 'info');
+            addToast(t('Please type a message or attach a file.'), 'info');
             return;
         }
 
         const filesToSend = attachedFiles.filter(isFileSupported);
 
         if (filesToSend.length !== attachedFiles.length && attachedFiles.length > 0) {
-            addToast('Some files have unsupported types and will be skipped.', 'warning');
+            addToast(t('Some files have unsupported types and will be skipped.'), 'warning');
         }
 
         if (filesToSend.length > 10) {
-            addToast('Maximum of 10 files per upload.', 'error');
+            addToast(t('Maximum of 10 files per upload.'), 'error');
             return;
         }
 
@@ -147,16 +149,16 @@ const InputArea: React.FC<InputAreaProps> = ({
         const supported = selected.filter(isFileSupported);
 
         if (supported.length === 0) {
-            addToast('Unsupported file type. Please upload PDF, DOCX, TXT or MD files.', 'error');
+            addToast(t('Unsupported file type. Please upload PDF, DOCX, TXT or MD files.'), 'error');
         } else {
             if (selected.length > supported.length) {
-                addToast(`${selected.length - supported.length} file(s) skipped — unsupported type.`, 'info');
+                addToast(tp(selected.length - supported.length, '{count} file skipped. Its type is not supported.', '{count} files skipped. Their type is not supported.'), 'info');
             }
             setAttachedFiles(prev => {
                 const combined = [...prev, ...supported];
                 if (combined.length > 10) {
                     const space = 10 - prev.length;
-                    addToast(`Adding first ${space} file(s). Maximum is 10.`, 'warning');
+                    addToast(tp(space, 'Adding the first {count} file. The maximum is 10.', 'Adding the first {count} files. The maximum is 10.'), 'warning');
                     return [...prev, ...supported.slice(0, space)];
                 }
                 return combined;
@@ -184,7 +186,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                 button in the sidebar, which was a second place to type for the
                 same kind of act. A radiogroup rather than buttons, so a screen
                 reader says which is selected. */}
-            <div className="composer-modes" role="radiogroup" aria-label="What to do">
+            <div className="composer-modes" role="radiogroup" aria-label={t('What to do')}>
                 <button
                     type="button"
                     role="radio"
@@ -192,7 +194,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                     className={cn('composer-mode', mode === 'ask' && 'is-active')}
                     onClick={() => onModeChange('ask')}
                 >
-                    Ask
+                    {t('Ask')}
                 </button>
                 <button
                     type="button"
@@ -201,7 +203,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                     className={cn('composer-mode', isFinding && 'is-active')}
                     onClick={() => onModeChange('find')}
                 >
-                    Find
+                    {t('Find')}
                 </button>
                 {/* Writing a document into a workspace is adding to it, and the
                     server holds it to the same capability as an upload. Staff
@@ -214,7 +216,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                         className={cn('composer-mode', isWriting && 'is-active')}
                         onClick={() => onModeChange('write')}
                     >
-                        Write
+                        {t('Write')}
                     </button>
                 )}
             </div>
@@ -222,17 +224,17 @@ const InputArea: React.FC<InputAreaProps> = ({
                 className="composer-input"
                 placeholder={
                     isWriting
-                        ? 'An onboarding checklist for a new hygienist, from our policies...'
+                        ? t('An onboarding checklist for a new hygienist, from our policies...')
                         : isFinding
-                            ? 'Find a passage in your documents...'
-                            : 'Ask a question about your documents...'
+                            ? t('Find a passage in your documents...')
+                            : t('Ask a question about your documents...')
                 }
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={handleKeyDown}
                 disabled={isSending}
                 aria-label={
-                    isWriting ? 'Describe the document' : isFinding ? 'Search input' : 'Message input'
+                    isWriting ? t('Describe the document') : isFinding ? t('Search input') : t('Message input')
                 }
             />
             {isWriting && (
@@ -245,13 +247,14 @@ const InputArea: React.FC<InputAreaProps> = ({
                                 onChange={(e) => onUseConversationChange?.(e.target.checked)}
                                 disabled={isSending}
                             />
-                            Use this conversation too
+                            {t('Use this conversation too')}
                         </label>
                     )}
                     <span>
-                        Written from this workspace's documents
-                        {useConversation && hasConversation ? ' and the conversation above' : ' only'}.
-                        It answers no questions until you add it to the knowledge base.
+                        {useConversation && hasConversation
+                            ? t("Written from this workspace's documents and the conversation above.")
+                            : t("Written from this workspace's documents only.")}
+                        {' '}{t('It answers no questions until you add it to the knowledge base.')}
                     </span>
                 </div>
             )}
@@ -260,7 +263,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                     {attachedFiles.map((file, index) => (
                         <div key={index} className="attached-file">
                             <span>{file.name}</span>
-                            <Button variant="ghost" size="icon-sm" onClick={() => handleRemoveFile(file)} aria-label="Remove file">
+                            <Button variant="ghost" size="icon-sm" onClick={() => handleRemoveFile(file)} aria-label={t('Remove file')}>
                                 <X className="size-3.5" />
                             </Button>
                         </div>
@@ -276,7 +279,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                         <>
                             <label
                                 htmlFor="file-upload"
-                                title="Attach files (PDF, DOCX, TXT)"
+                                title={t('Attach files (PDF, DOCX, TXT, MD)')}
                                 className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'cursor-pointer')}
                             >
                                 <Paperclip className="size-4" />
@@ -288,7 +291,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                                 accept=".pdf,.docx,.txt,.md"
                                 onChange={handleAttachment}
                                 disabled={isSending}
-                                aria-label="File upload"
+                                aria-label={t('File upload')}
                                 style={{ display: 'none' }}
                             />
                         </>
@@ -303,18 +306,19 @@ const InputArea: React.FC<InputAreaProps> = ({
                             : !message.trim() && attachedFiles.length === 0)
                     }
                     aria-label={
-                        isWriting ? 'Write the document'
-                            : isFinding ? 'Search documents' : 'Send message'
+                        isWriting ? t('Write the document')
+                            : isFinding ? t('Search documents') : t('Send message')
                     }
                     className="send-button"
                 >
                     {isWriting
                         // Writing takes tens of seconds, so the button says how
                         // long it has been going rather than sitting on a word.
-                        ? isSending ? `Writing, ${elapsedSeconds}s` : 'Write it'
+                        ? isSending ? t('Writing, {seconds}s', { seconds: elapsedSeconds }) : t('Write it')
                         : isFinding
-                            ? isSending ? 'Searching...' : 'Find'
-                            : isSending ? 'Sending...' : 'Send'}
+                            ? isSending ? t('Searching...') : t('Find')
+                            : isSending ? t('Sending...') : t('Send')}
+
                 </Button>
             </div>
         </div>

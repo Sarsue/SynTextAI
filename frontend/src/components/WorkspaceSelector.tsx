@@ -4,6 +4,7 @@ import { Folder, Users, Plus, ChevronDown, Pencil, Trash2, Check, AlertTriangle,
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import './WorkspaceSelector.css';
+import { useT } from '../i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -55,6 +56,7 @@ interface WorkspaceSelectorProps {
 const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false, onWorkspaceChange }) => {
     const { user, setCurrentWorkspaceRole, activeOrganizationId, orgContext, accessChangedAt } = useUserContext();
     const { addToast } = useToast();
+    const { t, tp } = useT();
 
     const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
     const [currentWorkspace, setCurrentWorkspace] = useState<Workspace | null>(null);
@@ -172,19 +174,19 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
             setIsLoading(false);
         } catch (err) {
             console.error('Error fetching workspaces:', err);
-            setError('Failed to load workspaces');
+            setError(t('Failed to load workspaces'));
             setIsLoading(false);
         }
     };
 
     const handleCreateWorkspace = async () => {
         if (!newWorkspaceName.trim()) {
-            addToast('Please enter a workspace name', 'error');
+            addToast(t('Please enter a workspace name'), 'error');
             return;
         }
 
         if (!user) {
-            addToast('You must be logged in to create a workspace', 'error');
+            addToast(t('You must be logged in to create a workspace'), 'error');
             return;
         }
 
@@ -214,7 +216,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                 // Handle specific error codes
                 const errorCode = data?.detail?.error_code || data?.error_code;
                 if (response.status === 402 && errorCode === 'WORKSPACE_LIMIT_REACHED') {
-                    addToast('Workspace limit reached. Upgrade to premium to create more workspaces!', 'error');
+                    addToast(t('Workspace limit reached. Upgrade to premium to create more workspaces!'), 'error');
                     setShowCreateModal(false);
                     return;
                 }
@@ -222,7 +224,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                 const errorMessage =
                     (typeof data?.detail === 'string' ? data.detail : data?.detail?.message) ||
                     data?.message ||
-                    'Failed to create workspace';
+                    t('Failed to create workspace');
                 throw new Error(errorMessage);
             }
 
@@ -234,7 +236,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                     : typeof (data as any)?.id === 'number'
                         ? (data as any).id
                         : undefined;
-            addToast('Workspace created successfully!', 'success');
+            addToast(t('Workspace created successfully!'), 'success');
             setNewWorkspaceName('');
             setShowCreateModal(false);
 
@@ -242,7 +244,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
             await fetchWorkspaces(createdWorkspaceId);
         } catch (err) {
             console.error('Error creating workspace:', err);
-            const errorMsg = err instanceof Error ? err.message : 'Failed to create workspace';
+            const errorMsg = err instanceof Error ? err.message : t('Failed to create workspace');
             setError(errorMsg);
             addToast(errorMsg, 'error');
         } finally {
@@ -277,7 +279,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
     const handleRenameWorkspace = async () => {
         if (!workspaceToEdit || !user) return;
         if (renameWorkspaceName.trim().length === 0) {
-            setError('Workspace name cannot be empty');
+            setError(t('Workspace name cannot be empty'));
             return;
         }
 
@@ -295,18 +297,18 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
 
             if (!response.ok) {
                 const data = await response.json();
-                throw new Error(data.detail || 'Failed to rename workspace');
+                throw new Error(data.detail || t('Failed to rename workspace'));
             }
 
             const renamedWorkspaceId = workspaceToEdit.id;
-            addToast('Workspace renamed successfully!', 'success');
+            addToast(t('Workspace renamed successfully!'), 'success');
             setShowRenameModal(false);
             setRenameWorkspaceName('');
             setWorkspaceToEdit(null);
             await fetchWorkspaces(renamedWorkspaceId);
         } catch (err) {
             console.error('Error renaming workspace:', err);
-            const errorMsg = err instanceof Error ? err.message : 'Failed to rename workspace';
+            const errorMsg = err instanceof Error ? err.message : t('Failed to rename workspace');
             setError(errorMsg);
             addToast(errorMsg, 'error');
         } finally {
@@ -337,10 +339,10 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
 
             if (!response.ok) {
                 const data = await response.json();
-                throw new Error(data.detail || 'Failed to delete workspace');
+                throw new Error(data.detail || t('Failed to delete workspace'));
             }
 
-            addToast('Workspace deleted successfully!', 'success');
+            addToast(t('Workspace deleted successfully!'), 'success');
             setShowDeleteModal(false);
             setWorkspaceToEdit(null);
 
@@ -356,7 +358,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
             }
         } catch (err) {
             console.error('Error deleting workspace:', err);
-            const errorMsg = err instanceof Error ? err.message : 'Failed to delete workspace';
+            const errorMsg = err instanceof Error ? err.message : t('Failed to delete workspace');
             setError(errorMsg);
             addToast(errorMsg, 'error');
         } finally {
@@ -399,7 +401,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
     if (isLoading) {
         return (
             <div className={`workspace-selector ${darkMode ? 'dark-mode' : ''}`}>
-                <div className="workspace-loading">Loading workspaces...</div>
+                <div className="workspace-loading">{t('Loading workspaces...')}</div>
             </div>
         );
     }
@@ -413,9 +415,9 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                             <button className="workspace-info">
                                 <Folder className="size-4 shrink-0" />
                                 <div className="workspace-details">
-                                    <span className="workspace-label">Workspace</span>
+                                    <span className="workspace-label">{t('Workspace')}</span>
                                     <span className="workspace-name">
-                                        {currentWorkspace?.name || 'My Workspace'}
+                                        {currentWorkspace?.name || t('My Workspace')}
                                     </span>
                                 </div>
                                 <ChevronDown className={`size-4 shrink-0 transition-transform ${showDropdown ? 'rotate-180' : ''}`} />
@@ -440,7 +442,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                                                 variant="ghost"
                                                 size="icon-sm"
                                                 onClick={(e) => handleRenameClick(workspace, e)}
-                                                title="Rename workspace"
+                                                title={t('Rename workspace')}
                                             >
                                                 <Pencil className="size-3.5" />
                                             </Button>
@@ -449,7 +451,7 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                                                     variant="ghost"
                                                     size="icon-sm"
                                                     onClick={(e) => handleDeleteClick(workspace, e)}
-                                                    title="Delete workspace"
+                                                    title={t('Delete workspace')}
                                                 >
                                                     <Trash2 className="size-3.5" />
                                                 </Button>
@@ -469,9 +471,9 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                                open a dialog here, which put the company's people
                                behind a control about workspaces. */
                             onClick={() => { window.location.hash = '#/settings/team'; }}
-                            title="Manage the team"
+                            title={t('Manage the team')}
                         >
-                            <Users className="size-4" /> Team
+                            <Users className="size-4" /> {t('Team')}
                         </Button>
                     )}
                     {/* Hidden for a read-only member, who the backend refuses.
@@ -483,9 +485,9 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                             variant="outline"
                             size="sm"
                             onClick={() => setShowCreateModal(true)}
-                            title="Create new workspace"
+                            title={t('Create new workspace')}
                         >
-                            <Plus className="size-4" /> New
+                            <Plus className="size-4" /> {t('New')}
                         </Button>
                     )}
                 </div>
@@ -495,23 +497,23 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
             <Dialog open={showCreateModal} onOpenChange={(open) => !open && handleCancelCreate()}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Create New Workspace</DialogTitle>
+                        <DialogTitle>{t('Create New Workspace')}</DialogTitle>
                     </DialogHeader>
 
                     <div className="form-group">
-                        <label htmlFor="workspace-name">Workspace Name</label>
+                        <label htmlFor="workspace-name">{t('Workspace Name')}</label>
                         <Input
                             id="workspace-name"
                             type="text"
                             value={newWorkspaceName}
                             onChange={(e) => setNewWorkspaceName(e.target.value)}
-                            placeholder="e.g., Personal Projects, Study Materials..."
+                            placeholder={t('e.g., Personal Projects, Study Materials...')}
                             maxLength={100}
                             autoFocus
                             disabled={isCreating}
                         />
                         <span className="input-hint">
-                            Choose a descriptive name for organizing your files
+                            {t('Choose a descriptive name for organizing your files')}
                         </span>
                     </div>
 
@@ -519,13 +521,13 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
 
                     <DialogFooter>
                         <Button variant="outline" onClick={handleCancelCreate} disabled={isCreating}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button
                             onClick={handleCreateWorkspace}
                             disabled={isCreating || !newWorkspaceName.trim()}
                         >
-                            {isCreating ? 'Creating...' : 'Create Workspace'}
+                            {isCreating ? t('Creating...') : t('Create Workspace')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -535,17 +537,17 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
             <Dialog open={showRenameModal && !!workspaceToEdit} onOpenChange={(open) => !open && handleCancelRename()}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Rename Workspace</DialogTitle>
+                        <DialogTitle>{t('Rename Workspace')}</DialogTitle>
                     </DialogHeader>
 
                     <div className="form-group">
-                        <label htmlFor="rename-workspace-name">New Name</label>
+                        <label htmlFor="rename-workspace-name">{t('New Name')}</label>
                         <Input
                             id="rename-workspace-name"
                             type="text"
                             value={renameWorkspaceName}
                             onChange={(e) => setRenameWorkspaceName(e.target.value)}
-                            placeholder="Enter new workspace name..."
+                            placeholder={t('Enter new workspace name...')}
                             maxLength={100}
                             autoFocus
                             disabled={isRenaming}
@@ -556,10 +558,10 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
 
                     <DialogFooter>
                         <Button variant="outline" onClick={handleCancelRename} disabled={isRenaming}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button onClick={handleRenameWorkspace} disabled={isRenaming || !renameWorkspaceName.trim()}>
-                            {isRenaming ? 'Renaming...' : 'Rename'}
+                            {isRenaming ? t('Renaming...') : t('Rename')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -570,13 +572,14 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
-                            <AlertTriangle className="size-4 text-destructive" /> Delete Workspace
+                            <AlertTriangle className="size-4 text-destructive" /> {t('Delete Workspace')}
+
                         </AlertDialogTitle>
                     </AlertDialogHeader>
 
                     <div className="warning-message">
-                        <p><strong>Are you sure you want to delete "{workspaceToEdit?.name}"?</strong></p>
-                        <p>This will permanently delete:</p>
+                        <p><strong>{t('Are you sure you want to delete "{name}"?', { name: workspaceToEdit?.name ?? '' })}</strong></p>
+                        <p>{t('This will permanently delete:')}</p>
                         <ul>
                             {/* The count, not "all files". Deleting a workspace
                                 destroys every document in it and the stored
@@ -587,26 +590,24 @@ const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({ darkMode = false,
                             <li>
                                 {typeof workspaceToEdit?.document_count === 'number'
                                     ? workspaceToEdit.document_count === 0
-                                        ? 'No documents (this workspace is empty)'
-                                        : workspaceToEdit.document_count === 1
-                                            ? '1 document'
-                                            : `${workspaceToEdit.document_count} documents`
-                                    : 'All files in this workspace'}
+                                        ? t('No documents (this workspace is empty)')
+                                        : tp(workspaceToEdit.document_count, '{count} document', '{count} documents')
+                                    : t('All files in this workspace')}
                             </li>
-                            <li>Everything extracted from those files for search</li>
-                            <li>All chat history related to these files</li>
+                            <li>{t('Everything extracted from those files for search')}</li>
+                            <li>{t('All chat history related to these files')}</li>
                         </ul>
-                        <p><strong>This action cannot be undone.</strong></p>
+                        <p><strong>{t('This action cannot be undone.')}</strong></p>
                     </div>
 
                     {error && <div className="error-message">{error}</div>}
 
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={handleCancelDelete} disabled={isDeleting}>
-                            Cancel
+                            {t('Cancel')}
                         </AlertDialogCancel>
                         <Button variant="destructive" onClick={handleDeleteWorkspace} disabled={isDeleting}>
-                            {isDeleting ? 'Deleting...' : 'Delete Workspace'}
+                            {isDeleting ? t('Deleting...') : t('Delete Workspace')}
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
