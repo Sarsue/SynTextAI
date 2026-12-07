@@ -106,7 +106,7 @@ why: decisions, measurements, and what was tried and dropped.
 | --- | --- | --- |
 | Runs on your infrastructure | Syntext, the database, the files, chats | Everything, including the AI models |
 | AI models | An outside provider (OpenAI, DeepInfra and others) | Your own model server (vLLM, Ollama, LM Studio) |
-| What leaves your network | Each question and the passages needed to answer it, to the provider you chose | Nothing |
+| What leaves your network | The text of each document once, to be indexed, and each question with the passages that answer it, to the providers you chose | Nothing |
 | GPU | Not needed | Depends on the models you choose |
 | Cost to run | One modest server plus pay-per-use AI | A server sized for your models |
 
