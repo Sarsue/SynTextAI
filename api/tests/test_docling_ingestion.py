@@ -15,7 +15,7 @@ import io
 import pytest
 from docx import Document  # installed with Docling, which reads DOCX through it
 
-from api.processors.docling_processor import read_document
+from api.ingestion.docling_processor import read_document
 
 SECTION = """# Refund Policy
 

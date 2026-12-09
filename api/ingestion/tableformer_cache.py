@@ -169,7 +169,7 @@ def apply() -> bool:
         logger.warning(
             "TableFormer decoder code changed (docling-ibm-models upgrade?); "
             "not installing the cached decoder. Large tables will be slow. "
-            "Re-check api/processors/tableformer_cache.py against the new code."
+            "Re-check api/ingestion/tableformer_cache.py against the new code."
         )
         return False
     _ORIGINAL["decoder"] = t.TMTransformerDecoder.forward

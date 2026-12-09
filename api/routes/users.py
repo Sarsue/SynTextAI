@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel
 from typing import Dict, Optional
 from ..core.auth import authenticate_user, get_store
-from ..core.answer_language import SUPPORTED_LANGUAGES, normalize_language
+from ..language.answer_language import SUPPORTED_LANGUAGES, normalize_language
 from api.workflows.tasks import delete_user_task
 from api.repositories.repository_manager import RepositoryManager
 import logging

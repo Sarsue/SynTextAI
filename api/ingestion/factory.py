@@ -6,8 +6,8 @@ import logging
 from typing import Optional, Dict, Any, Type
 
 # Use absolute imports instead of relative imports
-from api.processors.base_processor import FileProcessor
-from api.processors.docling_processor import DoclingProcessor
+from api.ingestion.base_processor import FileProcessor
+from api.ingestion.docling_processor import DoclingProcessor
 from api.repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)

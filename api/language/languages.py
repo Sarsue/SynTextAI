@@ -24,10 +24,10 @@ own claim ("100+ languages") is CLAIMED, not READY: READY means we measured it
 on our data or it is the code path production runs and has been measured.
 
 This is about documents and questions. The Settings menu of answer languages
-(core/answer_language.py) is a separate, wider claim about what the answer
+(language/answer_language.py) is a separate, wider claim about what the answer
 model can write; every SUPPORTED language must be in it.
 
-    python -m api.core.languages      # print the coverage table
+    python -m api.language.languages      # print the coverage table
 """
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ def _c(status, route=None, evidence=""):
 @dataclass(frozen=True)
 class Language:
     code: str   # ISO 639-1, as the benchmarks' `language` field
-    name: str   # as core/answer_language.SUPPORTED_LANGUAGES spells it
+    name: str   # as language/answer_language.SUPPORTED_LANGUAGES spells it
     text: Coverage
     ocr: Coverage
     embeddings: Coverage

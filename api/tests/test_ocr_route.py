@@ -2,7 +2,7 @@
 
 Scans are drawn here as image-only PDFs, so the route comes from Tesseract's
 script detection and, for Latin script, a first reading. The measured case
-for each route is in core/languages.py and the engineering overview.
+for each route is in language/languages.py and the engineering overview.
 """
 import io
 from pathlib import Path
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from api.processors import docling_processor as dp
+from api.ingestion import docling_processor as dp
 
 FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 

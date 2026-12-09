@@ -9,7 +9,7 @@ import uuid
 import httpx
 import pytest_asyncio
 
-from api.core.answer_language import (
+from api.language.answer_language import (
     answer_language_instruction,
     document_language_instruction,
     normalize_language,

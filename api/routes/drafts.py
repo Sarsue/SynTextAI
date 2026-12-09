@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
-from ..core.answer_language import document_language_instruction
+from ..language.answer_language import document_language_instruction
 from ..core.auth import authenticate_user, get_store
 from ..core.limits import assert_can_create_doc
 from ..core.permissions import Capability, assert_workspace_capability

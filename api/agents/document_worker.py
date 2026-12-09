@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from api.agents import chat_models
 from api.agents.models import WORKER_MODEL, WORKER_SEARCH_EFFORT, WORKER_SEARCH_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
-from api.core.languages import language_name
+from api.language.languages import language_name
 from api.agents.tools import Scope, _listing, document_tools, found_passages, passage_id, searches_made
 from api.rag.chunk_selector import SmartChunkSelector
 from api.services.answer_composer import Draft

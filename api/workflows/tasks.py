@@ -16,7 +16,7 @@ from fastapi import HTTPException
 import gc
 from typing import Optional, List, Dict, Any
 from api.models.async_db import get_database_url
-from api.processors.factory import FileProcessingFactory
+from api.ingestion.factory import FileProcessingFactory
 from urllib.parse import urlparse
 from api.agents.answer_agent import AnswerAgent
 

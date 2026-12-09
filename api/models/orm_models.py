@@ -40,7 +40,7 @@ class User(Base):
 
     # The language this person's answers and written documents come back in,
     # chosen in Settings > Language. NULL means "the same language as the
-    # question". See core/answer_language.py.
+    # question". See language/answer_language.py.
     answer_language = Column(String, nullable=True)
 
     # Relationships
@@ -255,7 +255,7 @@ class File(Base):
     )
     file_size_bytes = Column(Integer, nullable=True)  # Size of the original source file in bytes
     # ISO 639-1 code of the language the document is written in, detected from
-    # its text at ingest (core/languages.detect_language). NULL: not detected
+    # its text at ingest (language/languages.detect_language). NULL: not detected
     # yet, or too little prose to tell.
     language = Column(String(8), nullable=True)
 

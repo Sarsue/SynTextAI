@@ -32,8 +32,8 @@ from langchain_core.tools import BaseTool, tool
 
 from api.agents.progress import NO_PROGRESS, Progress
 from api.search import SearchUnavailable
-from api.core.languages import language_name
-from api.services.llm_service import get_text_embedding
+from api.language.languages import language_name
+from api.query.retrieve import retrieve
 
 logger = logging.getLogger(__name__)
 
@@ -151,19 +151,18 @@ class Scope:
         if self.file_id is not None:
             file_id = self.file_id
         try:
-            emb = await get_text_embedding(query)
-            found = await self.store.search_index.search(
-                user_id=self.user_id,
+            # An embedding failure no longer fails the search: retrieve falls
+            # back to keywords. Only a search that could not run lands here.
+            found = await retrieve(
+                self.store,
                 query=query,
-                query_embedding=emb,
+                user_id=self.user_id,
                 workspace_id=self.workspace_id,
                 file_id=file_id,
                 top_k=SEARCH_TOP_K,
                 accessible_workspace_ids=self.accessible_ids,
-            ) or []
+            )
         except Exception as e:
-            # The embedding call failing is the same outage as the database
-            # failing: either way nothing was searched.
             self.failures.append(type(e).__name__)
             raise SearchUnavailable(str(e)[:200]) from e
         out = []

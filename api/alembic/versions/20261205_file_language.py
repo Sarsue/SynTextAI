@@ -2,7 +2,7 @@
 
 Uploads used to carry language=English for every file whatever it held, and
 nothing read the value. Now ingest reads the extracted text and records its
-ISO 639-1 code (core/languages.detect_language). NULL means not yet detected,
+ISO 639-1 code (language/languages.detect_language). NULL means not yet detected,
 or too little prose to tell.
 """
 from alembic import op

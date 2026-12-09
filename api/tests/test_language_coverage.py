@@ -1,6 +1,6 @@
 """Guard: a language is supported only when every component covers it.
 
-See api/core/languages.py for why. These tests check the registry against the
+See api/language/languages.py for why. These tests check the registry against the
 installed packages, so a version bump that drops a model or a config fails here
 instead of quietly in somebody's documents.
 """
@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from api.core import languages as L
-from api.core.answer_language import SUPPORTED_LANGUAGES
+from api.language import languages as L
+from api.language.answer_language import SUPPORTED_LANGUAGES
 
 BENCHMARK = Path(__file__).resolve().parents[1] / "evals" / "multilingual_benchmark.yaml"
 

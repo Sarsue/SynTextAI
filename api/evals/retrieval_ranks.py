@@ -54,7 +54,7 @@ import asyncio, os, statistics, sys
 import yaml
 from sqlalchemy import text
 from api.repositories.repository_manager import RepositoryManager
-from api.core.languages import all_postgres_configs
+from api.language.languages import all_postgres_configs
 from api.search import literal_tokens
 from api.services.llm_service import get_text_embedding, aclose_client
 

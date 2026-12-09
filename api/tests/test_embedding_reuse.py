@@ -23,8 +23,8 @@ import uuid
 import pytest
 import pytest_asyncio
 
-from api.processors import base_processor
-from api.processors.docling_processor import DoclingProcessor
+from api.ingestion import base_processor
+from api.ingestion.docling_processor import DoclingProcessor
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 

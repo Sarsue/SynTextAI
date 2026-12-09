@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-from ..core.languages import all_postgres_configs
+from ..language.languages import all_postgres_configs
 from ..repositories.async_base_repository import AsyncBaseRepository
 from .base import SearchIndex, SearchUnavailable
 
@@ -112,6 +112,7 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
         bw = self.DEFAULT_BM25_WEIGHT if bm25_weight is None else float(bm25_weight)
         lw = self.DEFAULT_LITERAL_WEIGHT
         k = self.DEFAULT_TOP_K if top_k is None else int(top_k)
+        use_vector = bool(query_embedding)
 
         async with self.get_async_session() as session:
             try:
@@ -157,7 +158,7 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     ),
                     query AS (
                       SELECT
-                        CAST(:embedding AS vector) AS embedding,
+                        """ + ("CAST(:embedding AS vector)" if use_vector else "NULL::vector") + """ AS embedding,
                         -- 'english' stems and drops stopwords; 'simple' did
                         -- neither, so "what goes in an executive summary"
                         -- became 'what'&'goes'&'in'&'an'&'executive'&'summary'
@@ -189,7 +190,7 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     -- scan every chunk in the workspace, recompute to_tsvector
                     -- over text that had not changed since upload, and sort the
                     -- lot: 171ms for 316 chunks, and linear from there.
-                    vec AS (
+                    vec AS (""" + ("""
                       SELECT c.id AS chunk_id,
                              ROW_NUMBER() OVER (ORDER BY c.embedding <=> q.embedding) AS rank
                       FROM chunks c
@@ -197,7 +198,10 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                       CROSS JOIN query q
                       WHERE """ + where_sql + """
                       ORDER BY c.embedding <=> q.embedding
-                      LIMIT :candidates
+                      LIMIT :candidates""" if use_vector else """
+                      -- No query vector (the embedder is down): keywords and
+                      -- identifying tokens only. See api/query/retrieve.py.
+                      SELECT NULL::int AS chunk_id, NULL::bigint AS rank WHERE false""") + """
                     ),
                     -- The identifying tokens, given a vote of their own.
                     -- ts_rank_cd has no IDF, so in the text arm "251" counts
@@ -296,7 +300,7 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     "literals": " | ".join(tokens) if tokens else "zzzznomatchzzzz",
                     "has_literals": bool(tokens),
                     "literal_weight": lw,
-                    "embedding": embedding_literal,
+                    **({"embedding": embedding_literal} if use_vector else {}),
                     "keywords": query,
                     "configs": list(all_postgres_configs()),
                     "vector_weight": vw,

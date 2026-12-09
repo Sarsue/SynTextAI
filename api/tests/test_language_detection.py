@@ -1,4 +1,4 @@
-"""Document language detection (core/languages.detect_language).
+"""Document language detection (language/languages.detect_language).
 
 The real measurement is the 24 benchmark documents (see the docstring there);
 these pin the behaviour at the edges: short prose in each target language, and
@@ -6,7 +6,7 @@ text with no prose at all, which must stay unlabelled rather than be guessed.
 """
 import pytest
 
-from api.core.languages import TARGET, detect_language
+from api.language.languages import TARGET, detect_language
 
 SAMPLES = {
     "en": "You must deposit the tax withheld from your employees' wages by the next business day.",

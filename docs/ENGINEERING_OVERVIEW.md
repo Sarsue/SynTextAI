@@ -132,7 +132,7 @@ and EasyOCR/RapidOCR; never deployed). Production Docling options throughout.
   49x17 grids) when it hits its 1,024-step decode limit, keeping each table as
   one cell of text.
 
-**Table decoding speed** (2026-12-06, `api/processors/tableformer_cache.py`).
+**Table decoding speed** (2026-12-06, `api/ingestion/tableformer_cache.py`).
 TableFormer writes a table's structure one token at a time, and at every step
 its decoder re-projected the whole sequence so far and the whole page image
 for attention: a table of n tokens cost about n². A page of IRS Pub 17 tax
@@ -154,7 +154,7 @@ against (digest check, test).
 
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
 `postgres.py` the engine); `api/agents/` the answer graph; `api/services/llm_service.py` every model call
-and the cost ledger; `api/processors/docling_processor.py` ingestion
+and the cost ledger; `api/ingestion/docling_processor.py` ingestion
 (Docling + HybridChunker for PDF, DOCX, Markdown, text); `api/workers/worker.py` the ingest and answer job worker;
 `api/routes/` the HTTP API, with `mcp.py` and `oauth.py` for the Claude
 connector; `api/evals/` measurement; `frontend/src/` the web app.
@@ -300,7 +300,7 @@ Language** (`users.answer_language`, migration `20261202_user_answer_language`,
 language as the question". The server reads it for every question
 (`routes/messages.py`) and for Write (`routes/drafts.py`); the client no longer
 sends a language, and a `language` field from an older client is ignored. The
-prompt sentence comes from `core/answer_language.py`. Settings used to have a
+prompt sentence comes from `language/answer_language.py`. Settings used to have a
 Language menu until the Vite rebuild (`bf5f1cf`) dropped it, after which every
 question was sent as "english" and every answer came back in English.
 
@@ -317,7 +317,7 @@ read it: the route took it, the worker passed it on, the reader ignored it.
 That chain is gone. After a document's text is stored, ingest reads the first
 20,000 characters of it back (segments, page order, so every reader is covered
 the same way) and records the ISO 639-1 code in `files.language`
-(`file_repo.detect_and_store_language`, `core/languages.detect_language`).
+(`file_repo.detect_and_store_language`, `language/languages.detect_language`).
 NULL means too little prose to tell (a scan with no text, a parts sheet), not
 English. A failure to detect logs and never fails the document. The upload
 response carries `language`. Documents ingested before this have NULL until
@@ -343,7 +343,7 @@ indexed with Postgres's English rules (`chunks.tsv` generated from
 `to_tsvector('english', …)`), and every question parsed with them, so a French
 page was stemmed as English and a French question about it could not meet it.
 Now each chunk carries `ts_config`, the Postgres config for its document's
-detected language (`core/languages.postgres_config`: the registry's route, the
+detected language (`language/languages.postgres_config`: the registry's route, the
 same-named built-in for other languages Postgres knows, `simple` for the rest,
 `english` while undetected), and `tsv` is generated from it, so setting
 `ts_config` reindexes the chunk. Detection at ingest sets it; migration
@@ -446,7 +446,7 @@ character F1 / share of numbers back):
 **Scan OCR chosen per document** (2026-12-05, built from the table above).
 Docling's OCR was Tesseract with English only, for every document. Now
 `docling_processor._ocr_route` picks a reader per PDF from
-`core/languages.ocr_route`, and Docling runs it (`RapidOcrOptions` or
+`language/languages.ocr_route`, and Docling runs it (`RapidOcrOptions` or
 `TesseractCliOcrOptions`, one cached converter for the last route used):
 
 - Text layer present: the document's detected language picks the route, so a
@@ -515,7 +515,7 @@ benchmark end to end.
 supported only when every row covers it. ✓ measured or shipped, ~ claimed by
 the package but not measured here, ✗ missing.
 
-The code holds the same facts in `api/core/languages.py`: one entry per
+The code holds the same facts in `api/language/languages.py`: one entry per
 language, each component's route (e.g. `postgres:french`, `rapidocr:cyrillic`)
 and the evidence. `SUPPORTED` is English only; `TARGET` is en fr es pt de it nl
 zh ru vi. `api/tests/test_language_coverage.py` fails the build when a
@@ -523,7 +523,7 @@ zh ru vi. `api/tests/test_language_coverage.py` fails the build when a
 `multilingual_benchmark.yaml`, when a route names a Postgres config or RapidOCR
 language the installed versions lack, or when a ready Tesseract route's
 language pack is not in the image. Checked 2026-12-05: adding German to
-`SUPPORTED` fails two tests. `python -m api.core.languages` prints the table.
+`SUPPORTED` fails two tests. `python -m api.language.languages` prints the table.
 The benchmark asks questions in all ten target languages (44 questions);
 Portuguese, German, Italian and Dutch use the GDPR from EUR-Lex, one PDF per
 language with identical pagination, and there is deliberately no English GDPR

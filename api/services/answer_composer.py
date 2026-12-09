@@ -1,5 +1,5 @@
 import os
-from ..core.answer_language import answer_language_instruction
+from ..language.answer_language import answer_language_instruction
 import re
 import logging
 from urllib.parse import urlparse

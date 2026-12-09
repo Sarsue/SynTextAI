@@ -4,7 +4,7 @@ chunks.tsv was GENERATED from to_tsvector('english', content): a French guide
 was stemmed as English ("conserver" left whole, "registres" cut to
 "registr"), so a French question parsed as French could not meet it. Now each
 chunk carries ts_config, the Postgres text search config for its document's
-detected language (core/languages.postgres_config), and tsv is generated from
+detected language (language/languages.postgres_config), and tsv is generated from
 that. Changing ts_config regenerates tsv. Default 'english', so a chunk whose
 document has no detected language is indexed exactly as before.
 
@@ -19,7 +19,7 @@ down_revision = "20261205_file_language"
 branch_labels = None
 depends_on = None
 
-# core/languages.postgres_config as of 2026-12-05, for codes that do not map to
+# language/languages.postgres_config as of 2026-12-05, for codes that do not map to
 # 'english'. NULL and anything unlisted stay 'english' / become 'simple'.
 _CONFIG = {
     "fr": "french", "es": "spanish", "pt": "portuguese", "de": "german",
