@@ -737,6 +737,10 @@ Confirm the live bundle changed.
 `git config core.hooksPath .githooks`): a `master` push changing the answer path
 needs both sets `--repeat 3` and both retrieval checks, then `record`.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
+Paused 2026-12-09 (Osas) while the pipeline is rebuilt as modules (ingestion,
+language, query engine, device gateway, operations): hooksPath unset, changes
+ship without a per-change benchmark, and one full baseline is taken when the
+modules are done. Turn it back on with the command above.
 
 ## Decisions not to relearn
 
