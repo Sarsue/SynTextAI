@@ -441,7 +441,8 @@ class AsyncFileRepository(AsyncBaseRepository):
                     FileORM.processing_status,
                     FileORM.file_type,
                     FileORM.workspace_id,
-                    FileORM.superseded_by_id
+                    FileORM.superseded_by_id,
+                    FileORM.language,
                 ).where(*conditions).order_by(FileORM.created_at.desc()).offset(skip).limit(limit)
                 result = await session.execute(stmt)
                 files = result.fetchall()
@@ -462,6 +463,8 @@ class AsyncFileRepository(AsyncBaseRepository):
                         # customer sees the document sitting in the list and
                         # cannot tell why it is never cited.
                         "superseded_by_id": file.superseded_by_id,
+                        # ISO 639-1, detected at ingest; None if unknown.
+                        "language": file.language,
                     }
                     for file in files
                 ]

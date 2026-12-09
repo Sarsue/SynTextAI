@@ -206,6 +206,7 @@ class AnswerAgent:
             comprehension_level=state.get("comprehension_level") or "beginner",
             seed=task["seed"],
             progress=self._progress(state),
+            document_language=a.document_language,
         )
         return {"worker_results": [result]}
 

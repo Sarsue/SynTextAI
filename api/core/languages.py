@@ -207,6 +207,12 @@ _OTHER_POSTGRES_CONFIGS = {
 DEFAULT_POSTGRES_CONFIG = "english"
 
 
+def language_name(code: Optional[str]) -> Optional[str]:
+    """"French" for "fr"; None when the code is unknown or missing."""
+    lang = LANGUAGES.get(code or "")
+    return lang.name if lang else None
+
+
 def postgres_config(code: Optional[str]) -> str:
     """The Postgres text search config a document in this language is indexed
     with (chunks.ts_config), and its questions are parsed with.
