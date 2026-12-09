@@ -694,6 +694,17 @@ Per-document language for exact-word search belongs inside each engine.
   languages write numbers ("22 %", "100 000"); `normalise` now folds those, and
   re-scoring the 12-06 gate runs changed one verdict (HVAC Q10 "4 350 CFM",
   correct) and nothing else.
+- Searching in each document's language (2026-12-08, `language_note` in
+  `api/agents/tools.py`): the agents are told each document's detected
+  language, search in it as well as the question's, and prefer a document in
+  the question's language when it answers. Three passes each, same day, right
+  page: asked in another language 8.3 -> 11.7 of 17, same language 27.3 ->
+  26.0 of 34, all 35.7 -> 37.7 of 51, full answers 32.0 -> 36.7; SMB 13.0 ->
+  14.7, HVAC 15.0 -> 16.0. Without the preference, IRS Pub 1 asked in Spanish,
+  Chinese and Korean was cited from another language's copy 3 of 3 times.
+  Still lost: Korean Pub 1 (cites Pub 17), French GST threshold (p13).
+  Measured on a second API and worker against a copy of the dev database, so
+  the benchmark containers kept running.
 - Published scores: the home page shows these numbers ("We publish our
   scores", `frontend/src/publishedScores.ts`), weak spots included, with links
   to the question files. Right page cited is the one measure shown everywhere,
@@ -726,6 +737,10 @@ Confirm the live bundle changed.
 `git config core.hooksPath .githooks`): a `master` push changing the answer path
 needs both sets `--repeat 3` and both retrieval checks, then `record`.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
+Paused 2026-12-09 (Osas) while the pipeline is rebuilt as modules (ingestion,
+language, query engine, device gateway, operations): hooksPath unset, changes
+ship without a per-change benchmark, and one full baseline is taken when the
+modules are done. Turn it back on with the command above.
 
 ## Decisions not to relearn
 

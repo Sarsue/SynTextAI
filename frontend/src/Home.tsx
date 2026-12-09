@@ -43,7 +43,7 @@ const Home: React.FC = () => {
     return (
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
-                <title>Syntext: Your documents. Your language. Your AI.</title>
+                <title>Syntext: Ask your documents anything. In your language.</title>
                 <meta name="description" content="Free, open source and self-hosted. Ask questions across your documents in eleven languages and get answers cited to the exact page, checked before you see them. Run it on your own server with the AI model you choose. Apache-2.0 licensed." />
             </Helmet>
 
@@ -64,12 +64,11 @@ const Home: React.FC = () => {
             <section className="home-hero">
                 <p className="home-label">Free and open source · Apache-2.0</p>
                 <h1 className="home-headline">
-                    Your documents. Your language. Your AI.
+                    Ask your documents anything. In your language.
                 </h1>
                 <p className="home-subtext">
-                    Ask questions across your documents in English, Chinese, Spanish or eight other languages. Get
-                    the answer with the exact page it came from, checked before you see it. Run it on your own
-                    server, with the AI model you choose.
+                    PDFs, scans, Word files and notes. Asked in one language, answered from documents in another,
+                    with the page it came from.
                 </p>
                 <div className="home-actions">
                     {github('hero')}
@@ -101,8 +100,26 @@ const Home: React.FC = () => {
                 Promise what is measured, no more: languages differ, and the
                 scores below say by how much. */}
             <section className="home-section">
-                <p className="home-label">Any of {LANGUAGE_COUNT} languages</p>
+                <p className="home-label">What it reads</p>
                 <h2 className="home-section-heading">Ask in your language. Read the answer in yours.</h2>
+                {/* Only what is true today: the upload box takes these four
+                    (InputArea SUPPORTED_EXT), and these are the languages the
+                    multilingual benchmark covers. Add to a list only when the
+                    code and the benchmark do. */}
+                <dl className="home-reads">
+                    <div>
+                        <dt>Documents we read</dt>
+                        <dd>PDF, including scans · Word · Text · Markdown</dd>
+                    </div>
+                    <div>
+                        <dt>Languages we have tested</dt>
+                        <dd>English, Spanish, French, German, Italian, Portuguese, Dutch, Russian, Chinese, Vietnamese, Korean</dd>
+                    </div>
+                    <div>
+                        <dt>Coming next</dt>
+                        <dd>Excel, email, audio and video</dd>
+                    </div>
+                </dl>
                 <div className="home-steps home-steps--three">
                     <div className="home-step">
                         <h3 className="home-step-title">Documents in {LANGUAGE_COUNT} languages</h3>

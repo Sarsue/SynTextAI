@@ -40,7 +40,7 @@ from pydantic import BaseModel, Field
 from api.agents import chat_models
 from api.agents.models import COORDINATOR_EFFORT, COORDINATOR_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
-from api.agents.tools import Scope, found_passages, research_tools, searches_made
+from api.agents.tools import language_note, Scope, found_passages, research_tools, searches_made
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +114,8 @@ class Assignment:
     file_id: int
     file_name: str
     focus: str
+    # ISO 639-1 of the document, so its worker searches in that language.
+    document_language: Optional[str] = None
 
 
 @dataclass
@@ -145,7 +147,7 @@ def _tool_calls(messages: List[Any]) -> int:
     return sum(len(getattr(m, "tool_calls", None) or []) for m in messages)
 
 
-def _agent(scope: Scope, progress: Progress):
+def _agent(scope: Scope, progress: Progress, docs: List[Dict[str, Any]]):
     from langchain.agents import create_agent
     from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
     from langchain.agents.structured_output import ToolStrategy
@@ -154,7 +156,7 @@ def _agent(scope: Scope, progress: Progress):
     return create_agent(
         model,
         research_tools(scope, progress),
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=SYSTEM_PROMPT + language_note(docs),
         response_format=ToolStrategy(Findings),
         middleware=[
             # Past the tool limit further searches are refused and the model
@@ -171,8 +173,11 @@ def _agent(scope: Scope, progress: Progress):
 async def plan(scope: Scope, message: str, history: str = "", progress: Progress = NO_PROGRESS) -> Plan:
     progress.stage("searching")
     try:
+        # Read once: the languages go into the instructions, and the same list
+        # names and labels any document handed to a worker.
+        docs = await scope.documents()
         state, timed_out = await chat_models.run_agent(
-            _agent(scope, progress),
+            _agent(scope, progress, docs),
             {"messages": [{"role": "user", "content": _question(message, history)}]},
             DEADLINE,
         )
@@ -198,7 +203,7 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
         result.reason = "deadline" if timed_out else ("gathered" if found else "nothing")
     else:
         chosen = [found[i] for i in dict.fromkeys(decision.passage_ids) if i in found][:MAX_PASSAGES]
-        assignments = await _assignments(scope, decision.delegate, found)
+        assignments = await _assignments(scope, decision.delegate, found, docs)
         if len(assignments) >= 2 or (assignments and not chosen):
             result.assignments = assignments
             result.reason = "delegate"
@@ -219,13 +224,14 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
 
 
 async def _assignments(scope: Scope, delegate: List[Delegation],
-                       found: Dict[str, Dict[str, Any]]) -> List[Assignment]:
+                       found: Dict[str, Dict[str, Any]],
+                       docs: List[Dict[str, Any]]) -> List[Assignment]:
     names = {p.get("file_id"): p.get("file_name") for p in found.values()}
-    if any(d.document_id not in names for d in delegate):
-        # Named from list_documents rather than found in a search. Only a
-        # document the reader may see has a name here.
-        for doc in await scope.documents():
-            names.setdefault(doc["id"], doc.get("file_name"))
+    # Named from list_documents rather than found in a search. Only a document
+    # the reader may see is in docs.
+    for doc in docs:
+        names.setdefault(doc["id"], doc.get("file_name"))
+    languages = {doc["id"]: doc.get("language") for doc in docs}
     out: List[Assignment] = []
     for d in delegate:
         if any(a.file_id == d.document_id for a in out):
@@ -233,7 +239,7 @@ async def _assignments(scope: Scope, delegate: List[Delegation],
         name = names.get(d.document_id)
         if name is None:
             continue
-        out.append(Assignment(d.document_id, name, d.find))
+        out.append(Assignment(d.document_id, name, d.find, languages.get(d.document_id)))
         if len(out) >= MAX_DOCUMENTS:
             break
     return out
