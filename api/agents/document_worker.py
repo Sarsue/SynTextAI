@@ -28,13 +28,14 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
 from api.agents import chat_models
 from api.agents.models import WORKER_MODEL, WORKER_SEARCH_EFFORT, WORKER_SEARCH_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
+from api.core.languages import language_name
 from api.agents.tools import Scope, _listing, document_tools, found_passages, passage_id, searches_made
 from api.rag.chunk_selector import SmartChunkSelector
 from api.services.answer_composer import Draft
@@ -66,10 +67,17 @@ class Passages(BaseModel):
     )
 
 
-def _prompt(file_name: str, file_id: int) -> str:
+def _prompt(file_name: str, file_id: int, document_language: Optional[str] = None) -> str:
+    name = language_name(document_language)
+    # The question may be in another language; the document's words are what
+    # exact-word search matches. See tools.language_note.
+    phrase = (
+        f"Phrase queries the way the document would say it, in {name}, the language it is written in, whatever language the question is in."
+        if name else "Phrase queries the way the document would say it."
+    )
     return f"""You find the passages in ONE document, "{file_name}" (document_id {file_id}), that answer a question. Another step writes the answer from the passages you choose.
 
-- Search this document with search_document. Phrase queries the way the document would say it.
+- Search this document with search_document. {phrase}
 - Be fast: make all the searches you already know you need in ONE turn, as several tool calls at once.
 - Judge what comes back: a passage counts only if it states what is asked. When nothing answers, search again with different words, or read_page when a passage is cut off or a table continues.
 - Every passage you have read stays available by its id, so never repeat a search.
@@ -92,7 +100,8 @@ class WorkerResult:
         return self.draft.kind in ("answer", "uncited")
 
 
-def _agent(scope: Scope, file_id: int, file_name: str, progress: Progress, seen: set):
+def _agent(scope: Scope, file_id: int, file_name: str, progress: Progress, seen: set,
+           document_language: Optional[str] = None):
     from langchain.agents import create_agent
     from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
     from langchain.agents.structured_output import ToolStrategy
@@ -101,7 +110,7 @@ def _agent(scope: Scope, file_id: int, file_name: str, progress: Progress, seen:
     return create_agent(
         model,
         document_tools(scope, progress, names={file_id: file_name}, seen=seen),
-        system_prompt=_prompt(file_name, file_id),
+        system_prompt=_prompt(file_name, file_id, document_language),
         response_format=ToolStrategy(Passages),
         middleware=[
             ToolCallLimitMiddleware(run_limit=MAX_TOOL_CALLS, exit_behavior="continue"),
@@ -126,6 +135,7 @@ async def answer_from_document(
     comprehension_level: str,
     seed: List[Dict[str, Any]],
     progress: Progress = NO_PROGRESS,
+    document_language: Optional[str] = None,
 ) -> WorkerResult:
     own = replace(scope, file_id=file_id)
     asked = question if not focus or focus == question else (
@@ -145,7 +155,7 @@ async def answer_from_document(
     searches: List[str] = []
     try:
         state, _ = await chat_models.run_agent(
-            _agent(own, file_id, file_name, progress, seen),
+            _agent(own, file_id, file_name, progress, seen, document_language),
             {"messages": [{"role": "user", "content": opening}]},
             DEADLINE,
         )

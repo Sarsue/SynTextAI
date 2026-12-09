@@ -72,3 +72,24 @@ async def test_a_database_error_during_search_is_raised_not_returned_as_empty(st
             user_id=tenant.owner, query="anything", query_embedding=[],
             workspace_id=workspace, top_k=5,
         )
+
+
+def test_agents_are_told_each_documents_language():
+    # Cross-language questions found the right page 11 of 17 times when
+    # searched as typed (2026-12-06); the agents can only search in the
+    # document's language if they are told what it is.
+    from api.agents.document_worker import _prompt
+    from api.agents.tools import _document_line, language_note
+
+    docs = [
+        {"id": 1, "file_name": "gst.pdf", "language": "fr"},
+        {"id": 2, "file_name": "p15.pdf", "language": "en"},
+        {"id": 3, "file_name": "scan.pdf", "language": None},
+    ]
+    assert _document_line(docs[0]) == "document_id 1: gst.pdf (written in French)"
+    assert _document_line(docs[2]) == "document_id 3: scan.pdf"
+    note = language_note(docs)
+    assert "English, French" in note and "translate" in note
+    assert language_note([docs[2]]) == ""
+    assert "in French" in _prompt("gst.pdf", 1, "fr")
+    assert "in French" not in _prompt("gst.pdf", 1, None)

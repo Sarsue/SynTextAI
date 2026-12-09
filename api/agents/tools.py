@@ -32,6 +32,7 @@ from langchain_core.tools import BaseTool, tool
 
 from api.agents.progress import NO_PROGRESS, Progress
 from api.search import SearchUnavailable
+from api.core.languages import language_name
 from api.services.llm_service import get_text_embedding
 
 logger = logging.getLogger(__name__)
@@ -194,6 +195,32 @@ class Scope:
         return p
 
 
+def _document_line(d: Dict[str, Any]) -> str:
+    line = f"document_id {d['id']}: {d.get('file_name')}"
+    name = language_name(d.get("language"))
+    return f"{line} (written in {name})" if name else line
+
+
+def language_note(docs: List[Dict[str, Any]]) -> str:
+    """The instruction that makes the agents search in each document's language.
+
+    The search engine matches meaning across languages only partly and exact
+    words not at all: on 2026-12-06 a question asked in the document's own
+    language found the right page in the top 5 for 32 of 34 questions, asked in
+    another language for 11 of 17. Every document's language is detected at
+    ingest, and the agent writing the searches can translate, so it is told
+    which languages to search in."""
+    names = sorted({n for n in (language_name(d.get("language")) for d in docs) if n})
+    if not names:
+        return ""
+    return (
+        f"\n\nThe documents are written in: {', '.join(names)}. A question is often asked in a "
+        "different language from the document that answers it. Search in the language of each "
+        "document that could answer: translate your query into it, in the same turn as your "
+        "other searches, rather than searching only in the question's language."
+    )
+
+
 def research_tools(scope: Scope, progress: Progress = NO_PROGRESS) -> List[BaseTool]:
     """Everything the researcher may do: the whole workspace."""
     # Passages this agent has already read, shared by all its tools.
@@ -206,7 +233,7 @@ def research_tools(scope: Scope, progress: Progress = NO_PROGRESS) -> List[BaseT
         docs = await scope.documents()
         if not docs:
             return "There are no documents."
-        return "\n".join(f"document_id {d['id']}: {d.get('file_name')}" for d in docs)
+        return "\n".join(_document_line(d) for d in docs)
 
     @tool(response_format="content_and_artifact")
     async def search(query: str) -> Tuple[str, List[Dict[str, Any]]]:
