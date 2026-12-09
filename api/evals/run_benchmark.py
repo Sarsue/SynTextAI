@@ -641,6 +641,10 @@ def main() -> int:
         },
     }, indent=2))
     print(f"\nwritten to {out}")
+    from release_gate import prune_results  # same folder; stdlib only
+    gone = prune_results()
+    if gone:
+        print(f"removed {len(gone)} older run(s); the newest per question set stay")
     print("diff against a previous run to see what a change actually did.")
 
     return 0 if len(passed) == len(results) else 1

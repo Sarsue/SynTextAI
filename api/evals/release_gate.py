@@ -52,6 +52,48 @@ from statistics import mean
 
 REPO = Path(__file__).resolve().parents[2]
 STAMPS = REPO / "api" / "evals" / "results" / "gate"
+RESULTS = STAMPS.parent
+
+# Runs kept per question set and kind (answers, retrieval): a before, an after
+# and a rerun. Osas, 2026-12-09: "dont save every run"; 85 files had piled up,
+# most of them one-off experiments nobody would open again.
+KEEP_PER_SET = 3
+
+
+def prune_results() -> list[Path]:
+    """Delete all but the newest KEEP_PER_SET runs of each question set.
+
+    Never deletes the newest gate record or a run it names, a run the home
+    page's published scores name, nor a file without a timestamp name, such as
+    parity_baseline.json. Older gate records go: they vouch for code that has
+    since changed. Returns what it deleted."""
+    gates = sorted(STAMPS.glob("*.json"), key=lambda p: json.loads(p.read_text()).get("recorded_utc", ""))
+    keep = set()
+    if gates:
+        keep = {(REPO / r).resolve() for r in json.loads(gates[-1].read_text()).get("runs", [])}
+    # And every run the home page's numbers name as their source. On
+    # 2026-12-09 the first cleanup deleted the multilingual one.
+    published = REPO / "frontend" / "src" / "publishedScores.json"
+    if published.exists():
+        import re
+        keep |= {(REPO / f).resolve() for f in re.findall(r'"source": "([^"]+)"', published.read_text())}
+    groups: dict[tuple, list[Path]] = {}
+    for path in RESULTS.glob("[0-9]" * 8 + "-*.json"):
+        try:
+            run = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(run, dict):
+            continue
+        kind = "retrieval" if run.get("kind") == "retrieval" else "answers"
+        groups.setdefault((run.get("spec"), kind), []).append(path)
+    gone = [g for g in gates[:-1]]
+    for paths in groups.values():
+        paths.sort(key=lambda p: p.name)
+        gone += [p for p in paths[:-KEEP_PER_SET] if p.resolve() not in keep]
+    for p in gone:
+        p.unlink()
+    return gone
 
 # Everything an answer passes through: ingestion, search, the agents, the
 # composer and verifier, every model call, the worker that runs them.

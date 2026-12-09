@@ -101,6 +101,8 @@ def main() -> int:
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     path = RESULTS / f"{stamp}-retrieval-{args.spec.stem}.json"
     path.write_text(json.dumps(out, indent=2))
+    from api.evals.release_gate import prune_results
+    prune_results()
     print(f"{out['spec']}: found at {SEARCH_TOP_K} {out[f'found_at_{SEARCH_TOP_K}']}/{out['questions']}, "
           f"at {DEPTH} {out[f'found_at_{DEPTH}']}/{out['questions']}, median rank {out['median_rank']}, "
           f"missed at {SEARCH_TOP_K}: {out['missed']}")
