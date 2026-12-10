@@ -722,6 +722,44 @@ class AsyncOrganizationRepository(AsyncBaseRepository):
                 "home_organization_id": row.home_organization_id,
             }
 
+    async def install_config(self, new_secret: str, new_code: str) -> Dict[str, Any]:
+        """The install's own settings, filling in what a first start lacks.
+
+        The internal secret and, until setup is done, the setup code are
+        written once with a conditional UPDATE, so the app and the worker
+        starting together agree on one value. Returns internal_secret,
+        setup_code (None once set up) and model_access_key.
+        """
+        async with self.get_async_session() as session:
+            await self._ensure_instance_row(session)
+            await session.execute(
+                update(InstanceSettings)
+                .where(InstanceSettings.id == 1, InstanceSettings.internal_secret.is_(None))
+                .values(internal_secret=new_secret)
+            )
+            await session.execute(
+                update(InstanceSettings)
+                .where(InstanceSettings.id == 1, InstanceSettings.setup_code.is_(None),
+                       InstanceSettings.setup_completed_at.is_(None))
+                .values(setup_code=new_code)
+            )
+            await session.commit()
+            row = await session.get(InstanceSettings, 1)
+            await session.refresh(row)
+            return {
+                "internal_secret": row.internal_secret,
+                "setup_code": None if row.setup_completed_at is not None else row.setup_code,
+                "model_access_key": row.model_access_key,
+            }
+
+    async def set_model_access_key(self, key: str) -> None:
+        async with self.get_async_session() as session:
+            await self._ensure_instance_row(session)
+            await session.execute(
+                update(InstanceSettings).where(InstanceSettings.id == 1).values(model_access_key=key)
+            )
+            await session.commit()
+
     async def claim_setup(self) -> bool:
         """Take first-run setup. True for exactly one caller.
 

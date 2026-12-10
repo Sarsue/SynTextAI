@@ -17,7 +17,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "Konten gibt es nur auf Einladung. Verwenden Sie die E-Mail-Adresse, an die Ihre Einladung ging.",
   "Add it": "Hinzufügen",
   "Add the connector": "Connector hinzufügen",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "Fügen Sie diese drei Zeilen in die .env-Datei auf dem Server ein und starten Sie Syntext neu. Danach melden Sie sich mit dieser E-Mail-Adresse und diesem Passwort an.",
   "Add this to the knowledge base?": "Zur Wissensdatenbank hinzufügen?",
   "Add to knowledge base": "Zur Wissensdatenbank hinzufügen",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "Fügen Sie Ihre Arbeitsanweisungen, Richtlinien, Mitarbeiterhandbücher oder jedes andere Dokument hinzu, auf das Ihr Team zurückgreift.",
@@ -608,5 +607,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "Sie besitzen eine Firma, die andere nutzen. Wenn Sie Ihr Konto löschen, endet sie auch für diese Personen.",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Dadurch werden Ihr Chatverlauf, hochgeladene Dokumente und Ihre Zugangsdaten dauerhaft gelöscht. Das lässt sich nicht rückgängig machen.",
   "Nothing they uploaded is deleted.": "Nichts, was sie hochgeladen haben, wird gelöscht.",
-  "Sees every workspace. Manages the company and its people.": "Sieht jeden Workspace. Verwaltet die Firma und ihre Mitglieder."
+  "Sees every workspace. Manages the company and its people.": "Sieht jeden Workspace. Verwaltet die Firma und ihre Mitglieder.",
+  "Set up Syntext": "Syntext einrichten",
+  "Create your company and your account. You can invite your team after.": "Legen Sie Ihr Unternehmen und Ihr Konto an. Ihr Team können Sie danach einladen.",
+  "Your email": "Ihre E-Mail-Adresse",
+  "Choose a password (at least 10 characters)": "Passwort wählen (mindestens 10 Zeichen)",
+  "Model API key": "API-Schlüssel des Modells",
+  "Search and answers run on {provider}. Paste your API key from there.": "Suche und Antworten laufen über {provider}. Fügen Sie Ihren API-Schlüssel von dort ein.",
+  "Finish setup": "Einrichtung abschließen",
+  "Setting up...": "Wird eingerichtet...",
+  "Setup did not finish. Try again.": "Die Einrichtung wurde nicht abgeschlossen. Versuchen Sie es erneut.",
+  "This install is already set up.": "Diese Installation ist bereits eingerichtet.",
+  "This setup link is not valid. Open the link the start command printed.": "Dieser Einrichtungslink ist ungültig. Öffnen Sie den Link, den der Startbefehl ausgegeben hat.",
+  "Go to sign in": "Zur Anmeldung",
+  "Open the setup link that was printed when Syntext started.": "Öffnen Sie den Einrichtungslink, der beim Start von Syntext ausgegeben wurde."
 }

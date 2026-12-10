@@ -11,7 +11,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "账号仅限受邀开通。请使用收到邀请的邮箱地址。",
   "Add it": "添加",
   "Add the connector": "添加连接器",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "在服务器的 .env 文件中加入这三行，然后重启 Syntext。之后用这个邮箱和密码登录。",
   "Add this to the knowledge base?": "添加到知识库？",
   "Add to knowledge base": "添加到知识库",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "添加你们的操作规程、政策手册、员工手册，或团队需要查阅的任何文档。",
@@ -548,5 +547,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "你拥有一家其他人正在使用的公司。删除你的账号也会让他们无法继续使用。",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "这将永久删除你的聊天记录、上传的文档和账号凭据。此操作无法撤销。",
   "Nothing they uploaded is deleted.": "他们上传的内容不会被删除。",
-  "Sees every workspace. Manages the company and its people.": "可查看所有工作区。管理公司及其成员。"
+  "Sees every workspace. Manages the company and its people.": "可查看所有工作区。管理公司及其成员。",
+  "Set up Syntext": "设置 Syntext",
+  "Create your company and your account. You can invite your team after.": "创建您的公司和账户。之后可以邀请您的团队。",
+  "Your email": "您的邮箱",
+  "Choose a password (at least 10 characters)": "设置密码（至少 10 个字符）",
+  "Model API key": "模型 API 密钥",
+  "Search and answers run on {provider}. Paste your API key from there.": "搜索和回答由 {provider} 提供。请粘贴您在该服务的 API 密钥。",
+  "Finish setup": "完成设置",
+  "Setting up...": "正在设置...",
+  "Setup did not finish. Try again.": "设置未完成。请重试。",
+  "This install is already set up.": "此安装已完成设置。",
+  "This setup link is not valid. Open the link the start command printed.": "此设置链接无效。请打开启动命令输出的链接。",
+  "Go to sign in": "前往登录",
+  "Open the setup link that was printed when Syntext started.": "请打开 Syntext 启动时输出的设置链接。"
 }

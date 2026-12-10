@@ -6,7 +6,7 @@ import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
-import { SCORES_MEASURED, SUITES, LANGUAGES, NOT_YET, LANGUAGE_COUNT, percent } from './publishedScores';
+import { SCORES_MEASURED, SUITES, LANGUAGES, NOT_YET, percent } from './publishedScores';
 
 // 27 and 27.0 read the same; 16.3 keeps its decimal so a mean is not
 // mistaken for a single best run.
@@ -120,61 +120,24 @@ const Home: React.FC = () => {
                         <dd>Excel, email, audio and video</dd>
                     </div>
                 </dl>
-                <div className="home-steps home-steps--three">
-                    <div className="home-step">
-                        <h3 className="home-step-title">Documents in {LANGUAGE_COUNT} languages</h3>
-                        <p className="home-step-body">Upload guides, contracts and manuals in any of them, side by side in one place.</p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Ask across languages</h3>
-                        <p className="home-step-body">An English question can find its answer in a French guide. The citation still points to the original page.</p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Answers in your language</h3>
-                        <p className="home-step-body">Each person picks the language answers come back in. Some languages are stronger than others, and the scores below show exactly how much.</p>
-                    </div>
-                </div>
             </section>
 
             <div className="home-divider" />
 
             {/* Each one built and true today: citations to the page (the /doc
-                viewer), the verifier, refusal when not covered, replaced
-                documents, workspaces with access per person, and Write with
-                TO BE COMPLETED gaps. */}
+                viewer), the verifier, and refusal when not covered. */}
             <section className="home-section">
                 <p className="home-label">Built on evidence</p>
-                <h2 className="home-section-heading">An answer is only useful if you can check it.</h2>
+                <h2 className="home-section-heading">Every answer shows its page.</h2>
                 <div className="home-steps home-steps--three">
                     {[
                         { title: 'The page, not a guess', body: 'Every answer cites the document and page it came from. One click opens that page.' },
                         { title: 'Checked before you see it', body: 'A second pass checks that each cited page actually says what the answer claims.' },
                         { title: 'Honest when it does not know', body: 'If your documents do not cover the question, it says so instead of inventing an answer.' },
-                        { title: 'Old versions stop answering', body: 'Mark a document as replaced and its successor answers from then on.' },
-                        { title: 'Each person sees their part', body: 'Group documents into workspaces and choose who sees each one.' },
-                        { title: 'Write from your own files', body: 'Draft a checklist or procedure from your documents. Anything they do not support is marked to be completed, not made up.' },
                     ].map(f => (
                         <div key={f.title} className="home-step">
                             <h3 className="home-step-title">{f.title}</h3>
                             <p className="home-step-body">{f.body}</p>
-                        </div>
-                    ))}
-                </div>
-            </section>
-
-            <div className="home-divider" />
-
-            <section className="home-section">
-                <h2 className="home-section-heading">Questions people ask their documents.</h2>
-                <p className="home-section-sub">In the language they think in, answered with the page.</p>
-                <div className="home-steps home-steps--three">
-                    {[
-                        'What does the warranty cover after the second year?',
-                        '¿Cuál es la tasa del impuesto FUTA?',
-                        'Quelles pièces faut-il fournir pour ouvrir un dossier ?',
-                    ].map(q => (
-                        <div key={q} className="home-step">
-                            <h3 className="home-step-title">"{q}"</h3>
                         </div>
                     ))}
                 </div>
@@ -190,7 +153,7 @@ const Home: React.FC = () => {
                 <p className="home-label">Measured, not claimed</p>
                 <h2 className="home-section-heading">We publish our scores.</h2>
                 <p className="home-section-sub">
-                    Every release is tested before it ships. The questions are public, so you can run them yourself.
+                    The questions are public, so you can run them yourself.
                 </p>
                 <div className="home-steps home-steps--two">
                     {SUITES.map(s => (
@@ -234,100 +197,40 @@ const Home: React.FC = () => {
 
             <div className="home-divider" />
 
-            {/* Keep these sentences exactly as precise as the code. Reading is
-                local in every setup (Docling, RapidOCR, in the worker).
-                Embeddings and answers go to whatever endpoints .env names: with
-                an outside embedding provider, every passage of every document
-                is sent to it once, at upload. */}
+            {/* One command (start.sh), then the setup page (Setup.tsx). The
+                privacy line stays exactly as precise as the code: reading is
+                local; embeddings and answers go to the provider the install
+                names, which receives each document's text once, at upload.
+                Requirements are measured: the reader peaks near 3 GB. */}
             <section className="home-section">
-                <h2 className="home-section-heading">Your server. Your model. Your data.</h2>
-                <div className="home-steps home-steps--three">
-                    <div className="home-step">
-                        <h3 className="home-step-title">Your server</h3>
-                        <p className="home-step-body">Syntext, your documents, the database and every chat live on your machine or your cloud. Text, tables and scanned pages are read there. Nothing is sent to us.</p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Your model</h3>
-                        <p className="home-step-body">Connect any OpenAI-compatible provider, or run open models yourself with vLLM, Ollama or LM Studio.</p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Your people</h3>
-                        <p className="home-step-body">You invite each person. Nobody else can sign up. No outside account system, no email server needed.</p>
-                    </div>
-                </div>
-            </section>
-
-            <div className="home-divider" />
-
-            {/* Real figures: the document reader peaks near 3 GB on a large PDF
-                with tables and the worker is given 4 GB; the image is ~3.3 GB,
-                but the first build needs far more scratch space. See the README
-                and docs/ENGINEERING_OVERVIEW.md. Update these if that changes. */}
-            <section className="home-section">
-                <h2 className="home-section-heading">Choose how private it is</h2>
-                <p className="home-section-sub">
-                    The same Syntext either way. Start with a provider and move to your own models later.
-                </p>
-                <div className="home-steps home-steps--two">
-                    <div className="home-step">
-                        <h3 className="home-step-title">Use an AI provider</h3>
-                        <p className="home-step-body">
-                            Your files and chats stay on your server. The provider receives the text of your
-                            documents once, to index them, and each question with the passages that answer it.
-                            No GPU needed.
-                        </p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Run everything yourself</h3>
-                        <p className="home-step-body">
-                            Run the AI models on your own hardware and nothing leaves your network. What you need
-                            depends on the models you choose.
-                        </p>
-                    </div>
-                </div>
-
-                <h2 className="home-section-heading" style={{ marginTop: 48 }}>What you need</h2>
-                <p className="home-section-sub">
-                    Reading PDFs is the heavy part. On our test set of service manuals it peaked at about 3 GB of
-                    memory.
-                </p>
-                <div className="home-steps home-steps--three">
-                    <div className="home-step">
-                        <h3 className="home-step-title">Minimum</h3>
-                        <p className="home-step-body">8 GB memory, 2 CPU cores, 30 GB free disk. With an AI provider; no GPU.</p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Recommended</h3>
-                        <p className="home-step-body">16 GB memory, 4 CPU cores, 50 GB free disk plus room for your documents.</p>
-                    </div>
-                    <div className="home-step">
-                        <h3 className="home-step-title">Your own models</h3>
-                        <p className="home-step-body">Add what the models need on top: memory, GPU and storage depend on the models and how many people use them.</p>
-                    </div>
-                </div>
-            </section>
-
-            <div className="home-divider" />
-
-            <section className="home-section">
-                <h2 className="home-section-heading">Up in three steps</h2>
+                <p className="home-label">Run it yourself</p>
+                <h2 className="home-section-heading">One command to start.</h2>
+                <pre className="home-code"><code>git clone https://github.com/Sarsue/SynTextAI.git{'\n'}cd SynTextAI && ./start.sh</code></pre>
                 <div className="home-steps home-steps--three">
                     <div className="home-step">
                         <span className="home-step-n">01</span>
-                        <h3 className="home-step-title">Configure</h3>
-                        <p className="home-step-body">Clone the repository and fill in one settings file: your model, and the owner's email, starting password and company name.</p>
+                        <h3 className="home-step-title">Start</h3>
+                        <p className="home-step-body">Run the command on any computer with Docker. It prints a link when Syntext is ready.</p>
                     </div>
                     <div className="home-step">
                         <span className="home-step-n">02</span>
-                        <h3 className="home-step-title">Start</h3>
-                        <p className="home-step-body">One Docker Compose command. It creates your company and owner account on first start.</p>
+                        <h3 className="home-step-title">Set up</h3>
+                        <p className="home-step-body">Open the link. Name your company, create your account and paste your AI model key.</p>
                     </div>
                     <div className="home-step">
                         <span className="home-step-n">03</span>
-                        <h3 className="home-step-title">Upload and ask</h3>
-                        <p className="home-step-body">Sign in, choose your own password, upload your documents and invite your team.</p>
+                        <h3 className="home-step-title">Ask</h3>
+                        <p className="home-step-body">Upload your documents and invite your team.</p>
                     </div>
                 </div>
+                <p className="home-step-body" style={{ marginTop: 32 }}>
+                    Private by design. Your documents, chats and accounts stay on your server, and reading happens
+                    there. Your AI provider receives each document's text once, to index it, and each question with
+                    the passages that answer it. Or run your own models and nothing leaves your network.
+                </p>
+                <p className="home-footnote">
+                    Needs 8 GB of memory and 30 GB of free disk. Free and open source under Apache-2.0.
+                </p>
                 <div className="home-actions">
                     {github('setup')}
                 </div>

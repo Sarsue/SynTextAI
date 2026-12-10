@@ -4,6 +4,7 @@ import { useUserContext } from './UserContext';
 import Home from './Home';
 import Connect from './Connect';
 import Auth, { AuthRef } from './Auth';
+import Setup from './Setup';
 import SignUp from './SignUp';
 import ChangePassword from './ChangePassword';
 import Welcome from './Welcome';
@@ -76,6 +77,7 @@ const App: React.FC = () => {
                             who has not signed up yet. */}
                         <Route path="/connect" element={<Connect />} />
                         <Route path="/login" element={<Auth ref={authRef} />} />
+                        <Route path="/setup" element={<Setup />} />
                         {/* Its own route, not a mode on the sign-in page.
                             Signing in enters a company you belong to; signing
                             up creates one you own. Sharing a screen meant an

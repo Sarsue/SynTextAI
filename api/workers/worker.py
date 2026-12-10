@@ -75,6 +75,8 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     datefmt='%Y-%m-%d %H:%M:%S'
 )
+from api.core import install
+from api.services import llm_service
 logger = logging.getLogger('syntextai-worker')
 
 # --------------------------------------------------------------------------
@@ -873,6 +875,10 @@ async def worker_loop() -> None:
             capacity = MAX_INFLIGHT - len(running_tasks)
             if capacity > 0:
                 claimed = await fetch_pending_runs(limit=capacity)
+                if claimed and not llm_service.MODEL_ACCESS_KEY:
+                    # A key entered on the setup page after this worker
+                    # started. Read only while there is none: one query.
+                    await install.apply(get_repository_manager())
                 if claimed:
                     logger.info(
                         f"Claimed {len(claimed)} run(s); in-flight {len(running_tasks)}/{MAX_INFLIGHT}"
@@ -938,6 +944,13 @@ async def main():
     # Note: Embedding model preload removed - using HTTP API (Voyage AI)
     # No local model to preload
     logger.info("✅ Using HTTP-based embeddings (Voyage AI) - no model preload needed")
+
+    # Install settings a fresh install keeps in the database: the internal
+    # secret and the model key from the setup page (core/install.py).
+    try:
+        await install.apply(get_repository_manager())
+    except Exception:
+        logger.exception("Could not read the install settings; using the environment only")
 
     # Listen for announcements alongside the loop. This is the fast path only:
     # if it never connects, or dies and stays dead, the loop still polls and
