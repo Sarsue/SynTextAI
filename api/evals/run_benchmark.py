@@ -210,6 +210,14 @@ class Client:
         """
         self.headers = {"Cookie": f"sx_session={token}"}
 
+    def create_workspace(self, name: str) -> int:
+        """A fresh workspace through the app, as a person would make one."""
+        r = requests.post(f"{self.base}/api/v1/workspaces", headers=self.headers,
+                          json={"name": name}, timeout=60)
+        r.raise_for_status()
+        self.workspace_id = r.json()["id"]
+        return self.workspace_id
+
     def upload(self, path: Path) -> Optional[int]:
         with path.open("rb") as fh:
             r = requests.post(
@@ -436,7 +444,15 @@ def main() -> int:
             "scored 1/31, every later answer a 401."
         ),
     )
-    ap.add_argument("--workspace", type=int, required=True)
+    ap.add_argument("--workspace", type=int)
+    ap.add_argument(
+        "--new-workspace", metavar="NAME",
+        help="create a workspace with this name (for --corpus) instead of --workspace",
+    )
+    ap.add_argument(
+        "--ingest-only", action="store_true",
+        help="upload --corpus, wait for it, print the workspace id and stop",
+    )
     ap.add_argument("--corpus", type=Path, help="directory of PDFs to upload first")
     ap.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
     ap.add_argument("--label", default="run", help="name for this run, e.g. baseline")
@@ -467,7 +483,12 @@ def main() -> int:
     if args.only:
         questions = [q for q in questions if q["id"] in set(args.only)]
 
+    if not args.workspace and not args.new_workspace:
+        print("need --workspace or --new-workspace", file=sys.stderr)
+        return 2
     client = Client(args.base_url, args.token, args.workspace)
+    if args.new_workspace:
+        print(f"created workspace {client.create_workspace(args.new_workspace)}: {args.new_workspace}")
 
     if args.corpus:
         print(f"uploading corpus from {args.corpus}")
@@ -478,6 +499,9 @@ def main() -> int:
         if not client.wait_until_processed():
             print("corpus is not fully ingested; scores would be meaningless")
             return 1
+    if args.ingest_only:
+        print(f"workspace {client.workspace_id} is ready")
+        return 0
 
     passes = []  # per-run tallies, for the spread
     for run_index in range(1, args.repeat + 1):
@@ -613,7 +637,7 @@ def main() -> int:
         "only": args.only,
         "finished_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "base_url": args.base_url,
-        "workspace": args.workspace,
+        "workspace": client.workspace_id,
         "repeat": args.repeat,
         "spread": {
             "citations_correct": [p["citations_correct"] for p in passes],
