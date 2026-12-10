@@ -219,14 +219,23 @@ class Client:
         return self.workspace_id
 
     def upload(self, path: Path) -> Optional[int]:
-        with path.open("rb") as fh:
-            r = requests.post(
-                f"{self.base}/api/v1/files",
-                headers=self.headers,
-                params={"workspace_id": self.workspace_id},
-                files={"files": (path.name, fh, "application/pdf")},
-                timeout=300,
-            )
+        # Uploads are rate limited per person. A corpus of eleven files hit the
+        # limit at the sixth and the whole run stopped (2026-12-09); wait as
+        # the server asks, then send it again.
+        for attempt in range(20):
+            with path.open("rb") as fh:
+                r = requests.post(
+                    f"{self.base}/api/v1/files",
+                    headers=self.headers,
+                    params={"workspace_id": self.workspace_id},
+                    files={"files": (path.name, fh, "application/pdf")},
+                    timeout=300,
+                )
+            if r.status_code != 429:
+                break
+            wait = int(r.headers.get("Retry-After") or 15)
+            print(f"    rate limited, waiting {wait}s")
+            time.sleep(wait)
         if r.status_code == 409:
             print(f"    already present: {path.name}")
             return None
