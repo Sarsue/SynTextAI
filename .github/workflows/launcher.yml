@@ -59,7 +59,8 @@ jobs:
           mkdir -p dist/mac
           lipo -create -output dist/mac/Syntext dist/mac-amd64 dist/mac-arm64
           codesign --force -s - dist/mac/Syntext
-          ditto -c -k --keepParent dist/mac/Syntext out/Syntext-mac.zip
+          # The folder's contents, so the zip opens to Syntext itself.
+          ditto -c -k dist/mac out/Syntext-mac.zip
 
           tar -C dist/linux-amd64 -czf out/syntext-linux-amd64.tar.gz syntext
           tar -C dist/linux-arm64 -czf out/syntext-linux-arm64.tar.gz syntext
