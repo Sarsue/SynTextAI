@@ -17,7 +17,7 @@ evaluate each step independently; this is that step.
 WHAT IT MEASURES
 
 For every question that cites pages, the question text goes through
-hybrid_search exactly as the coordinator's search tool calls it, against the
+api/query/retrieval.retrieve exactly as the coordinator's search tool calls it, against the
 benchmark workspace. A question is found at k when every source it requires
 has one of its pages in the top k (with any_citation, any one source will do).
 k = 5 is what one search hands the coordinator (tools.SEARCH_TOP_K); 25 says
@@ -35,6 +35,7 @@ import argparse
 import asyncio
 import datetime as dt
 import json
+import os
 from pathlib import Path
 from statistics import median
 
@@ -42,7 +43,7 @@ import yaml
 
 from api.agents.tools import SEARCH_TOP_K
 from api.repositories.repository_manager import RepositoryManager
-from api.services.llm_service import get_text_embedding
+from api.query.retrieval import retrieve
 
 DEPTH = 25
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -56,15 +57,15 @@ def _rank_of(rows, file_name: str, pages) -> int | None:
 
 
 async def check(spec: Path, workspace_id: int) -> dict:
-    repo = RepositoryManager().search_index
+    store = RepositoryManager()
     questions = [q for q in yaml.safe_load(spec.read_text())["questions"] if q.get("citations")]
     per_question = []
     for q in questions:
-        emb = await get_text_embedding(q["question"])
-        rows = await repo.search(
-            user_id=0, query=q["question"], query_embedding=emb,
-            workspace_id=workspace_id, top_k=DEPTH,
-        ) or []
+        # The same step every search in the product takes (embed, search,
+        # rerank when RERANK_URL is set), so a reranker shows up here.
+        rows = await retrieve(
+            store, query=q["question"], user_id=0, workspace_id=workspace_id, top_k=DEPTH,
+        )
         ranks = [_rank_of(rows, c["file"], set(c["pages"])) for c in q["citations"]]
         known = [r for r in ranks if r is not None]
         if q.get("any_citation"):
@@ -81,6 +82,7 @@ async def check(spec: Path, workspace_id: int) -> dict:
         "kind": "retrieval",
         "spec": spec.name,
         "workspace": workspace_id,
+        "reranker": os.getenv("RERANK_URL", "").rsplit("/", 1)[-1] or None,
         "questions": len(per_question),
         f"found_at_{SEARCH_TOP_K}": found(SEARCH_TOP_K),
         f"found_at_{DEPTH}": found(DEPTH),

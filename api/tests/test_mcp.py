@@ -28,7 +28,7 @@ def embedder(monkeypatch):
     async def embed(_text):
         return [0.0] * 1024
 
-    monkeypatch.setattr(mcp_route, "get_text_embedding", embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", embed)
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def no_paid_calls(monkeypatch):
     async def embed(_text):
         raise AssertionError("the embedding service was called on a refused request")
 
-    monkeypatch.setattr(mcp_route, "get_text_embedding", embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", embed)
 
 
 def auth(token: str) -> dict:

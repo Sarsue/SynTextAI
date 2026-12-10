@@ -6,8 +6,14 @@ import logging
 from typing import Optional, Dict, Any, Type
 
 # Use absolute imports instead of relative imports
-from api.processors.base_processor import FileProcessor
-from api.processors.docling_processor import DoclingProcessor
+from api.ingestion.base_processor import FileProcessor
+from api.ingestion.docling_processor import DoclingProcessor
+from api.ingestion.spreadsheet import SpreadsheetProcessor
+
+DOCUMENT_EXTENSIONS = ("pdf", "docx", "md", "txt")
+SPREADSHEET_EXTENSIONS = ("xlsx", "csv")
+# api/ingestion/__init__.py repeats this list; test_spreadsheet checks they agree.
+SUPPORTED_EXTENSIONS = DOCUMENT_EXTENSIONS + SPREADSHEET_EXTENSIONS
 from api.repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)
@@ -45,10 +51,10 @@ class FileProcessingFactory:
             logger.error(f"Error extracting extension from filename '{filename}': {e}")
             return None
         
-        # Map file extensions to processor types
-        # Every format we accept is read by Docling (docling_processor.py).
-        # Anything else has no reader and is refused at upload.
-        processor_map = {ext: DoclingProcessor for ext in ("pdf", "docx", "md", "txt")}
+        # Documents through Docling (docling_processor.py), tables through
+        # spreadsheet.py. Anything else has no reader and is refused at upload.
+        processor_map = {ext: DoclingProcessor for ext in DOCUMENT_EXTENSIONS}
+        processor_map.update({ext: SpreadsheetProcessor for ext in SPREADSHEET_EXTENSIONS})
 
         processor_class = processor_map.get(ext)
         

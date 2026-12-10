@@ -75,8 +75,12 @@ const InputArea: React.FC<InputAreaProps> = ({
         'text/plain',
         'text/markdown',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'text/csv',
     ];
-    const SUPPORTED_EXT = ['pdf', 'docx', 'txt', 'md'];
+    // Kept in step with api/ingestion SUPPORTED_EXTENSIONS: a type with no
+    // reader on the server would upload and then fail.
+    const SUPPORTED_EXT = ['pdf', 'docx', 'txt', 'md', 'xlsx', 'csv'];
 
     const isFileSupported = (file: File): boolean => {
         if (SUPPORTED_MIME.includes(file.type)) return true;
@@ -288,7 +292,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                                 id="file-upload"
                                 type="file"
                                 multiple
-                                accept=".pdf,.docx,.txt,.md"
+                                accept=".pdf,.docx,.txt,.md,.xlsx,.csv"
                                 onChange={handleAttachment}
                                 disabled={isSending}
                                 aria-label={t('File upload')}

@@ -60,7 +60,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
         // them, the processors handle them, and answers cite them, so falling
         // through to "unsupported" left a document searchable and unreadable at
         // the same time.
-        if (['docx', 'doc', 'txt', 'md'].includes(extension)) return 'extracted';
+        if (['docx', 'doc', 'txt', 'md', 'xlsx', 'csv'].includes(extension)) return 'extracted';
 
         return null;
     };

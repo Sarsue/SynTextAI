@@ -16,8 +16,8 @@ import uuid
 import pytest
 import pytest_asyncio
 
-from api.processors import base_processor
-from api.processors.docling_processor import DoclingProcessor
+from api.ingestion import base_processor
+from api.ingestion.docling_processor import DoclingProcessor
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -196,7 +196,7 @@ async def test_a_document_that_chunks_to_nothing_fails_loudly(
     Extracting no text at all is a different branch, and the orchestration
     marks that one failed in `handle_processing_error`.
     """
-    from api.processors import docling_processor
+    from api.ingestion import docling_processor
     monkeypatch.setattr(
         docling_processor, "read_document",
         lambda data, filename: {"units": [], "pictures": {}, "paged": False},

@@ -1,6 +1,6 @@
 """The cached table decoder must decode exactly what the original decodes.
 
-See api/processors/tableformer_cache.py. Real tables were compared end to end
+See api/ingestion/tableformer_cache.py. Real tables were compared end to end
 on 2026-12-05 (the engineering overview has the numbers); these tests guard the
 two things that can silently break later: the arithmetic, and a
 docling-ibm-models upgrade changing the code the patch replaces.
@@ -12,7 +12,7 @@ transformer_rs = pytest.importorskip(
     "docling_ibm_models.tableformer.models.table04_rs.transformer_rs"
 )
 
-from api.processors import tableformer_cache as tc  # noqa: E402
+from api.ingestion import tableformer_cache as tc  # noqa: E402
 
 
 def test_the_installed_decoder_is_the_one_the_patch_was_written_for():

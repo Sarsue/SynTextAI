@@ -93,7 +93,7 @@ RUN --mount=type=cache,target=/var/cache/apt \
     libssl-dev \
     libffi-dev \
     tesseract-ocr \
-    # Scanned Vietnamese pages (route tesseract:vie in api/core/languages.py):
+    # Scanned Vietnamese pages (route tesseract:vie in api/language/languages.py):
     # 0.95-0.99 of the characters, where RapidOCR's default read 0.78-0.90.
     # tesseract-ocr brings eng and osd, the script detection that picks a
     # scan's reader.
@@ -121,7 +121,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Docling's models (page layout, table structure), the embedding model's tokenizer and RapidOCR's
 # models, baked into the image so the worker never downloads anything at ingest
 # time and runs offline. RapidOCR twice: Docling's copy under the artifacts
-# path, one recognizer per OCR route (api/core/languages.all_ocr_routes, ch
+# path, one recognizer per OCR route (api/language/languages.all_ocr_routes, ch
 # being the default; test_language_coverage checks this list against them),
 # and rapidocr's own package-dir copy for figure-page OCR and a scan's first
 # reading (docling_processor._ocr_engine).

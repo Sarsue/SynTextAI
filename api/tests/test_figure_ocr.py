@@ -14,7 +14,7 @@ import io
 
 from PIL import Image, ImageDraw, ImageFont
 
-from api.processors.docling_processor import _figure_text, _ocr_lines, _split_lines
+from api.ingestion.docling_processor import _figure_text, _ocr_lines, _split_lines
 
 
 def _box(x, y, w=40, h=10):

@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import mimetypes
 import os
 import re
 import subprocess
@@ -52,11 +53,11 @@ RESULTS_DIR = HERE / "results"
 # ending "#page=12". Read the link, because the visible text is what a person
 # checks and the fragment is where the link actually lands. They should agree;
 # if they ever stop agreeing, that is itself worth failing on.
-CITATION_RE = re.compile(r"\[([^\]]*?\.(?:pdf|docx|txt|md))\s*\(Page\s+(\d+)\)\]\(([^)]+)\)", re.I)
+CITATION_RE = re.compile(r"\[([^\]]*?\.(?:pdf|docx|txt|md|xlsx|csv))\s*\(Page\s+(\d+)\)\]\(([^)]+)\)", re.I)
 # Same thing without the markdown wrapper, for answers that inline the label.
 # No spaces in the filename class: with them, "see report.pdf (Page 9)" parsed
 # the file as "see report.pdf" and every citation silently failed to match.
-BARE_RE = re.compile(r"([\w\-.]+\.(?:pdf|docx|txt|md))\s*\(Page\s+(\d+)\)", re.I)
+BARE_RE = re.compile(r"([\w\-.]+\.(?:pdf|docx|txt|md|xlsx|csv))\s*\(Page\s+(\d+)\)", re.I)
 
 # Phrases that mean "the documents do not answer this". Deliberately about
 # absence of grounding, not politeness: "I'm not sure" while still asserting a
@@ -216,7 +217,7 @@ class Client:
                 f"{self.base}/api/v1/files",
                 headers=self.headers,
                 params={"workspace_id": self.workspace_id},
-                files={"files": (path.name, fh, "application/pdf")},
+                files={"files": (path.name, fh, mimetypes.guess_type(path.name)[0] or "application/octet-stream")},
                 timeout=300,
             )
         if r.status_code == 409:
@@ -437,7 +438,7 @@ def main() -> int:
         ),
     )
     ap.add_argument("--workspace", type=int, required=True)
-    ap.add_argument("--corpus", type=Path, help="directory of PDFs to upload first")
+    ap.add_argument("--corpus", type=Path, help="directory of documents to upload first")
     ap.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
     ap.add_argument("--label", default="run", help="name for this run, e.g. baseline")
     ap.add_argument("--only", type=int, nargs="*", help="run only these question ids")
@@ -471,9 +472,11 @@ def main() -> int:
 
     if args.corpus:
         print(f"uploading corpus from {args.corpus}")
-        for pdf in sorted(args.corpus.glob("*.pdf")):
-            print(f"  {pdf.name}")
-            client.upload(pdf)
+        # Every type a reader exists for (api/ingestion SUPPORTED_EXTENSIONS).
+        for doc in sorted(p for p in args.corpus.iterdir()
+                          if p.suffix.lower().lstrip(".") in ("pdf", "docx", "md", "txt", "xlsx", "csv")):
+            print(f"  {doc.name}")
+            client.upload(doc)
         print("waiting for ingestion")
         if not client.wait_until_processed():
             print("corpus is not fully ingested; scores would be meaningless")

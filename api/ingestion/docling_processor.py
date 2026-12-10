@@ -60,7 +60,7 @@ from docling_core.types.doc import DoclingDocument, PictureItem
 import pypdfium2  # Docling's own PDF dependency; used here only to count pages
 from transformers import AutoTokenizer
 
-from api.core.languages import (
+from api.language.languages import (
     DEFAULT_OCR_ROUTE,
     detect_language,
     detect_language_scored,
@@ -68,8 +68,8 @@ from api.core.languages import (
     ocr_route_for_script,
 )
 from api.core.utils import store_document_bytes
-from api.processors import tableformer_cache
-from api.processors.base_processor import FileProcessor
+from api.ingestion import tableformer_cache
+from api.ingestion.base_processor import FileProcessor
 from api.repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,7 @@ RAPIDOCR_PARAMS: Dict[str, Any] = {"Det.limit_type": "max", "Det.limit_side_len"
 
 
 def _ocr_options(route: str):
-    """Docling's OCR settings for a route from core/languages.ocr_route.
+    """Docling's OCR settings for a route from language/languages.ocr_route.
 
     rapidocr:<code> is RapidOCR (Apache-2.0) on onnxruntime with PP-OCR's
     recognizer for <code>; "default" is PP-OCRv6's multilingual model (about

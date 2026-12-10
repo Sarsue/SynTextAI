@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from api.agents import chat_models
 from api.agents.models import WORKER_MODEL, WORKER_SEARCH_EFFORT, WORKER_SEARCH_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
-from api.core.languages import language_name
+from api.language.languages import language_name
 from api.agents.tools import Scope, _listing, document_tools, found_passages, passage_id, searches_made
 from api.rag.chunk_selector import SmartChunkSelector
 from api.services.answer_composer import Draft
@@ -70,7 +70,7 @@ class Passages(BaseModel):
 def _prompt(file_name: str, file_id: int, document_language: Optional[str] = None) -> str:
     name = language_name(document_language)
     # The question may be in another language; the document's words are what
-    # exact-word search matches. See tools.language_note.
+    # exact-word search matches. See api/language/search.py.
     phrase = (
         f"Phrase queries the way the document would say it, in {name}, the language it is written in, whatever language the question is in."
         if name else "Phrase queries the way the document would say it."

@@ -90,7 +90,7 @@ at, which can be one you run yourself.
 | --- | --- |
 | `api/search/` | Search, behind the `SearchIndex` interface. `base.py` is the contract every engine keeps; `postgres.py` is the engine. |
 | `api/agents/` | The answer graph: coordinator, document workers, writer, verifier. |
-| `api/processors/` | Document reading (`docling_processor.py`). |
+| `api/ingestion/` | Document reading (`docling_processor.py`). |
 | `api/workers/worker.py` | The background job worker for reading documents and answering. |
 | `api/routes/` | The HTTP API, including `mcp.py` and `oauth.py` for the assistant connector. |
 | `api/services/llm_service.py` | Every model call. |

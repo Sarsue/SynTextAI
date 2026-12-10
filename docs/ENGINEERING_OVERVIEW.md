@@ -14,7 +14,7 @@ it. Small businesses with document-heavy work; taking payments since 2026-08-03.
 
 FastAPI, async SQLAlchemy, PostgreSQL + pgvector, Alembic. LangGraph and
 LangChain agents. React + TypeScript (Vite). Local email+password sign-in: argon2 hashes (core/passwords), server-side sessions in an httpOnly cookie (core/sessions, routes/auth.py); no Firebase. Models on
-DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads. Documents on local disk by default (STORAGE_BACKEND, core/storage_backends.py), S3-compatible optional; the viewer opens one through a short-lived signed link, local ones via /files/raw. Docker Compose, Redis.
+DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads; openpyxl and csv read spreadsheets. Documents on local disk by default (STORAGE_BACKEND, core/storage_backends.py), S3-compatible optional; the viewer opens one through a short-lived signed link, local ones via /files/raw. Docker Compose, Redis.
 
 ## How an answer is made
 
@@ -132,7 +132,7 @@ and EasyOCR/RapidOCR; never deployed). Production Docling options throughout.
   49x17 grids) when it hits its 1,024-step decode limit, keeping each table as
   one cell of text.
 
-**Table decoding speed** (2026-12-06, `api/processors/tableformer_cache.py`).
+**Table decoding speed** (2026-12-06, `api/ingestion/tableformer_cache.py`).
 TableFormer writes a table's structure one token at a time, and at every step
 its decoder re-projected the whole sequence so far and the whole page image
 for attention: a table of n tokens cost about n². A page of IRS Pub 17 tax
@@ -152,9 +152,23 @@ against (digest check, test).
 
 ## Where things live
 
+Five modules (2026-12-09), each with one entry point in its `__init__.py`:
+**ingestion** `api/ingestion` (`reader_for`, `SUPPORTED_EXTENSIONS`), **language**
+`api/language` (`detect_language`, `answer_language_instruction`, `language_note`),
+**query** `api/query` (`retrieve`) plus `api/agents`, **operations**
+`api/operations` (`report_event`, `stage`), and the **device gateway**, which
+has no folder until the desktop app. `api/search/` stays where it is.
+
+**Spreadsheets** (`api/ingestion/spreadsheet.py`, 2026-12-09): .xlsx and .csv.
+Each row becomes "Row N: Header: value; ..." under its sheet name and columns,
+so a row reads alone in a chunk. A sheet is a page: a citation says "Page 2"
+for the second sheet. Measured on a 2-sheet leave workbook and a 60-row invoice
+CSV, 7 questions, 3 passes: 20 of 21 right and cited, the refusal held every
+pass, French worked; the miss was a right but uncited answer.
+
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
 `postgres.py` the engine); `api/agents/` the answer graph; `api/services/llm_service.py` every model call
-and the cost ledger; `api/processors/docling_processor.py` ingestion
+and the cost ledger; `api/ingestion/docling_processor.py` ingestion
 (Docling + HybridChunker for PDF, DOCX, Markdown, text); `api/workers/worker.py` the ingest and answer job worker;
 `api/routes/` the HTTP API, with `mcp.py` and `oauth.py` for the Claude
 connector; `api/evals/` measurement; `frontend/src/` the web app.
@@ -314,7 +328,7 @@ Language** (`users.answer_language`, migration `20261202_user_answer_language`,
 language as the question". The server reads it for every question
 (`routes/messages.py`) and for Write (`routes/drafts.py`); the client no longer
 sends a language, and a `language` field from an older client is ignored. The
-prompt sentence comes from `core/answer_language.py`. Settings used to have a
+prompt sentence comes from `language/answer_language.py`. Settings used to have a
 Language menu until the Vite rebuild (`bf5f1cf`) dropped it, after which every
 question was sent as "english" and every answer came back in English.
 
@@ -331,7 +345,7 @@ read it: the route took it, the worker passed it on, the reader ignored it.
 That chain is gone. After a document's text is stored, ingest reads the first
 20,000 characters of it back (segments, page order, so every reader is covered
 the same way) and records the ISO 639-1 code in `files.language`
-(`file_repo.detect_and_store_language`, `core/languages.detect_language`).
+(`file_repo.detect_and_store_language`, `language/languages.detect_language`).
 NULL means too little prose to tell (a scan with no text, a parts sheet), not
 English. A failure to detect logs and never fails the document. The upload
 response carries `language`. Documents ingested before this have NULL until
@@ -357,7 +371,7 @@ indexed with Postgres's English rules (`chunks.tsv` generated from
 `to_tsvector('english', …)`), and every question parsed with them, so a French
 page was stemmed as English and a French question about it could not meet it.
 Now each chunk carries `ts_config`, the Postgres config for its document's
-detected language (`core/languages.postgres_config`: the registry's route, the
+detected language (`language/languages.postgres_config`: the registry's route, the
 same-named built-in for other languages Postgres knows, `simple` for the rest,
 `english` while undetected), and `tsv` is generated from it, so setting
 `ts_config` reindexes the chunk. Detection at ingest sets it; migration
@@ -460,7 +474,7 @@ character F1 / share of numbers back):
 **Scan OCR chosen per document** (2026-12-05, built from the table above).
 Docling's OCR was Tesseract with English only, for every document. Now
 `docling_processor._ocr_route` picks a reader per PDF from
-`core/languages.ocr_route`, and Docling runs it (`RapidOcrOptions` or
+`language/languages.ocr_route`, and Docling runs it (`RapidOcrOptions` or
 `TesseractCliOcrOptions`, one cached converter for the last route used):
 
 - Text layer present: the document's detected language picks the route, so a
@@ -529,7 +543,7 @@ benchmark end to end.
 supported only when every row covers it. ✓ measured or shipped, ~ claimed by
 the package but not measured here, ✗ missing.
 
-The code holds the same facts in `api/core/languages.py`: one entry per
+The code holds the same facts in `api/language/languages.py`: one entry per
 language, each component's route (e.g. `postgres:french`, `rapidocr:cyrillic`)
 and the evidence. `SUPPORTED` is English only; `TARGET` is en fr es pt de it nl
 zh ru vi. `api/tests/test_language_coverage.py` fails the build when a
@@ -537,7 +551,7 @@ zh ru vi. `api/tests/test_language_coverage.py` fails the build when a
 `multilingual_benchmark.yaml`, when a route names a Postgres config or RapidOCR
 language the installed versions lack, or when a ready Tesseract route's
 language pack is not in the image. Checked 2026-12-05: adding German to
-`SUPPORTED` fails two tests. `python -m api.core.languages` prints the table.
+`SUPPORTED` fails two tests. `python -m api.language.languages` prints the table.
 The benchmark asks questions in all ten target languages (44 questions);
 Portuguese, German, Italian and Dutch use the GDPR from EUR-Lex, one PDF per
 language with identical pagination, and there is deliberately no English GDPR
@@ -688,6 +702,13 @@ job queue, Redis for live updates and rate limits, migrations), then a SQLite
 engine measured with `search_parity.py` against Postgres before any desktop app.
 Per-document language for exact-word search belongs inside each engine.
 
+**One retrieve step** (2026-12-09, `api/query/retrieval.py`). Every caller (the
+search tool, the search page, the Claude connector, Write, the backup answer
+path) calls `retrieve(store, ...)`: embed, hybrid search, optional rerank. If
+the embedding call fails, the search runs keyword-only (`query_embedding=None`
+empties the vector arm) and logs `retrieve.keyword_only`, instead of failing.
+Reranking runs only when `RERANK_URL` is set, and is off (see Decisions).
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and
@@ -766,6 +787,10 @@ modules are done. Turn it back on with the command above.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
 - Rejected after measuring: cross-encoder reranking, contextual retrieval, a
   per-document cap on search results.
+- Reranking again, 2026-12-09, Qwen3-Reranker on DeepInfra over the top 20.
+  Right page in the top 5: off 80/98, 0.6B 80, 4B 84. Full answers, 3 passes,
+  off vs 4B: multilingual 37.7 vs 38.3 of 51, HVAC 16.0 vs 15.3 of 20, SMB 16.0
+  vs 16.3 of 27, all inside run-to-run noise. Left off; the hook stays.
 - Ingestion is Docling's, not ours (Osas, 2026-11-23). TableFormer ACCURATE
   (2.7GB peak, 4GB worker) scores HVAC 14-15 of 20, up from FAST's 12; FAST
   scrambled the Trane and Carrier tables (Q5-8). SMB 13-14 of 27, unchanged (no

@@ -895,7 +895,7 @@ class AsyncFileRepository(AsyncBaseRepository):
         Setting chunks.ts_config makes Postgres regenerate each chunk's tsv,
         the exact-word index keyword search matches against.
         """
-        from ..core.languages import DETECT_SAMPLE_CHARS, detect_language, postgres_config
+        from ..language.languages import DETECT_SAMPLE_CHARS, detect_language, postgres_config
 
         async with self.get_async_session() as session:
             rows = await session.execute(
