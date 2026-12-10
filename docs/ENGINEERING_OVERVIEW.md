@@ -219,7 +219,21 @@ just Osas's own install. The people running an install are not technical, so
 everything after `docker compose up` happens in the app: no config flags, no
 operator script.
 
-- **The owner comes from `.env`** (decided 2026-12-02). `OWNER_EMAIL`,
+- **One command, then a setup page** (Osas, 2026-12-09: "we can have defaults
+  and get them running with docker command"). `./start.sh` creates an empty
+  `.env` if there is none, pulls `ghcr.io/sarsue/syntextai` (published by
+  `.github/workflows/image.yml` on `master`, built with no secrets), starts
+  `docker-compose.selfhost.yml`, waits for `/health` and prints a setup link.
+  Every compose setting has a default. `core/install.py` generates
+  `INTERNAL_API_SECRET` into `instance_settings` on first start, and a setup
+  code while setup is open; app and worker both call `install.apply()` at
+  startup. `/setup?code=` (`Setup.tsx`, `routes/setup.py`) creates the company
+  and owner (password chosen there, so no forced change) and takes the model
+  key, checked with one embedding call before it is saved; the worker reads it
+  before its next job when it has none. The code is what keeps a stranger who
+  reaches a fresh server first from claiming it, the reason the `.env` route
+  below existed. Anything in `.env` still wins; production runs that way.
+- **The owner can come from `.env`** (decided 2026-12-02). `OWNER_EMAIL`,
   `OWNER_PASSWORD` and `COMPANY_NAME` are read on the first start
   (`create_owner_from_env` in `routes/auth.py`, called from the app's startup)
   and become the owner account and the company. `instance_settings` (one row,
