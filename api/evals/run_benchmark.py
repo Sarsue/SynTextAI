@@ -52,11 +52,11 @@ RESULTS_DIR = HERE / "results"
 # ending "#page=12". Read the link, because the visible text is what a person
 # checks and the fragment is where the link actually lands. They should agree;
 # if they ever stop agreeing, that is itself worth failing on.
-CITATION_RE = re.compile(r"\[([^\]]*?\.(?:pdf|docx|txt|md))\s*\(Page\s+(\d+)\)\]\(([^)]+)\)", re.I)
+CITATION_RE = re.compile(r"\[([^\]]*?\.(?:pdf|docx|txt|md|xlsx|csv))\s*\(Page\s+(\d+)\)\]\(([^)]+)\)", re.I)
 # Same thing without the markdown wrapper, for answers that inline the label.
 # No spaces in the filename class: with them, "see report.pdf (Page 9)" parsed
 # the file as "see report.pdf" and every citation silently failed to match.
-BARE_RE = re.compile(r"([\w\-.]+\.(?:pdf|docx|txt|md))\s*\(Page\s+(\d+)\)", re.I)
+BARE_RE = re.compile(r"([\w\-.]+\.(?:pdf|docx|txt|md|xlsx|csv))\s*\(Page\s+(\d+)\)", re.I)
 
 # Phrases that mean "the documents do not answer this". Deliberately about
 # absence of grounding, not politeness: "I'm not sure" while still asserting a

@@ -200,7 +200,7 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                       ORDER BY c.embedding <=> q.embedding
                       LIMIT :candidates""" if use_vector else """
                       -- No query vector (the embedder is down): keywords and
-                      -- identifying tokens only. See api/query/retrieve.py.
+                      -- identifying tokens only. See api/query/retrieval.py.
                       SELECT NULL::int AS chunk_id, NULL::bigint AS rank WHERE false""") + """
                     ),
                     -- The identifying tokens, given a vote of their own.

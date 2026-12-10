@@ -135,7 +135,7 @@ def agents(monkeypatch):
     async def fake_embed(text):
         return [0.0]
 
-    monkeypatch.setattr("api.agents.tools.get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     return scripts
 
 
@@ -381,7 +381,7 @@ async def test_a_turn_with_no_tool_call_is_asked_again(monkeypatch, stub_models)
     async def fake_embed(text):
         return [0.0]
 
-    monkeypatch.setattr("api.agents.tools.get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     composer = FakeComposer()
     out = await _ask(FakeStore(), composer)
     assert out["plan"] == "answer" and composer.seen == [[1]]
@@ -430,7 +430,7 @@ async def test_when_the_search_budget_is_spent_only_the_decision_is_left(monkeyp
     async def fake_embed(text):
         return [0.0]
 
-    monkeypatch.setattr("api.agents.tools.get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     store, composer = FakeStore(), FakeComposer()
     out = await _ask(store, composer)
     assert out["plan"] == "answer" and composer.seen == [[1]]
@@ -538,7 +538,7 @@ async def test_a_failure_inside_a_worker_reaches_the_answer_step():
     async def fake_embed(text):
         return [0.0]
 
-    import api.agents.tools as tools
+    import api.query.retrieval as tools
     real = tools.get_text_embedding
     tools.get_text_embedding = fake_embed
     try:

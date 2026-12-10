@@ -65,11 +65,11 @@ async def test_a_database_error_during_search_is_raised_not_returned_as_empty(st
 
     workspace = await tenant.workspace("Docs")
     with pytest.raises(SearchUnavailable):
-        # An empty vector is rejected when Postgres reads the query, rows or
-        # no rows. (A wrong-length one is not: in an empty workspace nothing
-        # is ever compared, so nothing fails.)
+        # pgvector rejects NaN when Postgres reads the query, rows or no rows.
+        # (An empty vector no longer fails: it means keyword-only search. A
+        # wrong-length one is not compared in an empty workspace.)
         await store.search_index.search(
-            user_id=tenant.owner, query="anything", query_embedding=[],
+            user_id=tenant.owner, query="anything", query_embedding=[float("nan")],
             workspace_id=workspace, top_k=5,
         )
 
@@ -79,7 +79,8 @@ def test_agents_are_told_each_documents_language():
     # searched as typed (2026-12-06); the agents can only search in the
     # document's language if they are told what it is.
     from api.agents.document_worker import _prompt
-    from api.agents.tools import _document_line, language_note
+    from api.agents.tools import _document_line
+    from api.language import language_note
 
     docs = [
         {"id": 1, "file_name": "gst.pdf", "language": "fr"},

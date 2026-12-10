@@ -11,6 +11,6 @@ operations; Osas, 2026-12-08). Entry points:
 A new embedding model, reranker or search engine is a change inside this
 module, not in its callers.
 """
-from api.query.retrieve import retrieve
+from api.query.retrieval import retrieve
 
 __all__ = ["retrieve"]

@@ -8,7 +8,8 @@ import time
 from api.core.timing import emit, stage
 from api.core.utils import download_document, delete_document, delete_workspace_objects
 from api.repositories.repository_manager import RepositoryManager
-from api.services.llm_service import cost_ledger, cost_summary, get_text_embeddings_in_batches, get_text_embedding
+from api.query.retrieval import retrieve
+from api.services.llm_service import cost_ledger, cost_summary, get_text_embeddings_in_batches
 from api.services.answer_composer import AnswerComposer
 from api.core.websocket_manager import websocket_manager
 from dotenv import load_dotenv
@@ -302,16 +303,15 @@ async def run_query_pipeline(
         )
         with stage("query", user_id=user_id, workspace_id=workspace_id, mode="fallback") as ctx, \
                 cost_ledger() as ledger:
-            query_embedding = await get_text_embedding(message)
             # Same workspace-first scoping as the agent path, so the fallback
             # does not silently return nothing for invited staff.
             accessible_ids = None
             if workspace_id is None:
                 accessible_ids = await store.workspace_repo.accessible_workspace_ids(user_id)
-            topK_chunks = await store.search_index.search(
+            topK_chunks = await retrieve(
+                store,
                 user_id=user_id,
                 query=message,
-                query_embedding=query_embedding,
                 workspace_id=workspace_id,
                 file_id=file_id,
                 top_k=10,

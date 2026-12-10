@@ -40,7 +40,8 @@ from pydantic import BaseModel, Field
 from api.agents import chat_models
 from api.agents.models import COORDINATOR_EFFORT, COORDINATOR_MODEL
 from api.agents.progress import NO_PROGRESS, Progress
-from api.agents.tools import language_note, Scope, found_passages, research_tools, searches_made
+from api.agents.tools import Scope, found_passages, research_tools, searches_made
+from api.language import language_note
 
 logger = logging.getLogger(__name__)
 

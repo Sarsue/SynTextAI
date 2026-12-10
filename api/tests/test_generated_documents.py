@@ -30,6 +30,8 @@ def _fake_embedding(monkeypatch):
         return [0.01] * 1024
 
     monkeypatch.setattr(llm_service, "get_text_embedding", embed)
+    # Search embeds through api.query.retrieval, which imported the name.
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", embed)
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -280,7 +282,7 @@ async def test_generating_refuses_when_no_document_covers_the_request(
     monkeypatch.setattr(store.search_index, "search", no_hits)
     async def fake_embedding(text):
         return QUERY_VEC
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
 
     res = await client.as_(tenant.owner).post(
         "/api/v1/drafts/generate",
@@ -297,7 +299,7 @@ async def test_a_generated_draft_is_saved_but_not_retrievable(
         return QUERY_VEC
     async def fake_generate(prompt, max_tokens=None, reasoning_effort=None):
         return "# Fire Safety\n\nExtinguishers are checked every 77 months."
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(
@@ -506,7 +508,7 @@ async def test_the_title_comes_from_the_document_not_the_request(
         return QUERY_VEC
     async def fake_generate(prompt, max_tokens=None, reasoning_effort=None):
         return "# Hand Hygiene Quick Reference\n\n## When to wash\n\nWhen visibly soiled."
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(
@@ -791,7 +793,7 @@ async def test_the_conversation_reaches_the_prompt_when_asked_for(
         seen["prompt"] = prompt
         return "# SOP\n\nSomething."
 
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(
@@ -825,7 +827,7 @@ async def test_the_conversation_is_left_out_unless_asked_for(
         seen["prompt"] = prompt
         return "# SOP\n\nSomething."
 
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(
@@ -862,7 +864,7 @@ async def test_a_conversation_from_another_workspace_is_not_read(
         seen["prompt"] = prompt
         return "# SOP\n\nSomething."
 
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(
@@ -909,7 +911,7 @@ async def test_the_budget_actually_reaches_the_model(
         seen["reasoning_effort"] = reasoning_effort
         return "# SOP\n\nSomething."
 
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(
@@ -947,7 +949,7 @@ async def test_everyone_in_the_workspace_is_told_when_a_document_changes(
     async def fake_generate(prompt, max_tokens=None, reasoning_effort=None):
         return "# SOP\n\nSomething."
 
-    monkeypatch.setattr(drafts_route, "get_text_embedding", fake_embedding, raising=False)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
     monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
 
     res = await client.as_(tenant.owner).post(

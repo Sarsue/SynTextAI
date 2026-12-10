@@ -27,7 +27,7 @@ WHAT EVERY ENGINE MUST GUARANTEE
 - A document that has been replaced (files.superseded_by_id set) does not
   answer, unless the search names that document explicitly.
 - query_embedding may be None or empty: search by keywords and identifying
-  tokens alone. api/query/retrieve.py passes None when the embedder is down.
+  tokens alone. api/query/retrieval.py passes None when the embedder is down.
 - Failure raises SearchUnavailable. An empty list means "nothing matched", and
   the answer path tells the customer their documents do not cover the question,
   so a failed search must never return [].

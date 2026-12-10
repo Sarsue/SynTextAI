@@ -32,6 +32,7 @@ from ..core.websocket_manager import websocket_manager
 from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
 from ..services.document_export import markdown_to_docx, markdown_to_pdf, safe_filename
+from ..query.retrieval import retrieve
 from ..services.llm_service import gradient_chat
 
 logger = logging.getLogger(__name__)
@@ -147,20 +148,11 @@ async def generate_draft(
     )
     await assert_can_create_doc(store, user_id, workspace_id=body.workspace_id)
 
-    from ..services.llm_service import get_text_embedding
-
-    embedding = await get_text_embedding(body.prompt)
-    if not embedding:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not read the request. Try again.",
-        )
-
     try:
-        passages = await store.search_index.search(
+        passages = await retrieve(
+            store,
             user_id=user_id,
             query=body.prompt,
-            query_embedding=embedding,
             workspace_id=body.workspace_id,
             top_k=DRAFT_TOP_K,
         )

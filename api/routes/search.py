@@ -58,7 +58,7 @@ from ..core.permissions import Capability, refusal
 from ..core.rate_limit import limiter, CHAT_RATE_LIMIT
 from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
-from ..services.llm_service import get_text_embedding
+from ..query.retrieval import retrieve
 
 import logging
 
@@ -209,12 +209,11 @@ async def search_documents(
     # our logs.
     logger.info("search len=%s workspace=%s", len(query), workspace_id)
 
-    query_embedding = await get_text_embedding(query)
     try:
-        chunks = await store.search_index.search(
+        chunks = await retrieve(
+            store,
             user_id=user_id,
             query=query,
-            query_embedding=query_embedding,
             workspace_id=workspace_id,
             file_id=file_id,
             top_k=RETRIEVE_CHUNKS,

@@ -70,7 +70,7 @@ class Passages(BaseModel):
 def _prompt(file_name: str, file_id: int, document_language: Optional[str] = None) -> str:
     name = language_name(document_language)
     # The question may be in another language; the document's words are what
-    # exact-word search matches. See tools.language_note.
+    # exact-word search matches. See api/language/search.py.
     phrase = (
         f"Phrase queries the way the document would say it, in {name}, the language it is written in, whatever language the question is in."
         if name else "Phrase queries the way the document would say it."

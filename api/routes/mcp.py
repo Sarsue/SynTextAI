@@ -48,7 +48,7 @@ from ..core.rate_limit import limiter, CHAT_RATE_LIMIT
 from ..core.urls import public_app_url
 from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
-from ..services.llm_service import get_text_embedding
+from ..query.retrieval import retrieve
 
 logger = logging.getLogger(__name__)
 
@@ -239,12 +239,11 @@ async def _search_knowledge(
     # customer would not want in our logs.
     logger.info("mcp search len=%s workspaces=%s", len(query), len(reachable))
 
-    embedding = await get_text_embedding(query)
     try:
-        chunks = await store.search_index.search(
+        chunks = await retrieve(
+            store,
             user_id=principal.user_id,
             query=query,
-            query_embedding=embedding,
             top_k=RETRIEVE_CHUNKS,
             accessible_workspace_ids=reachable,
         )

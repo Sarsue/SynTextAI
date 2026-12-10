@@ -37,7 +37,7 @@ def no_paid_calls(monkeypatch):
     async def embed(_text):
         raise AssertionError("the embedding service was called on a refused request")
 
-    monkeypatch.setattr(search_route, "get_text_embedding", embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", embed)
 
 
 async def test_a_stranger_cannot_search_another_tenants_workspace(
@@ -104,7 +104,7 @@ async def test_somebody_with_no_workspaces_gets_nothing_rather_than_an_error(
     async def fake_search(**kwargs):
         return []
 
-    monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(tenant.owner).get("/api/v1/search?q=anything")
@@ -125,7 +125,7 @@ async def test_a_search_that_could_not_run_says_so(
     async def broken_search(**kwargs):
         raise SearchUnavailable("connection reset")
 
-    monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     monkeypatch.setattr(store.search_index, "search", broken_search)
 
     response = await client.as_(tenant.owner).get("/api/v1/search?q=anything")
@@ -156,7 +156,7 @@ async def test_chunks_are_grouped_into_the_pages_a_person_opens(
              "content": "a passage on page nine", "hybrid_score": 0.7},
         ]
 
-    monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(tenant.owner).get(
@@ -191,7 +191,7 @@ async def test_the_score_never_reaches_the_browser(store, tenant, client, paying
         return [{"file_id": 1, "file_name": "policy.pdf", "page_number": 2,
                  "content": "text", "hybrid_score": 0.87}]
 
-    monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(tenant.owner).get(
@@ -217,7 +217,7 @@ async def test_the_search_is_scoped_to_the_workspace_it_was_given(
         seen.update(kwargs)
         return []
 
-    monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     monkeypatch.setattr(store.search_index, "search", fake_search)
 
     await client.as_(tenant.owner).get(f"/api/v1/search?q=refund&workspace_id={workspace}")
@@ -269,7 +269,7 @@ async def test_a_member_of_the_workspace_is_not_refused(store, tenant, client, p
     async def fake_search(**kwargs):
         return []
 
-    monkeypatch.setattr(search_route, "get_text_embedding", fake_embed)
+    monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embed)
     monkeypatch.setattr(store.search_index, "search", fake_search)
 
     response = await client.as_(member).get(
