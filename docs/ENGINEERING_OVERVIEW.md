@@ -247,6 +247,29 @@ operator script.
   before its next job when it has none. The code is what keeps a stranger who
   reaches a fresh server first from claiming it, the reason the `.env` route
   below existed. Anything in `.env` still wins; production runs that way.
+- **A launcher to download and double-click** (Osas, 2026-12-09: "cant it be
+  an exe they run"). `launcher/` is a small Go program (about 5 MB, no
+  dependencies) doing what `start.sh` does for people who will not open a
+  terminal: check Docker (start Docker Desktop if it is installed but stopped,
+  open the download page if it is missing), warn under 6 GB of Docker memory,
+  fetch `docker-compose.selfhost.yml` from `master` into `~/Syntext`
+  (`SYNTEXT_HOME`), write `.env` on first run, pull, `up -d --no-build`, wait
+  for `/health`, run `api.core.install` and open the setup link, or the app
+  once set up. Run again, it updates; `Syntext stop` stops. The compose file is
+  fetched, not built in, so it always matches the `latest` image and a release
+  needs no new launcher. Offline with the images already present it starts
+  what it has. On a first run it moves off a busy port 3000 and writes
+  `APP_PORT` and `APP_URL`; "busy" means something answers or the port cannot
+  be bound on every address, because on macOS a bind to 127.0.0.1 succeeds
+  while Colima's or Docker Desktop's forwarder holds `*:3000` (the tests caught
+  this on a Mac with Colima). `.github/workflows/launcher.yml` builds it on a
+  macOS runner (one universal Mac file via `lipo`, zipped with `ditto` so the
+  run permission survives a browser download), Windows and Linux, and
+  publishes a release marked latest, so `releases/latest/download/<file>` links
+  stay fixed. Runs only when `launcher/` changes. Not signed: macOS and
+  Windows warn on first open; signing needs an Apple Developer ID with
+  notarization and a Windows code-signing certificate. The image is amd64
+  only, so Apple silicon Macs run it under Rosetta.
 - **The owner can come from `.env`** (decided 2026-12-02). `OWNER_EMAIL`,
   `OWNER_PASSWORD` and `COMPANY_NAME` are read on the first start
   (`create_owner_from_env` in `routes/auth.py`, called from the app's startup)

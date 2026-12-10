@@ -147,6 +147,28 @@ together.
 
 ## Deploy
 
+### Download and run
+
+1. Install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it once.
+2. Download Syntext for your computer:
+   [Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·
+   [Windows](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe) ·
+   Linux ([Intel/AMD](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz),
+   [ARM](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz))
+3. Double-click it. It downloads Syntext, starts it and opens the setup page in
+   your browser.
+
+Run it again any time to update Syntext. Run `Syntext stop` from a terminal to
+stop it. Syntext and its settings live in a `Syntext` folder in your home folder.
+
+The launcher is not signed yet, so the first open warns you:
+
+- **Mac:** if it will not open, go to System Settings, Privacy & Security, and
+  choose Open Anyway.
+- **Windows:** choose More info, then Run anyway.
+
+### From a terminal
+
 ```bash
 git clone https://github.com/Sarsue/SynTextAI.git syntext
 cd syntext
@@ -299,7 +321,7 @@ in throwaway Docker containers.
 
 ## Updating
 
-Installed with `./start.sh`: run `git pull && ./start.sh` again. It downloads
+Installed with the launcher: run it again. Installed with `./start.sh`: run `git pull && ./start.sh` again. It downloads
 the newest image and restarts; the migration step updates the database first.
 
 For a server that should keep itself up to date, building from source:

@@ -1,0 +1,76 @@
+# The Syntext launcher downloads: double-click to install, start or update.
+#
+# Builds launcher/ for Mac (one file for Intel and Apple silicon), Windows and
+# Linux, and publishes them as the latest GitHub release, so these links always
+# give the newest launcher:
+#   https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip
+#   https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe
+#   https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz
+#   https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz
+#
+# Runs only when the launcher changes: it fetches the compose file and the
+# image on every run, so a new Syntext release needs no new launcher.
+# Not signed yet: macOS and Windows warn on first open (README says what to do).
+name: Publish launcher
+
+on:
+  push:
+    branches: [master]
+    paths: [launcher/**, .github/workflows/launcher.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  launcher:
+    # macOS for lipo and ditto: one Mac file for both chips, zipped with its
+    # run permission kept, so a double-click runs it.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+
+      - name: Test
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -e
+          mkdir -p dist out
+          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w" -o "$3" .; }
+          build darwin amd64 dist/mac-amd64
+          build darwin arm64 dist/mac-arm64
+          build windows amd64 out/Syntext.exe
+          build linux amd64 dist/linux-amd64/syntext
+          build linux arm64 dist/linux-arm64/syntext
+
+          mkdir -p dist/mac
+          lipo -create -output dist/mac/Syntext dist/mac-amd64 dist/mac-arm64
+          codesign --force -s - dist/mac/Syntext
+          ditto -c -k --keepParent dist/mac/Syntext out/Syntext-mac.zip
+
+          tar -C dist/linux-amd64 -czf out/syntext-linux-amd64.tar.gz syntext
+          tar -C dist/linux-arm64 -czf out/syntext-linux-arm64.tar.gz syntext
+          (cd out && shasum -a 256 * > SHA256SUMS)
+          ls -la out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="launcher-$(git rev-parse --short HEAD)"
+          gh release create "$tag" out/* --latest \
+            --title "Syntext launcher" \
+            --notes "Double-click to install, start or update Syntext. Needs Docker Desktop. Mac: Syntext-mac.zip. Windows: Syntext.exe. Linux: the tar.gz for your machine."
