@@ -147,6 +147,14 @@ body {
     padding: 0 28px;
 }
 
+/* The OS logo on each download button, in the label's colour. */
+.home-os-icon {
+    width: 18px;
+    height: 18px;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
 /* ─── Hero ─────────────────────────────────────────────────────────────── */
 .home-hero {
     display: flex;
