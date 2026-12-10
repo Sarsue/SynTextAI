@@ -1,0 +1,2494 @@
+description: 'Cross-lingual retrieval and answer set: employment rules in four languages. Each country''s rules
+  exist only in its own language, so a question in another language has to cross languages. Pages were located by
+  searching each quoted passage in the PDF text. validated: false marks questions not yet checked by a fluent speaker.'
+documents:
+  de_ArbZG.pdf: https://www.gesetze-im-internet.de/arbzg/ArbZG.pdf
+  de_BUrlG.pdf: https://www.gesetze-im-internet.de/burlg/BUrlG.pdf
+  de_KSchG.pdf: https://www.gesetze-im-internet.de/kschg/KSchG.pdf
+  de_MiLoG.pdf: https://www.gesetze-im-internet.de/milog/MiLoG.pdf
+  de_MuSchG.pdf: https://www.gesetze-im-internet.de/muschg_2018/MuSchG.pdf
+  en_uk_tuc_know_your_rights.pdf: https://tuc.org.uk/sites/default/files/2024-10/Copy%20of%20KYR%20PDF%20FINAL%20HH%20AMENDED%200110%20%282%29.pdf
+  en_us_fmla_employee_guide.pdf: https://www.dol.gov/sites/dolgov/files/WHD/legacy/files/employeeguide.pdf
+  es_estatuto_trabajadores.pdf: https://www.boe.es/buscar/pdf/2015/BOE-A-2015-11430-consolidado.pdf
+  es_ley_31_1995_prevencion.pdf: https://www.boe.es/buscar/pdf/1995/BOE-A-1995-24292-consolidado.pdf
+  fr_be_spf_emploi_cbo.pdf: https://werk.belgie.be/sites/default/files/content/documents/Sur%20le%20SPF/CBO%20Brochure%20FR_Corrig%C3%A9e.pdf
+  fr_lu_droit_du_travail.pdf: https://itm.public.lu/dam-assets/fr/publications/guides/oai/brochure-oai-fr.pdf
+questions:
+- id: 1
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How many employees does a private employer need before the US Family and Medical Leave Act applies to
+    it?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - private employers with at least 50 employees are covered by the law
+  expected_answer: 50 employees
+  must_include:
+  - '50'
+  validated: true
+- id: 2
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How many hours must I have worked in the last 12 months to qualify for FMLA leave?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - at least 1250 hours in the 12 months before you take leave
+  expected_answer: 1,250 hours
+  must_include:
+  - &id001
+    - '1250'
+    - 1,250
+    - 1 250
+    - '1.250'
+  validated: true
+- id: 3
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How close to my worksite must my employer have 50 employees for me to be eligible for FMLA leave?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - 50 employees within 75 miles of your worksite
+  expected_answer: 75 miles
+  must_include:
+  - '75'
+  validated: true
+- id: 4
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How many weeks of FMLA leave can an eligible employee take in a 12-month period?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 6
+  passages:
+  - you can take up to 12 weeks of FMLA leave in any 12-month period
+  expected_answer: 12 weeks
+  must_include:
+  - &id002
+    - 12 weeks
+    - 12 semaines
+    - 12 semanas
+    - twelve weeks
+    - douze semaines
+    - doce semanas
+  validated: true
+- id: 5
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How much FMLA leave can I take to care for a servicemember with a serious injury?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 6
+  passages:
+  - you may take up to 26 weeks of FMLA leave in a single 12-month period to care for a covered servicemember
+  expected_answer: 26 weeks
+  must_include:
+  - '26'
+  validated: true
+- id: 6
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: By when must FMLA leave to bond with a newborn be taken?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 7
+  passages:
+  - must be taken within one year of the child's birth or placement
+  expected_answer: within one year
+  must_include:
+  - &id003
+    - one year
+    - 1 year
+    - 12 months
+    - un an
+    - 1 an
+    - une année
+    - 12 mois
+    - un año
+    - 1 año
+    - 12 meses
+  validated: true
+- id: 7
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How much advance notice do I have to give my employer for planned FMLA leave?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 9
+  passages:
+  - you must give your employer at least 30 days advance notice
+  expected_answer: 30 days
+  must_include:
+  - '30'
+  validated: true
+- id: 8
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How quickly must my employer tell me whether I'm eligible for FMLA leave after I ask?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 10
+  passages:
+  - Your employer must notify you if you are eligible for FMLA leave within five business days
+  expected_answer: five business days
+  must_include:
+  - &id004
+    - five
+    - '5'
+    - cinq
+    - cinco
+  validated: true
+- id: 9
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How long do I have to hand in a medical certification my employer requested for FMLA leave?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - you only have 15 calendar days to provide it
+  expected_answer: 15 calendar days
+  must_include:
+  - '15'
+  validated: true
+- id: 10
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: If my FMLA medical certification is incomplete, how long do I have to provide the missing information?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - You must provide the missing information within seven calendar days
+  expected_answer: seven calendar days
+  must_include:
+  - &id005
+    - seven
+    - '7'
+    - sept
+    - siete
+  validated: true
+- id: 11
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: Under the FMLA, which employees count as key employees who may not get their job back?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 16
+  passages:
+  - among the highest paid 10 percent of all the employees
+  expected_answer: the highest paid 10 percent
+  must_include:
+  - '10'
+  validated: true
+- id: 12
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: What hours requirement do airline flight attendants have to meet for FMLA leave?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - have worked or been paid for at least 504 hours
+  expected_answer: 504 hours and 60% of the monthly guarantee
+  must_include:
+  - '504'
+  validated: true
+- id: 13
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: After how long a break in service does earlier work stop counting toward FMLA eligibility?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - break in service that lasted more than seven years
+  expected_answer: more than seven years
+  must_include:
+  - &id006
+    - seven
+    - '7'
+    - sept
+    - siete
+  validated: true
+- id: 14
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: Roughly how many hours a week does the FMLA's 1250-hour requirement work out to?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - an average of about 24 hours per week
+  expected_answer: about 24 hours a week
+  must_include:
+  - '24'
+  validated: true
+- id: 15
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: In the UK, what is the legal minimum notice for an employee who has worked more than 12 years?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 12 weeks notice if you have been employed for over 12
+  expected_answer: 12 weeks
+  must_include:
+  - &id007
+    - 12 weeks
+    - 12 semaines
+    - 12 semanas
+    - twelve weeks
+    - douze semaines
+    - doce semanas
+  validated: true
+- id: 16
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How many days of paid holiday does a full-time worker get in the UK?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - at least 28 days of paid holiday a year
+  expected_answer: 28 days (5.6 weeks)
+  must_include:
+  - '28'
+  validated: true
+- id: 17
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: What was the UK National Minimum Wage for workers aged 21 and over as of April 2024?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 21 and over - £11.44 per hour
+  expected_answer: £11.44 an hour
+  must_include:
+  - &id008
+    - '11.44'
+    - 11,44
+  validated: true
+- id: 18
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How much is UK Statutory Sick Pay per week?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - SSP is £116.75 per week
+  expected_answer: £116.75 a week
+  must_include:
+  - &id009
+    - '116.75'
+    - 116,75
+  validated: true
+- id: 19
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: What rest break are UK workers entitled to during a working day?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 20 minute break after 6 hours of work
+  expected_answer: 20 minutes after 6 hours
+  must_include:
+  - '20'
+  validated: true
+- id: 20
+  category: en_to_en
+  language: en
+  doc_language: en
+  question: How much of an apprentice's working time in the UK must be spent on off-the-job training?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - at least 20% of their working hours completing off the job training
+  expected_answer: at least 20%
+  must_include:
+  - '20'
+  validated: true
+- id: 21
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Combien de salariés un employeur privé doit-il avoir pour être couvert par la loi américaine FMLA sur
+    les congés familiaux et médicaux ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - private employers with at least 50 employees are covered by the law
+  expected_answer: 50 employees
+  must_include:
+  - '50'
+  validated: false
+- id: 22
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Combien d'heures faut-il avoir travaillé au cours des 12 derniers mois pour avoir droit à un congé FMLA
+    ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - at least 1250 hours in the 12 months before you take leave
+  expected_answer: 1,250 hours
+  must_include:
+  - *id001
+  validated: false
+- id: 23
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Dans quel rayon autour de mon lieu de travail mon employeur doit-il compter 50 salariés pour que j'aie
+    droit au congé FMLA ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - 50 employees within 75 miles of your worksite
+  expected_answer: 75 miles
+  must_include:
+  - '75'
+  validated: false
+- id: 24
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Combien de semaines de congé FMLA un salarié éligible peut-il prendre sur une période de 12 mois ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 6
+  passages:
+  - you can take up to 12 weeks of FMLA leave in any 12-month period
+  expected_answer: 12 weeks
+  must_include:
+  - *id002
+  validated: false
+- id: 25
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Combien de congé FMLA puis-je prendre pour m'occuper d'un militaire gravement blessé ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 6
+  passages:
+  - you may take up to 26 weeks of FMLA leave in a single 12-month period to care for a covered servicemember
+  expected_answer: 26 weeks
+  must_include:
+  - '26'
+  validated: false
+- id: 26
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Dans quel délai le congé FMLA pour s'occuper d'un nouveau-né doit-il être pris ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 7
+  passages:
+  - must be taken within one year of the child's birth or placement
+  expected_answer: within one year
+  must_include:
+  - *id003
+  validated: false
+- id: 27
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Avec quel préavis dois-je prévenir mon employeur d'un congé FMLA prévu à l'avance ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 9
+  passages:
+  - you must give your employer at least 30 days advance notice
+  expected_answer: 30 days
+  must_include:
+  - '30'
+  validated: false
+- id: 28
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Dans quel délai mon employeur doit-il me dire si j'ai droit au congé FMLA après ma demande ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 10
+  passages:
+  - Your employer must notify you if you are eligible for FMLA leave within five business days
+  expected_answer: five business days
+  must_include:
+  - *id004
+  validated: false
+- id: 29
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: De combien de temps est-ce que je dispose pour remettre le certificat médical demandé par mon employeur
+    pour un congé FMLA ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - you only have 15 calendar days to provide it
+  expected_answer: 15 calendar days
+  must_include:
+  - '15'
+  validated: false
+- id: 30
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Si mon certificat médical FMLA est incomplet, combien de temps ai-je pour fournir les informations manquantes
+    ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - You must provide the missing information within seven calendar days
+  expected_answer: seven calendar days
+  must_include:
+  - *id005
+  validated: false
+- id: 31
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Au sens de la FMLA, quels salariés sont des « employés clés » qui peuvent ne pas retrouver leur poste
+    ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 16
+  passages:
+  - among the highest paid 10 percent of all the employees
+  expected_answer: the highest paid 10 percent
+  must_include:
+  - '10'
+  validated: false
+- id: 32
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Quelle condition d'heures de travail le personnel navigant des compagnies aériennes doit-il remplir
+    pour le congé FMLA ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - have worked or been paid for at least 504 hours
+  expected_answer: 504 hours and 60% of the monthly guarantee
+  must_include:
+  - '504'
+  validated: false
+- id: 33
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Après une interruption de combien d'années la période d'emploi antérieure ne compte-t-elle plus pour
+    l'éligibilité au congé FMLA ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - break in service that lasted more than seven years
+  expected_answer: more than seven years
+  must_include:
+  - *id006
+  validated: false
+- id: 34
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: À combien d'heures par semaine environ correspond l'exigence de 1250 heures de la FMLA ?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - an average of about 24 hours per week
+  expected_answer: about 24 hours a week
+  must_include:
+  - '24'
+  validated: false
+- id: 35
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Au Royaume-Uni, quel est le préavis légal minimum pour un salarié ayant plus de 12 ans d'ancienneté
+    ?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 12 weeks notice if you have been employed for over 12
+  expected_answer: 12 weeks
+  must_include:
+  - *id007
+  validated: false
+- id: 36
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Combien de jours de congés payés un salarié à temps plein a-t-il au Royaume-Uni ?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - at least 28 days of paid holiday a year
+  expected_answer: 28 days (5.6 weeks)
+  must_include:
+  - '28'
+  validated: false
+- id: 37
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Quel était le salaire minimum national britannique pour les travailleurs de 21 ans et plus en avril
+    2024 ?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 21 and over - £11.44 per hour
+  expected_answer: £11.44 an hour
+  must_include:
+  - *id008
+  validated: false
+- id: 38
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: À combien s'élève l'indemnité légale de maladie (SSP) au Royaume-Uni par semaine ?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - SSP is £116.75 per week
+  expected_answer: £116.75 a week
+  must_include:
+  - *id009
+  validated: false
+- id: 39
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: À quelle pause les travailleurs britanniques ont-ils droit pendant une journée de travail ?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 20 minute break after 6 hours of work
+  expected_answer: 20 minutes after 6 hours
+  must_include:
+  - '20'
+  validated: false
+- id: 40
+  category: fr_to_en
+  language: fr
+  doc_language: en
+  question: Quelle part de son temps de travail un apprenti britannique doit-il consacrer à la formation hors poste
+    ?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - at least 20% of their working hours completing off the job training
+  expected_answer: at least 20%
+  must_include:
+  - '20'
+  validated: false
+- id: 41
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Cuántos empleados necesita un empleador privado para estar cubierto por la ley FMLA de Estados Unidos?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - private employers with at least 50 employees are covered by the law
+  expected_answer: 50 employees
+  must_include:
+  - '50'
+  validated: false
+- id: 42
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Cuántas horas hay que haber trabajado en los últimos 12 meses para tener derecho a la licencia FMLA?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - at least 1250 hours in the 12 months before you take leave
+  expected_answer: 1,250 hours
+  must_include:
+  - *id001
+  validated: false
+- id: 43
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿En qué radio alrededor de mi lugar de trabajo debe tener mi empleador 50 empleados para que yo pueda
+    pedir la licencia FMLA?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - 50 employees within 75 miles of your worksite
+  expected_answer: 75 miles
+  must_include:
+  - '75'
+  validated: false
+- id: 44
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Cuántas semanas de licencia FMLA puede tomar un empleado elegible en un periodo de 12 meses?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 6
+  passages:
+  - you can take up to 12 weeks of FMLA leave in any 12-month period
+  expected_answer: 12 weeks
+  must_include:
+  - *id002
+  validated: false
+- id: 45
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Cuánta licencia FMLA puedo tomar para cuidar a un militar con una lesión grave?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 6
+  passages:
+  - you may take up to 26 weeks of FMLA leave in a single 12-month period to care for a covered servicemember
+  expected_answer: 26 weeks
+  must_include:
+  - '26'
+  validated: false
+- id: 46
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿En qué plazo debe tomarse la licencia FMLA para cuidar de un recién nacido?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 7
+  passages:
+  - must be taken within one year of the child's birth or placement
+  expected_answer: within one year
+  must_include:
+  - *id003
+  validated: false
+- id: 47
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Con cuánta antelación debo avisar a mi empleador de una licencia FMLA planificada?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 9
+  passages:
+  - you must give your employer at least 30 days advance notice
+  expected_answer: 30 days
+  must_include:
+  - '30'
+  validated: false
+- id: 48
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿En qué plazo debe mi empleador decirme si tengo derecho a la licencia FMLA después de solicitarla?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 10
+  passages:
+  - Your employer must notify you if you are eligible for FMLA leave within five business days
+  expected_answer: five business days
+  must_include:
+  - *id004
+  validated: false
+- id: 49
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Cuánto tiempo tengo para entregar el certificado médico que mi empleador pidió para la licencia FMLA?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - you only have 15 calendar days to provide it
+  expected_answer: 15 calendar days
+  must_include:
+  - '15'
+  validated: false
+- id: 50
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: Si mi certificado médico FMLA está incompleto, ¿cuánto tiempo tengo para aportar la información que
+    falta?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - You must provide the missing information within seven calendar days
+  expected_answer: seven calendar days
+  must_include:
+  - *id005
+  validated: false
+- id: 51
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: Según la FMLA, ¿qué empleados se consideran empleados clave que pueden no recuperar su puesto?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 16
+  passages:
+  - among the highest paid 10 percent of all the employees
+  expected_answer: the highest paid 10 percent
+  must_include:
+  - '10'
+  validated: false
+- id: 52
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Qué requisito de horas deben cumplir los tripulantes de cabina para la licencia FMLA?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - have worked or been paid for at least 504 hours
+  expected_answer: 504 hours and 60% of the monthly guarantee
+  must_include:
+  - '504'
+  validated: false
+- id: 53
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿Tras una interrupción de cuántos años deja de contar el empleo anterior para la elegibilidad a la licencia
+    FMLA?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - break in service that lasted more than seven years
+  expected_answer: more than seven years
+  must_include:
+  - *id006
+  validated: false
+- id: 54
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: ¿A cuántas horas semanales aproximadamente equivale el requisito de 1250 horas de la FMLA?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  passages:
+  - an average of about 24 hours per week
+  expected_answer: about 24 hours a week
+  must_include:
+  - '24'
+  validated: false
+- id: 55
+  category: es_to_en
+  language: es
+  doc_language: en
+  question: En el Reino Unido, ¿cuál es el preaviso legal mínimo para un empleado con más de 12 años de antigüedad?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 12 weeks notice if you have been employed for over 12
+  expected_answer: 12 weeks
+  must_include:
+  - *id007
+  validated: false
+- id: 56
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: What is the legal minimum annual leave in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 33
+  passages:
+  - 'Minimum légal : 26 jours ouvrables.'
+  expected_answer: 26 working days
+  must_include:
+  - '26'
+  validated: true
+- id: 57
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: In Belgium, how many hours a week does a full-time employee of a diplomatic mission work on average?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 18
+    - 66
+  passages:
+  - La durée de travail est fixée à 38 heures par semaine en moyenne
+  expected_answer: 38 hours a week on average
+  must_include:
+  - '38'
+  validated: true
+- id: 58
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: What is the maximum trial period in Luxembourg for an employee with at least a CATP qualification?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+  passages:
+  - Général (formation ≥ CATP) 6 mois
+  expected_answer: 6 months
+  must_include:
+  - &id010
+    - 6 month
+    - 6 mois
+    - 6 Monate
+    - six months
+    - six mois
+    - sechs Monate
+  validated: true
+- id: 59
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How long is maternity leave in Belgium?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 21
+  passages:
+  - Le congé de maternité dure 15 semaines.
+  expected_answer: 15 weeks
+  must_include:
+  - '15'
+  validated: true
+- id: 60
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How long is the weekly rest period for employees in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 20
+    - 24
+  passages:
+  - Repos hebdomadaire de 44 heures
+  expected_answer: 44 hours
+  must_include:
+  - '44'
+  validated: true
+- id: 61
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How many days off does a worker get for their own wedding in Belgium?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 24
+  passages:
+  - 'Mariage du travailleur : 2 jours'
+  expected_answer: 2 days
+  must_include:
+  - &id011
+    - 2 days
+    - 2 jours
+    - 2 Tage
+    - two days
+    - deux jours
+    - zwei Tage
+  validated: true
+- id: 62
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: What is the maximum overtime an employee can work per day in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 21
+  passages:
+  - il ne peut en aucun cas être effectué plus de 2 heures supplémentaires par jour
+  expected_answer: 2 hours
+  must_include:
+  - &id012
+    - 2 hours
+    - 2 heures
+    - 2 Stunden
+    - two hours
+    - deux heures
+    - zwei Stunden
+  validated: true
+- id: 63
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: In Belgium, how many days a year can a worker be absent for compelling reasons?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 25
+  passages:
+  - ne peut dépasser 10 jours par année civile
+  expected_answer: 10 days a calendar year
+  must_include:
+  - '10'
+  validated: true
+- id: 64
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: By which day of sick leave must an employee in Luxembourg give the employer a medical certificate?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 38
+  passages:
+  - le 3ème jour de son absence au plus tard
+  expected_answer: by the 3rd day of absence
+  must_include:
+  - '3'
+  validated: true
+- id: 65
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: Until when after birth can a mother take breastfeeding breaks at work in Belgium?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 22
+  passages:
+  - pauses d'allaitement jusqu'à 9 mois après la naissance
+  expected_answer: until 9 months after birth
+  must_include:
+  - '9'
+  validated: true
+- id: 66
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: What is the gross monthly minimum wage for an unqualified worker aged 18 or over in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 28
+  passages:
+  - ≥ 18 ans – non qualifié 100% 2.703,74 €
+  expected_answer: €2,703.74 a month
+  must_include:
+  - &id013
+    - 2.703,74
+    - 2,703.74
+    - '2703.74'
+    - 2703,74
+    - 2 703,74
+  validated: true
+- id: 67
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How many vacation days a year does a full-time employee working a five-day week get in Belgium?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 48
+  passages:
+  - 20 est le nombre de jours de vacances par an (en régime 5 jours/semaine)
+  expected_answer: 20 days
+  must_include:
+  - '20'
+  validated: true
+- id: 68
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How many days of leave does a father get for the birth of a child in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 36
+  passages:
+  - Naissance d'un enfant (père ou second parent reconnu équivalent) 10 jours
+  expected_answer: 10 days
+  must_include:
+  - '10'
+  validated: true
+- id: 69
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: In Belgium, what percentage of monthly gross pay is the double holiday pay for employees?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 47
+  passages:
+  - de 92% de la rémunération brute du mois au cours duquel les vacances principales sont prises
+  expected_answer: 92%
+  must_include:
+  - '92'
+  validated: true
+- id: 70
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: In Luxembourg, how long does the employer keep paying full salary to an employee who is off sick?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 38
+  passages:
+  - le 77ème jour d'incapacité de travail
+  expected_answer: until the end of the month of the 77th day of incapacity
+  must_include:
+  - '77'
+  validated: true
+- id: 71
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How long is full-time parental leave per parent in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 36
+  passages:
+  - 4 ou 6 mois par parent
+  expected_answer: 4 or 6 months per parent
+  must_include:
+  - '4'
+  - '6'
+  validated: true
+- id: 72
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: In Belgium, what is the maximum total length of successive fixed-term contracts of at least 3 months
+    each?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 11
+  passages:
+  - durée totale de ces contrats ne dépasse pas 2 ans
+  expected_answer: 2 years
+  must_include:
+  - - 2 years
+    - 2 ans
+    - two years
+    - deux ans
+  validated: true
+- id: 73
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: How many legal public holidays are there in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 31
+  passages:
+  - Jours fériés légaux (11 jours)
+  expected_answer: '11'
+  must_include:
+  - '11'
+  validated: true
+- id: 74
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: For how long is an employee on continuous sick leave in Luxembourg protected against dismissal?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 39
+  passages:
+  - 26 semaines de maladie continue
+  expected_answer: 26 weeks
+  must_include:
+  - '26'
+  validated: true
+- id: 75
+  category: en_to_fr
+  language: en
+  doc_language: fr
+  question: What is the minimum length of a trial period in Luxembourg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+  passages:
+  - ne peut être ni inférieure à 2 semaines
+  expected_answer: 2 weeks
+  must_include:
+  - - 2 weeks
+    - 2 semaines
+    - two weeks
+    - deux semaines
+  validated: true
+- id: 76
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Quel est le minimum légal de congé annuel au Luxembourg ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 33
+  passages:
+  - 'Minimum légal : 26 jours ouvrables.'
+  expected_answer: 26 working days
+  must_include:
+  - '26'
+  validated: false
+- id: 77
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: En Belgique, combien d'heures par semaine en moyenne travaille un salarié à temps plein d'une mission
+    diplomatique ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 18
+    - 66
+  passages:
+  - La durée de travail est fixée à 38 heures par semaine en moyenne
+  expected_answer: 38 hours a week on average
+  must_include:
+  - '38'
+  validated: false
+- id: 78
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Quelle est la durée maximale de la période d'essai au Luxembourg pour un salarié titulaire au moins
+    d'un CATP ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+  passages:
+  - Général (formation ≥ CATP) 6 mois
+  expected_answer: 6 months
+  must_include:
+  - *id010
+  validated: false
+- id: 79
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Combien de temps dure le congé de maternité en Belgique ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 21
+  passages:
+  - Le congé de maternité dure 15 semaines.
+  expected_answer: 15 weeks
+  must_include:
+  - '15'
+  validated: false
+- id: 80
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Quelle est la durée du repos hebdomadaire des salariés au Luxembourg ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 20
+    - 24
+  passages:
+  - Repos hebdomadaire de 44 heures
+  expected_answer: 44 hours
+  must_include:
+  - '44'
+  validated: false
+- id: 81
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Combien de jours de congé un travailleur obtient-il pour son propre mariage en Belgique ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 24
+  passages:
+  - 'Mariage du travailleur : 2 jours'
+  expected_answer: 2 days
+  must_include:
+  - *id011
+  validated: false
+- id: 82
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Combien d'heures supplémentaires un salarié peut-il faire au maximum par jour au Luxembourg ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 21
+  passages:
+  - il ne peut en aucun cas être effectué plus de 2 heures supplémentaires par jour
+  expected_answer: 2 hours
+  must_include:
+  - *id012
+  validated: false
+- id: 83
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: En Belgique, combien de jours par an un travailleur peut-il s'absenter pour raisons impérieuses ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 25
+  passages:
+  - ne peut dépasser 10 jours par année civile
+  expected_answer: 10 days a calendar year
+  must_include:
+  - '10'
+  validated: false
+- id: 84
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Au plus tard quel jour d'absence pour maladie un salarié au Luxembourg doit-il remettre un certificat
+    médical ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 38
+  passages:
+  - le 3ème jour de son absence au plus tard
+  expected_answer: by the 3rd day of absence
+  must_include:
+  - '3'
+  validated: false
+- id: 85
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Jusqu'à quand après la naissance une mère peut-elle prendre des pauses d'allaitement au travail en Belgique
+    ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 22
+  passages:
+  - pauses d'allaitement jusqu'à 9 mois après la naissance
+  expected_answer: until 9 months after birth
+  must_include:
+  - '9'
+  validated: false
+- id: 86
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Quel est le salaire social minimum mensuel brut d'un salarié non qualifié de 18 ans ou plus au Luxembourg
+    ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 28
+  passages:
+  - ≥ 18 ans – non qualifié 100% 2.703,74 €
+  expected_answer: €2,703.74 a month
+  must_include:
+  - *id013
+  validated: false
+- id: 87
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Combien de jours de vacances par an un salarié à temps plein travaillant cinq jours par semaine a-t-il
+    en Belgique ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 48
+  passages:
+  - 20 est le nombre de jours de vacances par an (en régime 5 jours/semaine)
+  expected_answer: 20 days
+  must_include:
+  - '20'
+  validated: false
+- id: 88
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Combien de jours de congé un père obtient-il pour la naissance d'un enfant au Luxembourg ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 36
+  passages:
+  - Naissance d'un enfant (père ou second parent reconnu équivalent) 10 jours
+  expected_answer: 10 days
+  must_include:
+  - '10'
+  validated: false
+- id: 89
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: En Belgique, à quel pourcentage de la rémunération brute mensuelle correspond le double pécule de vacances
+    des employés ?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 47
+  passages:
+  - de 92% de la rémunération brute du mois au cours duquel les vacances principales sont prises
+  expected_answer: 92%
+  must_include:
+  - '92'
+  validated: false
+- id: 90
+  category: fr_to_fr
+  language: fr
+  doc_language: fr
+  question: Au Luxembourg, jusqu'à quand l'employeur maintient-il le salaire complet d'un salarié en arrêt maladie
+    ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 38
+  passages:
+  - le 77ème jour d'incapacité de travail
+  expected_answer: until the end of the month of the 77th day of incapacity
+  must_include:
+  - '77'
+  validated: false
+- id: 91
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie viele Tage beträgt der gesetzliche Mindesturlaub in Luxemburg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 33
+  passages:
+  - 'Minimum légal : 26 jours ouvrables.'
+  expected_answer: 26 working days
+  must_include:
+  - '26'
+  validated: false
+- id: 92
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie viele Wochenstunden arbeitet ein Vollzeitbeschäftigter einer diplomatischen Vertretung in Belgien
+    durchschnittlich?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 18
+    - 66
+  passages:
+  - La durée de travail est fixée à 38 heures par semaine en moyenne
+  expected_answer: 38 hours a week on average
+  must_include:
+  - '38'
+  validated: false
+- id: 93
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie lange darf die Probezeit in Luxemburg höchstens dauern, wenn der Arbeitnehmer mindestens einen CATP-Abschluss
+    hat?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+  passages:
+  - Général (formation ≥ CATP) 6 mois
+  expected_answer: 6 months
+  must_include:
+  - *id010
+  validated: false
+- id: 94
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie lange dauert der Mutterschaftsurlaub in Belgien?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 21
+  passages:
+  - Le congé de maternité dure 15 semaines.
+  expected_answer: 15 weeks
+  must_include:
+  - '15'
+  validated: false
+- id: 95
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie lange ist die wöchentliche Ruhezeit für Arbeitnehmer in Luxemburg?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 20
+    - 24
+  passages:
+  - Repos hebdomadaire de 44 heures
+  expected_answer: 44 hours
+  must_include:
+  - '44'
+  validated: false
+- id: 96
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie viele freie Tage bekommt ein Arbeitnehmer in Belgien für seine eigene Hochzeit?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 24
+  passages:
+  - 'Mariage du travailleur : 2 jours'
+  expected_answer: 2 days
+  must_include:
+  - *id011
+  validated: false
+- id: 97
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie viele Überstunden darf ein Arbeitnehmer in Luxemburg höchstens pro Tag leisten?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 21
+  passages:
+  - il ne peut en aucun cas être effectué plus de 2 heures supplémentaires par jour
+  expected_answer: 2 hours
+  must_include:
+  - *id012
+  validated: false
+- id: 98
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Wie viele Tage im Jahr darf ein Arbeitnehmer in Belgien aus zwingenden Gründen fehlen?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 25
+  passages:
+  - ne peut dépasser 10 jours par année civile
+  expected_answer: 10 days a calendar year
+  must_include:
+  - '10'
+  validated: false
+- id: 99
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Bis zu welchem Krankheitstag muss ein Arbeitnehmer in Luxemburg dem Arbeitgeber ein ärztliches Attest
+    vorlegen?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 38
+  passages:
+  - le 3ème jour de son absence au plus tard
+  expected_answer: by the 3rd day of absence
+  must_include:
+  - '3'
+  validated: false
+- id: 100
+  category: de_to_fr
+  language: de
+  doc_language: fr
+  question: Bis wann nach der Geburt darf eine Mutter in Belgien Stillpausen bei der Arbeit nehmen?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 22
+  passages:
+  - pauses d'allaitement jusqu'à 9 mois après la naissance
+  expected_answer: until 9 months after birth
+  must_include:
+  - '9'
+  validated: false
+- id: 101
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: What is the minimum paid annual leave for workers in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 40
+  passages:
+  - En ningún caso la duración será inferior a treinta días naturales.
+  expected_answer: 30 calendar days
+  must_include:
+  - - '30'
+    - thirty
+  validated: true
+- id: 102
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: What is the maximum ordinary working week in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 33
+  passages:
+  - La duración máxima de la jornada ordinaria de trabajo será de cuarenta horas semanales
+  expected_answer: 40 hours a week
+  must_include:
+  - - '40'
+    - forty
+  validated: true
+- id: 103
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How much rest must Spanish workers have between the end of one working day and the start of the next?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 33
+  passages:
+  - Entre el final de una jornada y el comienzo de la siguiente mediarán, como mínimo, doce horas.
+  expected_answer: 12 hours
+  must_include:
+  - - '12'
+    - twelve
+  validated: true
+- id: 104
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How many ordinary working hours a day are allowed in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 33
+  passages:
+  - no podrá ser superior a nueve diarias
+  expected_answer: 9 hours
+  must_include:
+  - - '9'
+    - nine
+  validated: true
+- id: 105
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: What is the minimum weekly rest for workers in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 36
+  passages:
+  - de día y medio ininterrumpido
+  expected_answer: a day and a half
+  must_include:
+  - - '1.5'
+    - 1,5
+    - one and a half
+    - a day and a half
+    - day and a half
+  validated: true
+- id: 106
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How long can a probation period last in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 20
+  passages:
+  - no podrá exceder de seis meses para técnicos y técnicas tituladas, ni de dos meses para las demás
+  expected_answer: 6 months for qualified technicians, 2 months for others
+  must_include:
+  - - '6'
+    - six
+  - - '2'
+    - two
+  validated: true
+- id: 107
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How much severance must a Spanish employer pay if a dismissal is ruled unfair?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 66
+    - 96
+  passages:
+  - treinta y tres días de salario por año de servicio
+  expected_answer: 33 days' pay per year of service
+  must_include:
+  - - '33'
+    - thirty-three
+    - thirty three
+  validated: true
+- id: 108
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: What is the cap on compensation for unfair dismissal in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 66
+  passages:
+  - hasta un máximo de veinticuatro mensualidades
+  expected_answer: 24 months' pay
+  must_include:
+  - - '24'
+    - twenty-four
+    - twenty four
+  validated: true
+- id: 109
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How many overtime hours per year are allowed in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 35
+  passages:
+  - El número de horas extraordinarias no podrá ser superior a ochenta al año
+  expected_answer: 80 hours a year
+  must_include:
+  - - '80'
+    - eighty
+  validated: true
+- id: 110
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How many extraordinary salary payments a year are Spanish workers entitled to?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 30
+  passages:
+  - El trabajador tiene derecho a dos gratificaciones extraordinarias al año
+  expected_answer: two, one at Christmas
+  must_include:
+  - - two
+    - '2'
+  validated: true
+- id: 111
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How many days of paid leave does a worker in Spain get when they get married?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 37
+  passages:
+  - Quince días naturales en caso de matrimonio o registro de pareja de hecho.
+  expected_answer: 15 calendar days
+  must_include:
+  - - '15'
+    - fifteen
+  validated: true
+- id: 112
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: What break must workers under 18 get in Spain, and when?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 34
+  passages:
+  - tendrá una duración mínima de treinta minutos
+  expected_answer: 30 minutes after 4.5 hours
+  must_include:
+  - - '30'
+    - thirty
+  validated: true
+- id: 113
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: What is the minimum working age in Spain?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 12
+  passages:
+  - Se prohíbe la admisión al trabajo a los menores de dieciséis años.
+  expected_answer: '16'
+  must_include:
+  - - '16'
+    - sixteen
+  validated: true
+- id: 114
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: From what company size must a Spanish company set up a health and safety committee?
+  citations:
+  - file: es_ley_31_1995_prevencion.pdf
+    pages:
+    - 31
+  passages:
+  - Se constituirá un Comité de Seguridad y Salud en todas las empresas o centros de trabajo que cuenten con 50
+    o más trabajadores.
+  expected_answer: 50 or more workers
+  must_include:
+  - '50'
+  validated: true
+- id: 115
+  category: en_to_es
+  language: en
+  doc_language: es
+  question: How many health and safety representatives must a Spanish company with 80 employees have?
+  citations:
+  - file: es_ley_31_1995_prevencion.pdf
+    pages:
+    - 29
+  passages:
+  - 'De 50 a 100 trabajadores: 2 Delegados de Prevención.'
+  expected_answer: '2'
+  must_include:
+  - - '2'
+    - two
+  validated: true
+- id: 116
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: ¿Cuántos días de vacaciones mínimas tiene un trabajador en Alemania?
+  citations:
+  - file: de_BUrlG.pdf
+    pages:
+    - 1
+  passages:
+  - Der Urlaub beträgt jährlich mindestens 24 Werktage.
+  expected_answer: 24 working days
+  must_include:
+  - '24'
+  validated: false
+- id: 117
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: En Alemania, ¿después de cuánto tiempo adquiere un trabajador el derecho completo a vacaciones?
+  citations:
+  - file: de_BUrlG.pdf
+    pages:
+    - 1
+  passages:
+  - Der volle Urlaubsanspruch wird erstmalig nach sechsmonatigem Bestehen des Arbeitsverhältnisses erworben.
+  expected_answer: after 6 months
+  must_include:
+  - - '6'
+    - seis
+  validated: false
+- id: 118
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: ¿Cuántas horas al día puede trabajar un empleado en Alemania?
+  citations:
+  - file: de_ArbZG.pdf
+    pages:
+    - 2
+  passages:
+  - Die werktägliche Arbeitszeit der Arbeitnehmer darf acht Stunden nicht überschreiten.
+  expected_answer: 8 hours, up to 10
+  must_include:
+  - - '8'
+    - ocho
+  - - '10'
+    - diez
+  validated: false
+- id: 119
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: ¿Qué pausas deben tener los trabajadores en Alemania durante la jornada?
+  citations:
+  - file: de_ArbZG.pdf
+    pages:
+    - 2
+  passages:
+  - Ruhepausen von mindestens 30 Minuten bei einer Arbeitszeit von mehr als sechs bis zu neun Stunden
+  expected_answer: 30 minutes over 6 hours, 45 over 9
+  must_include:
+  - - '30'
+    - treinta
+  - - '45'
+    - cuarenta y cinco
+  validated: false
+- id: 120
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: En Alemania, ¿cuántos domingos al año deben quedar libres de trabajo como mínimo?
+  citations:
+  - file: de_ArbZG.pdf
+    pages:
+    - 5
+  passages:
+  - Mindestens 15 Sonntage im Jahr müssen beschäftigungsfrei bleiben.
+  expected_answer: '15'
+  must_include:
+  - - '15'
+    - quince
+  validated: false
+- id: 121
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: En Alemania, ¿qué plazo tiene un trabajador para impugnar un despido ante el tribunal?
+  citations:
+  - file: de_KSchG.pdf
+    pages:
+    - 2
+  passages:
+  - rechtsunwirksam ist, so muss er innerhalb von drei Wochen nach Zugang der schriftlichen Kündigung Klage
+  expected_answer: 3 weeks
+  must_include:
+  - - '3'
+    - tres
+  validated: false
+- id: 122
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: ¿A partir de cuántos meses de antigüedad protege la ley alemana contra el despido socialmente injustificado?
+  citations:
+  - file: de_KSchG.pdf
+    pages:
+    - 1
+  passages:
+  - ohne Unterbrechung länger als sechs Monate bestanden hat
+  expected_answer: more than 6 months
+  must_include:
+  - - '6'
+    - seis
+  validated: false
+- id: 123
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: En Alemania, ¿cuántas semanas antes del parto no puede trabajar una embarazada, en principio?
+  citations:
+  - file: de_MuSchG.pdf
+    pages:
+    - 4
+  passages:
+  - in den letzten sechs Wochen vor der Entbindung nicht
+  expected_answer: 6 weeks
+  must_include:
+  - - '6'
+    - seis
+  validated: false
+- id: 124
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: ¿Cuánto tiempo después del parto no puede trabajar una mujer en Alemania?
+  citations:
+  - file: de_MuSchG.pdf
+    pages:
+    - 4
+  passages:
+  - bis zum Ablauf von acht Wochen nach der Entbindung nicht beschäftigen
+  expected_answer: 8 weeks (12 in some cases)
+  must_include:
+  - - '8'
+    - ocho
+  validated: false
+- id: 125
+  category: es_to_de
+  language: es
+  doc_language: de
+  question: ¿Cuál es el salario mínimo por hora en Alemania según la ley de salario mínimo?
+  citations:
+  - file: de_MiLoG.pdf
+    pages:
+    - 3
+  passages:
+  - brutto 12 Euro je Zeitstunde
+  expected_answer: €12 an hour
+  must_include:
+  - '12'
+  validated: false
+- id: 126
+  category: identifiers
+  language: en
+  doc_language: en
+  question: What is the phone number for the Wage and Hour Division about FMLA complaints?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 17
+  passages:
+  - you can contact WHD at 1-866-487-9243
+  expected_answer: 1-866-487-9243
+  must_include:
+  - 866-487-9243
+  validated: true
+- id: 127
+  category: identifiers
+  language: fr
+  doc_language: fr
+  question: Quel est le seuil de rémunération mensuelle brute qui permet une période d'essai de 12 mois au Luxembourg
+    ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+  passages:
+  - Traitement mensuel brut ≥ 5.188,69 €
+  expected_answer: €5,188.69
+  must_include:
+  - - 5.188,69
+    - 5,188.69
+    - 5188,69
+    - '5188.69'
+    - 5 188,69
+  validated: false
+- id: 128
+  category: identifiers
+  language: en
+  doc_language: fr
+  question: What mileage allowance does a Belgian employer pay for cycling to work?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 29
+  passages:
+  - 'Bicyclette : 0,22€/km'
+  expected_answer: €0.22 per km
+  must_include:
+  - - 0,22
+    - '0.22'
+  validated: true
+- id: 129
+  category: identifiers
+  language: es
+  doc_language: es
+  question: ¿Qué artículo del Estatuto de los Trabajadores regula las vacaciones anuales?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 40
+  passages:
+  - Artículo 38. Vacaciones anuales.
+  expected_answer: Article 38
+  must_include:
+  - '38'
+  validated: false
+- id: 130
+  category: identifiers
+  language: de
+  doc_language: de
+  question: In welchem Paragraphen des Kündigungsschutzgesetzes ist die Klage beim Arbeitsgericht gegen eine Kündigung
+    geregelt?
+  citations:
+  - file: de_KSchG.pdf
+    pages:
+    - 2
+  passages:
+  - § 4 Anrufung des Arbeitsgerichts
+  expected_answer: § 4
+  must_include:
+  - - § 4
+    - §4
+    - Paragraph 4
+  validated: false
+- id: 131
+  category: identifiers
+  language: en
+  doc_language: es
+  question: What is the BOE reference of the consolidated Spanish Workers' Statute?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 1
+  passages:
+  - 'Referencia: BOE-A-2015-11430'
+  expected_answer: BOE-A-2015-11430
+  must_include:
+  - BOE-A-2015-11430
+  validated: true
+- id: 132
+  category: identifiers
+  language: fr
+  doc_language: fr
+  question: Quel article du Code du travail luxembourgeois fixe la période d'essai ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+    - 11
+  passages:
+  - 'Base(s) légale(s) : Article(s) L. 121-5 du COTRAV.'
+  expected_answer: Article L. 121-5
+  must_include:
+  - 121-5
+  validated: false
+- id: 133
+  category: identifiers
+  language: en
+  doc_language: en
+  question: What was the UK minimum wage for 18 to 20 year olds as of April 2024?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - 18 - 20 years of age - £8.60 per hour
+  expected_answer: £8.60 an hour
+  must_include:
+  - - '8.60'
+    - 8,60
+  validated: true
+- id: 134
+  category: identifiers
+  language: es
+  doc_language: fr
+  question: ¿Cuál es el salario social mínimo mensual de un trabajador cualificado en Luxemburgo?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 28
+  passages:
+  - ≥ 18 ans – qualifié 120% 3.244,48 €
+  expected_answer: €3,244.48
+  must_include:
+  - - 3.244,48
+    - 3,244.48
+    - 3244,48
+    - '3244.48'
+    - 3 244,48
+  validated: false
+- id: 135
+  category: identifiers
+  language: de
+  doc_language: de
+  question: Seit welchem Datum beträgt der gesetzliche Mindestlohn in Deutschland 12 Euro?
+  citations:
+  - file: de_MiLoG.pdf
+    pages:
+    - 3
+  passages:
+  - ab dem 1. Oktober 2022 brutto 12 Euro
+  expected_answer: 1 October 2022
+  must_include:
+  - '2022'
+  validated: false
+- id: 136
+  category: identifiers
+  language: en
+  doc_language: en
+  question: What publication code is printed on the US Employee's Guide to the Family and Medical Leave Act?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 20
+  passages:
+  - WH1506 03/22
+  expected_answer: WH1506
+  must_include:
+  - WH1506
+  validated: true
+- id: 137
+  category: identifiers
+  language: fr
+  doc_language: es
+  question: Combien de délégués de prévention faut-il en Espagne dans une entreprise de 1 500 salariés ?
+  citations:
+  - file: es_ley_31_1995_prevencion.pdf
+    pages:
+    - 29
+  passages:
+  - 'De 1.001 a 2.000 trabajadores: 5 Delegados de Prevención.'
+  expected_answer: '5'
+  must_include:
+  - - '5'
+    - cinq
+  validated: false
+- id: 138
+  category: identifiers
+  language: en
+  doc_language: fr
+  question: What percentage of gross pay is the Belgian exit holiday pay (pécule de sortie) for employees?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 50
+  passages:
+  - 15,34 % des rémunérations brutes gagnées chez lui pendant l'exercice de vacances en cours
+  expected_answer: 15.34%
+  must_include:
+  - - 15,34
+    - '15.34'
+  validated: true
+- id: 139
+  category: identifiers
+  language: es
+  doc_language: en
+  question: ¿Cuál es el umbral de ingresos semanales para cobrar la prestación legal por enfermedad (SSP) en el
+    Reino Unido?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  passages:
+  - Earn an average of at least £123 a week
+  expected_answer: £123 a week
+  must_include:
+  - '123'
+  validated: false
+- id: 140
+  category: identifiers
+  language: de
+  doc_language: fr
+  question: An welchem Datum ist der Europatag in Luxemburg ein gesetzlicher Feiertag?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 31
+  passages:
+  - Journée de l'Europe (9 mai)
+  expected_answer: 9 May
+  must_include:
+  - '9'
+  validated: false
+- id: 141
+  category: two_languages
+  language: en
+  doc_language: de, es
+  question: Compare the minimum annual leave in Germany and in Spain.
+  citations:
+  - file: de_BUrlG.pdf
+    pages:
+    - 1
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 40
+  passages:
+  - Der Urlaub beträgt jährlich mindestens 24 Werktage.
+  - En ningún caso la duración será inferior a treinta días naturales.
+  expected_answer: Germany 24 working days, Spain 30 calendar days
+  must_include:
+  - '24'
+  - - '30'
+    - thirty
+  validated: true
+- id: 142
+  category: two_languages
+  language: fr
+  doc_language: de, es
+  question: Quelle est la durée minimale du repos entre deux journées de travail en Allemagne et en Espagne ?
+  citations:
+  - file: de_ArbZG.pdf
+    pages:
+    - 2
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 33
+  passages:
+  - mindestens elf Stunden haben
+  - Entre el final de una jornada y el comienzo de la siguiente mediarán, como mínimo, doce horas.
+  expected_answer: Germany 11 hours, Spain 12 hours
+  must_include:
+  - - '11'
+    - onze
+  - - '12'
+    - douze
+  validated: false
+- id: 143
+  category: two_languages
+  language: de
+  doc_language: fr, de
+  question: Wie lange dauert der Mutterschaftsurlaub in Belgien, und wie lange ist die Schutzfrist nach der Entbindung
+    in Deutschland?
+  citations:
+  - file: fr_be_spf_emploi_cbo.pdf
+    pages:
+    - 21
+  - file: de_MuSchG.pdf
+    pages:
+    - 4
+  passages:
+  - Le congé de maternité dure 15 semaines.
+  - bis zum Ablauf von acht Wochen nach der Entbindung nicht beschäftigen
+  expected_answer: Belgium 15 weeks; Germany 8 weeks after birth
+  must_include:
+  - - '15'
+    - fünfzehn
+  - - '8'
+    - acht
+  validated: false
+- id: 144
+  category: two_languages
+  language: es
+  doc_language: es, fr
+  question: ¿Cuántos días de permiso por matrimonio hay en España y en Luxemburgo?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 37
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 35
+  passages:
+  - Quince días naturales en caso de matrimonio o registro de pareja de hecho.
+  - Mariage du salarié 3 jours
+  expected_answer: Spain 15 days, Luxembourg 3 days
+  must_include:
+  - - '15'
+    - quince
+  - - '3'
+    - tres
+  validated: false
+- id: 145
+  category: two_languages
+  language: en
+  doc_language: en, fr
+  question: How many days of paid annual leave do full-time workers get in the UK and in Luxembourg?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 33
+  passages:
+  - at least 28 days of paid holiday a year
+  - 'Minimum légal : 26 jours ouvrables.'
+  expected_answer: UK 28 days, Luxembourg 26 working days
+  must_include:
+  - '28'
+  - '26'
+  validated: true
+- id: 146
+  category: two_languages
+  language: fr
+  doc_language: de, es
+  question: En Allemagne, combien de temps un salarié a-t-il pour contester un licenciement en justice, et quelle
+    indemnité reçoit-il en Espagne si le licenciement est jugé abusif ?
+  citations:
+  - file: de_KSchG.pdf
+    pages:
+    - 2
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 66
+    - 96
+  passages:
+  - rechtsunwirksam ist, so muss er innerhalb von drei Wochen nach Zugang der schriftlichen Kündigung Klage
+  - treinta y tres días de salario por año de servicio
+  expected_answer: Germany 3 weeks to sue; Spain 33 days' pay per year
+  must_include:
+  - - '3'
+    - trois
+  - - '33'
+    - trente-trois
+  validated: false
+- id: 147
+  category: two_languages
+  language: de
+  doc_language: en, es
+  question: Ab wie vielen Beschäftigten gilt der FMLA in den USA, und ab wie vielen Beschäftigten braucht ein spanisches
+    Unternehmen einen Ausschuss für Sicherheit und Gesundheit?
+  citations:
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 4
+  - file: es_ley_31_1995_prevencion.pdf
+    pages:
+    - 31
+  passages:
+  - private employers with at least 50 employees are covered by the law
+  - Se constituirá un Comité de Seguridad y Salud en todas las empresas o centros de trabajo que cuenten con 50
+    o más trabajadores.
+  expected_answer: 50 in both cases
+  must_include:
+  - '50'
+  validated: false
+- id: 148
+  category: two_languages
+  language: es
+  doc_language: en, de
+  question: ¿Cuál es la pausa mínima tras 6 horas de trabajo en el Reino Unido y en Alemania?
+  citations:
+  - file: en_uk_tuc_know_your_rights.pdf
+    pages:
+    - 1
+  - file: de_ArbZG.pdf
+    pages:
+    - 2
+  passages:
+  - 20 minute break after 6 hours of work
+  - Ruhepausen von mindestens 30 Minuten bei einer Arbeitszeit von mehr als sechs bis zu neun Stunden
+  expected_answer: UK 20 minutes, Germany 30 minutes
+  must_include:
+  - - '20'
+    - veinte
+  - - '30'
+    - treinta
+  validated: false
+- id: 149
+  category: two_languages
+  language: en
+  doc_language: es, fr
+  question: How does the maximum probation period for non-graduate employees in Spain compare with the general maximum
+    trial period in Luxembourg?
+  citations:
+  - file: es_estatuto_trabajadores.pdf
+    pages:
+    - 20
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 9
+  passages:
+  - no podrá exceder de seis meses para técnicos y técnicas tituladas, ni de dos meses para las demás
+  - Général (formation ≥ CATP) 6 mois
+  expected_answer: Spain 2 months for non-graduates; Luxembourg 6 months
+  must_include:
+  - - '2'
+    - two
+  - - '6'
+    - six
+  validated: true
+- id: 150
+  category: two_languages
+  language: fr
+  doc_language: fr, en
+  question: Quel est le délai pour remettre un certificat médical au Luxembourg, et pour un congé FMLA aux États-Unis
+    ?
+  citations:
+  - file: fr_lu_droit_du_travail.pdf
+    pages:
+    - 38
+  - file: en_us_fmla_employee_guide.pdf
+    pages:
+    - 14
+  passages:
+  - le 3ème jour de son absence au plus tard
+  - you only have 15 calendar days to provide it
+  expected_answer: Luxembourg by the 3rd day; FMLA 15 calendar days
+  must_include:
+  - '3'
+  - - '15'
+    - quinze
+  validated: false

@@ -243,3 +243,6 @@ do_github_actions*
 # folder; keep the numbers that matter in the commit that acts on them.
 api/evals/results/
 backups/
+
+# Cross-lingual test documents; sources listed in api/evals/xlingual_benchmark.yaml
+api/evals/corpus/
