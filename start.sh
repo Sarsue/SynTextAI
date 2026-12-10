@@ -46,6 +46,9 @@ done
 echo
 
 LINK=$($COMPOSE exec -T app python -m api.core.install 2>/dev/null | tail -1)
+# The app builds the link from APP_URL; on another port without APP_URL set,
+# point it at the port this script started.
+[ "$PORT" != "3000" ] && LINK=$(echo "$LINK" | sed "s#//localhost:3000/#//localhost:$PORT/#")
 if [ -n "$LINK" ]; then
   echo
   echo "Syntext is running. Open this link to finish setup:"
