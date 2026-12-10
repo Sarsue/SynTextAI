@@ -11,7 +11,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "계정은 초대로만 만들 수 있습니다. 초대를 받은 이메일 주소를 사용하세요.",
   "Add it": "추가",
   "Add the connector": "커넥터 추가",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "서버의 .env 파일에 이 세 줄을 추가한 뒤 Syntext를 다시 시작하세요. 그 이메일과 비밀번호로 로그인하게 됩니다.",
   "Add this to the knowledge base?": "지식 베이스에 추가할까요?",
   "Add to knowledge base": "지식 베이스에 추가",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "업무 절차서, 정책 매뉴얼, 직원 핸드북 등 팀이 참고해야 하는 모든 문서를 추가하세요.",
@@ -548,5 +547,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "다른 사람들이 사용하는 회사를 소유하고 있습니다. 계정을 삭제하면 그들도 더 이상 사용할 수 없습니다.",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "채팅 기록, 업로드한 문서, 계정 자격 증명이 영구적으로 삭제됩니다. 되돌릴 수 없습니다.",
   "Nothing they uploaded is deleted.": "그들이 업로드한 내용은 삭제되지 않습니다.",
-  "Sees every workspace. Manages the company and its people.": "모든 워크스페이스를 봅니다. 회사와 구성원을 관리합니다."
+  "Sees every workspace. Manages the company and its people.": "모든 워크스페이스를 봅니다. 회사와 구성원을 관리합니다.",
+  "Set up Syntext": "Syntext 설정",
+  "Create your company and your account. You can invite your team after.": "회사와 계정을 만드세요. 팀은 나중에 초대할 수 있습니다.",
+  "Your email": "이메일",
+  "Choose a password (at least 10 characters)": "비밀번호 선택 (10자 이상)",
+  "Model API key": "모델 API 키",
+  "Search and answers run on {provider}. Paste your API key from there.": "검색과 답변은 {provider}에서 실행됩니다. 그곳의 API 키를 붙여 넣으세요.",
+  "Finish setup": "설정 완료",
+  "Setting up...": "설정 중...",
+  "Setup did not finish. Try again.": "설정이 완료되지 않았습니다. 다시 시도하세요.",
+  "This install is already set up.": "이 설치는 이미 설정되었습니다.",
+  "This setup link is not valid. Open the link the start command printed.": "이 설정 링크는 유효하지 않습니다. 시작 명령이 출력한 링크를 여세요.",
+  "Go to sign in": "로그인으로 이동",
+  "Open the setup link that was printed when Syntext started.": "Syntext를 시작할 때 출력된 설정 링크를 여세요."
 }

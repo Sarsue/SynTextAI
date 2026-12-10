@@ -150,37 +150,29 @@ together.
 ```bash
 git clone https://github.com/Sarsue/SynTextAI.git syntext
 cd syntext
-cp env.example .env
+./start.sh
 ```
 
-Open `.env` and set the required values (see **Configuration**). Add the owner of
-this install there too:
+That is the whole install. `start.sh` starts Syntext with Docker Compose, waits
+until it answers, and prints a setup link. The first start downloads the image
+(a few GB) and takes a few minutes. No settings file is needed: every setting
+has a default, and the internal secret is generated on first start.
 
-```
-OWNER_EMAIL=you@yourcompany.com
-OWNER_PASSWORD=choose-at-least-10-characters
-COMPANY_NAME=Your Company
-```
+Open the link to finish setup: name your company, create your account, and
+paste your AI model key (by default, a [DeepInfra](https://deepinfra.com) key,
+the setup our published scores measure). Only someone with the link can set
+Syntext up, so keep it to yourself. Then invite your team from
+**Settings > Team**. Nobody can sign themselves up. If email is not set up, Team
+shows each invite link for you to copy and send.
 
-Then:
+To use another provider or your own models, or to change any default, create
+a `.env` next to `docker-compose.selfhost.yml` (see **Configuration** and
+`env.example`) and run `./start.sh` again. A `.env` can also create the owner
+instead of the setup page: `OWNER_EMAIL`, `OWNER_PASSWORD` (a starting password
+you must change at first sign-in) and `COMPANY_NAME`.
 
-```bash
-docker compose -f docker-compose.selfhost.yml up -d --build
-```
-
-The first build takes a while: it compiles the web interface and downloads the
-document-reading models into the image. On its first start Syntext creates your
-company and your owner account from those three lines. Open
-**http://localhost:3000** (or whatever `APP_URL` you set) and sign in.
-
-`OWNER_PASSWORD` is only a starting password. Your first sign-in asks you to
-choose your own, and the server refuses every other request until you do. From
-then on your password lives only in Syntext's database, hashed, and `.env` is
-never read for it again, so delete `OWNER_PASSWORD` from it. Change your password
-any time in **Settings > Password**.
-
-Then invite your team from **Settings > Team**. Nobody can sign themselves up. If
-email is not set up, Team shows each invite link for you to copy and send.
+To build the image from your checkout instead of downloading it:
+`./start.sh --build`.
 
 To follow along while it starts:
 
@@ -206,20 +198,22 @@ public hostnames point your domain at `http://app:3000`.
 
 ## Configuration
 
-Everything is set in `.env`. The bundled `docker-compose.selfhost.yml` points the
-app at its own PostgreSQL and Redis, so you do not configure those.
+Nothing is required: `docker-compose.selfhost.yml` has a default for every
+setting, and the setup page takes the company, the owner and the model key. To
+change a default, put it in a `.env` next to the compose file (`env.example`
+lists them all) and run `./start.sh` again.
 
-**Required**
+**Settings you are most likely to change**
 
 | Variable | What it is |
 | --- | --- |
-| `OWNER_EMAIL`, `OWNER_PASSWORD`, `COMPANY_NAME` | The owner and company created on first start. Read once; afterwards they are ignored. |
-| `DATABASE_PASSWORD` | The password for the bundled database. Choose a strong one. |
-| `INTERNAL_API_SECRET` | A random secret for signing internal links and document URLs. Generate one with `openssl rand -hex 32`. |
-| `APP_URL` | The URL people reach the app at, e.g. `http://localhost:3000` or `https://syntext.yourcompany.com`. |
-| `CORS_ORIGINS` | The same origin(s) as `APP_URL`, comma separated. |
-| `INFERENCE_BASE_URL`, `MODEL_ACCESS_KEY`, `MODEL_CHAT_ID` | Your OpenAI-compatible model endpoint, its key, and the model that answers. |
-| `DO_EMBEDDINGS_URL`, `MODEL_EMBEDDING_ID` | The embedding endpoint and model. Defaults to `Qwen/Qwen3-Embedding-0.6B` (multilingual, 1024 dimensions). |
+| `APP_URL` | The address people reach Syntext at. Default `http://localhost:3000`. Set the `https://` address behind a domain, so sign-in cookies are marked secure. |
+| `APP_PORT` | The port on this machine. Default `3000`. |
+| `INFERENCE_BASE_URL`, `MODEL_ACCESS_KEY`, `MODEL_CHAT_ID` | Your OpenAI-compatible model endpoint, its key, and the model that answers. Default DeepInfra and `openai/gpt-oss-20b`; a key in `.env` replaces the one from the setup page. |
+| `DO_EMBEDDINGS_URL`, `MODEL_EMBEDDING_ID` | The embedding endpoint and model. Default `Qwen/Qwen3-Embedding-0.6B` (multilingual, 1024 dimensions). |
+| `DATABASE_PASSWORD` | The bundled database's password. The database is only reachable inside Docker; change it if you like. |
+| `INTERNAL_API_SECRET` | Signs internal links and document URLs. Generated on first start if unset. |
+| `CORS_ORIGINS` | Only when another site calls Syntext's API from a browser. |
 
 **Optional**
 
@@ -304,6 +298,11 @@ Nothing else on the server needs installing: the script runs the database tools
 in throwaway Docker containers.
 
 ## Updating
+
+Installed with `./start.sh`: run `git pull && ./start.sh` again. It downloads
+the newest image and restarts; the migration step updates the database first.
+
+For a server that should keep itself up to date, building from source:
 
 ```bash
 ./syntext update

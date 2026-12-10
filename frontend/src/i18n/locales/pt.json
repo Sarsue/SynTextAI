@@ -17,7 +17,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "As contas são só por convite. Use o e-mail para o qual o convite foi enviado.",
   "Add it": "Adicionar",
   "Add the connector": "Adicione o conector",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "Adicione estas três linhas ao arquivo .env no servidor e reinicie o Syntext. Você vai entrar com esse e-mail e essa senha.",
   "Add this to the knowledge base?": "Adicionar à base de conhecimento?",
   "Add to knowledge base": "Adicionar à base de conhecimento",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "Adicione seus procedimentos, manuais de políticas, manuais do funcionário ou qualquer documento que sua equipe precise consultar.",
@@ -608,5 +607,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "Você é dono de uma empresa que outras pessoas usam. Excluir sua conta também a encerra para elas.",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Isso remove permanentemente seu histórico de conversas, os documentos enviados e as credenciais da conta. Não pode ser desfeito.",
   "Nothing they uploaded is deleted.": "Nada do que enviaram é excluído.",
-  "Sees every workspace. Manages the company and its people.": "Vê todos os espaços de trabalho. Gerencia a empresa e as pessoas."
+  "Sees every workspace. Manages the company and its people.": "Vê todos os espaços de trabalho. Gerencia a empresa e as pessoas.",
+  "Set up Syntext": "Configurar o Syntext",
+  "Create your company and your account. You can invite your team after.": "Crie sua empresa e sua conta. Você pode convidar sua equipe depois.",
+  "Your email": "Seu e-mail",
+  "Choose a password (at least 10 characters)": "Escolha uma senha (pelo menos 10 caracteres)",
+  "Model API key": "Chave de API do modelo",
+  "Search and answers run on {provider}. Paste your API key from there.": "A busca e as respostas funcionam com {provider}. Cole aqui sua chave de API desse serviço.",
+  "Finish setup": "Concluir configuração",
+  "Setting up...": "Configurando...",
+  "Setup did not finish. Try again.": "A configuração não terminou. Tente novamente.",
+  "This install is already set up.": "Esta instalação já está configurada.",
+  "This setup link is not valid. Open the link the start command printed.": "Este link de configuração não é válido. Abra o link exibido pelo comando de início.",
+  "Go to sign in": "Ir para o login",
+  "Open the setup link that was printed when Syntext started.": "Abra o link de configuração exibido quando o Syntext foi iniciado."
 }

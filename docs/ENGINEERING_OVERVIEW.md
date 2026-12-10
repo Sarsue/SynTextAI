@@ -219,7 +219,21 @@ just Osas's own install. The people running an install are not technical, so
 everything after `docker compose up` happens in the app: no config flags, no
 operator script.
 
-- **The owner comes from `.env`** (decided 2026-12-02). `OWNER_EMAIL`,
+- **One command, then a setup page** (Osas, 2026-12-09: "we can have defaults
+  and get them running with docker command"). `./start.sh` creates an empty
+  `.env` if there is none, pulls `ghcr.io/sarsue/syntextai` (published by
+  `.github/workflows/image.yml` on `master`, built with no secrets), starts
+  `docker-compose.selfhost.yml`, waits for `/health` and prints a setup link.
+  Every compose setting has a default. `core/install.py` generates
+  `INTERNAL_API_SECRET` into `instance_settings` on first start, and a setup
+  code while setup is open; app and worker both call `install.apply()` at
+  startup. `/setup?code=` (`Setup.tsx`, `routes/setup.py`) creates the company
+  and owner (password chosen there, so no forced change) and takes the model
+  key, checked with one embedding call before it is saved; the worker reads it
+  before its next job when it has none. The code is what keeps a stranger who
+  reaches a fresh server first from claiming it, the reason the `.env` route
+  below existed. Anything in `.env` still wins; production runs that way.
+- **The owner can come from `.env`** (decided 2026-12-02). `OWNER_EMAIL`,
   `OWNER_PASSWORD` and `COMPANY_NAME` are read on the first start
   (`create_owner_from_env` in `routes/auth.py`, called from the app's startup)
   and become the owner account and the company. `instance_settings` (one row,
@@ -573,17 +587,15 @@ keeps the current `.env` (the backup's goes to `.env.from-backup`), and starts
 with migrations. DB access: connection read from the app container's env,
 pg_dump/pg_restore run in a throwaway `postgres:<server major>-alpine` on the
 app's network, so it works for the bundled database and for a managed one.
-Flags `--compose/--app/--worker/--env-file` cover production
-(`docker-compose.yml`, `syntextaiapp`) and local dev. The script ships inside the
-app image (Dockerfile) and `deploy.sh` copies it out to `/home/root/app` after
-pulling, because the machine's GitHub token cannot edit workflow files.
+Flags `--compose/--app/--worker/--env-file` cover other layouts, such as local dev
+(`docker-compose.local.yml`, `syntextaiapp`). Production runs it from the checkout
+with the defaults. The script also ships inside the app image (Dockerfile).
 
 **Nightly, automatic.** `./syntext schedule [--keep N] [--hour H]` installs one
 marked crontab line (`# syntext nightly backup`; `unschedule` removes it, nothing
 else in the crontab is touched) running `backup --keep N` (default 7) with an
-explicit PATH, logging to `backups/backup.log`. `deploy.sh` runs `schedule` on
-every deploy, so production backs itself up nightly into `/home/root/app/backups`
-with no command typed. Keep 7, not 1, on purpose: a mistake made at 11 pm would
+explicit PATH, logging to `backups/backup.log`. Production's crontab has it (see
+"Production: the home server"), so it backs itself up nightly with no command typed. Keep 7, not 1, on purpose: a mistake made at 11 pm would
 otherwise be backed up over the only good copy. Tested: the crontab edit
 preserves other jobs and is idempotent (an early version piped `crontab -l` into
 `crontab -` and lost another job when the writer truncated first; it now reads the
@@ -652,8 +664,8 @@ local network permission); it drives the server through the Terminal panel.
 The DigitalOcean droplet and its managed database were retired on 2026-12-05.
 Its final backup is on the server as `backups/digitalocean-final-20261205.tar.gz`
 (named outside the `syntext-backup-*` pattern, so rotation never removes it).
-The "Deploy SynTextAI" GitHub workflow targeted the droplet: disable it in
-GitHub's Actions tab (this machine's token cannot edit workflow files).
+The "Deploy SynTextAI" GitHub workflow, `deploy.sh` and `docker-compose.yml`
+targeted the droplet and were deleted on 2026-12-09.
 
 ## Search engine boundary
 

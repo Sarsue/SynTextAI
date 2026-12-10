@@ -147,8 +147,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    # nginx already terminates TLS in front of this app (see deploy.sh) — HSTS
-    # tells browsers to only ever use HTTPS for this domain going forward.
+    # TLS ends in front of this app (Cloudflare Tunnel or a reverse proxy).
+    # HSTS tells browsers to only ever use HTTPS for this domain from then on.
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 # allow_origins=["*"] combined with allow_credentials=True let any site on the
@@ -216,6 +216,22 @@ async def startup_event():
     )
 
     await _set_up_from_env()
+    await _apply_install_settings()
+
+
+async def _apply_install_settings() -> None:
+    """Generated secret, stored model key, and the setup link while unset up.
+
+    See core/install.py. Never stops the app from starting."""
+    from .core import install
+
+    try:
+        config = await install.apply(app.state.store)
+    except Exception:
+        logger.exception("Could not read the install settings; using the environment only")
+        return
+    if config.get("setup_code"):
+        logger.warning("Not set up yet. Open %s to finish setup.", install.setup_url(config["setup_code"]))
 
 
 async def _set_up_from_env() -> None:
@@ -238,11 +254,7 @@ async def _set_up_from_env() -> None:
         # install is not set up, and the next start tries again.
         logger.exception("Could not check or create the owner from .env")
         return
-    if result == "missing":
-        logger.warning(
-            "This install is not set up yet. Add OWNER_EMAIL, OWNER_PASSWORD and "
-            "COMPANY_NAME to .env and restart."
-        )
+    # "missing" is the normal fresh install now: the setup page does it.
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -336,6 +348,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 
 # Import routers after app is set up
 from .routes.files import files_router
+from .routes.setup import setup_router
 from .routes.histories import histories_router
 from .routes.messages import messages_router
 from .routes.users import users_router
@@ -355,6 +368,7 @@ app.include_router(histories_router)
 app.include_router(messages_router)
 app.include_router(users_router)
 app.include_router(auth_router)
+app.include_router(setup_router)
 app.include_router(internal_router, prefix="/api/v1/internal")  # ⬅️ Include internal router
 # Finding a passage, as opposed to being told an answer. Carries its own
 # prefix, like files/histories/messages, so nothing is added here.

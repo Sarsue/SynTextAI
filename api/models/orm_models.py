@@ -90,9 +90,9 @@ class Organization(Base):
 class InstanceSettings(Base):
     """The install itself. Exactly one row (id = 1).
 
-    A self-hosted install is one company, created on first start from
-    OWNER_EMAIL, OWNER_PASSWORD and COMPANY_NAME in .env; it becomes the home
-    organization. Everyone after that
+    A self-hosted install is one company, created on the first-run setup page
+    (or from OWNER_EMAIL, OWNER_PASSWORD and COMPANY_NAME in .env); it becomes
+    the home organization. Everyone after that
     joins it by invitation from Team; nobody signs themselves up. Syntext is
     self-hosted only: there is no hosted, many-companies version.
     """
@@ -109,6 +109,14 @@ class InstanceSettings(Base):
     # NULL until the owner is created. Claimed with a conditional UPDATE, so
     # worker processes starting together create the owner exactly once.
     setup_completed_at = Column(DateTime, nullable=True)
+    # Generated on first start when INTERNAL_API_SECRET is not set, so a fresh
+    # install needs no .env. The app and the worker read the same value.
+    internal_secret = Column(String, nullable=True)
+    # Guards the first-run setup page until the owner exists: printed by
+    # start.sh and in the app's log, never shown to a visitor.
+    setup_code = Column(String, nullable=True)
+    # Entered on the setup page. MODEL_ACCESS_KEY in the environment wins.
+    model_access_key = Column(String, nullable=True)
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=datetime.utcnow)
 
 

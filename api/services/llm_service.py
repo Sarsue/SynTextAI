@@ -41,6 +41,21 @@ MODEL_EMBEDDING_ID = os.getenv("MODEL_EMBEDDING_ID", "multi-qa-mpnet-base-dot-v1
 # Support separate API keys for embeddings (optional - falls back to MODEL_ACCESS_KEY)
 EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY") or MODEL_ACCESS_KEY
 
+
+def use_model_access_key(key: str) -> None:
+    """Use a key entered on the setup page (core/install.py).
+
+    Only fills what the environment left empty: MODEL_ACCESS_KEY in .env still
+    wins, and EMBEDDING_API_KEY keeps its own value when set. Module globals,
+    read at call time by every request here and by agents/chat_models.py."""
+    global MODEL_ACCESS_KEY, EMBEDDING_API_KEY
+    if not key:
+        return
+    if not os.getenv("MODEL_ACCESS_KEY"):
+        MODEL_ACCESS_KEY = key
+    if not os.getenv("EMBEDDING_API_KEY") and not os.getenv("MODEL_ACCESS_KEY"):
+        EMBEDDING_API_KEY = key
+
 logger = logging.getLogger(__name__)
 
 # Active models

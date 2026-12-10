@@ -35,8 +35,8 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
   const [invitedTo, setInvitedTo] = useState<string | null>(null);
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
 
-  // A fresh install whose .env has no owner yet has no account to sign in to,
-  // so say what to add instead of showing a form nobody can use.
+  // A fresh install has no account to sign in to yet: point to the setup link
+  // (Setup.tsx) instead of showing a form nobody can use.
   const [needsSetup, setNeedsSetup] = useState(false);
   useEffect(() => {
     installNeedsSetup().then(setNeedsSetup);
@@ -119,13 +119,8 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
           <h1 className="auth-title">Syntext</h1>
           <p className="auth-sub">{t('This install is not set up yet.')}</p>
           <p className="auth-hint">
-            {t('Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.')}
+            {t('Open the setup link that was printed when Syntext started.')}
           </p>
-          <pre className="auth-hint" style={{ textAlign: 'left', whiteSpace: 'pre-wrap' }}>
-{`OWNER_EMAIL=you@yourcompany.com
-OWNER_PASSWORD=at least 10 characters
-COMPANY_NAME=Your Company`}
-          </pre>
         </div>
       </div>
     );

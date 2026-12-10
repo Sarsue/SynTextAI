@@ -21,7 +21,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "Аккаунты создаются только по приглашению. Используйте адрес, на который пришло приглашение.",
   "Add it": "Добавить",
   "Add the connector": "Добавьте коннектор",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "Добавьте эти три строки в файл .env на сервере и перезапустите Syntext. Входить вы будете с этим адресом и паролем.",
   "Add this to the knowledge base?": "Добавить в базу знаний?",
   "Add to knowledge base": "Добавить в базу знаний",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "Добавьте регламенты, сборники политик, справочники для сотрудников или любой документ, к которому обращается ваша команда.",
@@ -648,5 +647,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "Вы владеете компанией, которой пользуются другие люди. Если вы удалите аккаунт, она закроется и для них.",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Это навсегда удалит историю чатов, загруженные документы и учётные данные аккаунта. Отменить это нельзя.",
   "Nothing they uploaded is deleted.": "Ничего из загруженного ими не удаляется.",
-  "Sees every workspace. Manages the company and its people.": "Видит все рабочие пространства. Управляет компанией и её людьми."
+  "Sees every workspace. Manages the company and its people.": "Видит все рабочие пространства. Управляет компанией и её людьми.",
+  "Set up Syntext": "Настройка Syntext",
+  "Create your company and your account. You can invite your team after.": "Создайте компанию и свою учётную запись. Команду можно пригласить потом.",
+  "Your email": "Ваш адрес электронной почты",
+  "Choose a password (at least 10 characters)": "Придумайте пароль (не менее 10 символов)",
+  "Model API key": "API-ключ модели",
+  "Search and answers run on {provider}. Paste your API key from there.": "Поиск и ответы работают через {provider}. Вставьте свой API-ключ оттуда.",
+  "Finish setup": "Завершить настройку",
+  "Setting up...": "Настройка...",
+  "Setup did not finish. Try again.": "Настройка не завершилась. Попробуйте ещё раз.",
+  "This install is already set up.": "Эта установка уже настроена.",
+  "This setup link is not valid. Open the link the start command printed.": "Эта ссылка для настройки недействительна. Откройте ссылку, которую вывела команда запуска.",
+  "Go to sign in": "Перейти ко входу",
+  "Open the setup link that was printed when Syntext started.": "Откройте ссылку для настройки, выведенную при запуске Syntext."
 }

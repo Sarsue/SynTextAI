@@ -416,6 +416,20 @@ body {
 
 .dark-mode .home-step-body { color: #666; }
 
+/* The one command, copyable. */
+.home-code {
+    margin: 0 0 40px;
+    padding: 16px 20px;
+    border-radius: 10px;
+    background: #f4f4f5;
+    color: #111;
+    font-size: 0.9rem;
+    line-height: 1.7;
+    overflow-x: auto;
+}
+
+.dark-mode .home-code { background: #1a1a1a; color: #e8e8e8; }
+
 /* What it reads: three plain rows, a label over a value. */
 .home-reads {
     display: grid;

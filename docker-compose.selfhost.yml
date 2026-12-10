@@ -7,13 +7,17 @@
 #   app        the API and the web UI, on port 3000
 #   worker     processes uploaded documents in the background
 #
-# Everything is built from this repository; there is no image to pull.
+# Quick start: ./start.sh
+#   It runs `docker compose up`, waits until Syntext answers, and prints a
+#   setup link. Open it to create your company and account and paste your
+#   model key. No settings to fill in: start.sh creates an empty .env, and
+#   everything below has a default, and
+#   the internal secret is generated on first start (api/core/install.py).
 #
-# Quick start:
-#   1. cp env.example .env   and fill in the required values, including
-#      OWNER_EMAIL, OWNER_PASSWORD and COMPANY_NAME (see README.md)
-#   2. docker compose -f docker-compose.selfhost.yml up -d --build
-#   3. open http://localhost:3000 and sign in as the owner
+# The image is published to GitHub (.github/workflows/image.yml) and pulled on
+# first start. To build from this checkout instead: add --build.
+#
+# A .env next to this file still overrides any default; production uses one.
 #
 # Your documents live in the `document_storage` volume and your data in
 # `postgres_data`. Back up those two volumes and you have backed up the install.
@@ -29,10 +33,19 @@ x-service-env: &service-env
   DATABASE_SSLMODE: disable
   DATABASE_NAME: ${DATABASE_NAME:-syntextai}
   DATABASE_USER: ${DATABASE_USER:-syntext}
-  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+  # The database is only reachable inside this compose network, so a default
+  # password is not exposed. Set DATABASE_PASSWORD in .env to change it.
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:-syntext-local}
   REDIS_URL: redis://redis:6379/0
   STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
   STORAGE_DIR: /app/data/files
+  APP_URL: ${APP_URL:-http://localhost:3000}
+  # The model provider. Defaults are the setup the published scores measure;
+  # the key comes from the setup page, or MODEL_ACCESS_KEY in .env.
+  INFERENCE_BASE_URL: ${INFERENCE_BASE_URL:-https://api.deepinfra.com/v1/openai}
+  DO_EMBEDDINGS_URL: ${DO_EMBEDDINGS_URL:-https://api.deepinfra.com/v1/openai}
+  MODEL_CHAT_ID: ${MODEL_CHAT_ID:-openai/gpt-oss-20b}
+  MODEL_EMBEDDING_ID: ${MODEL_EMBEDDING_ID:-Qwen/Qwen3-Embedding-0.6B}
 
 services:
   postgres:
@@ -43,7 +56,7 @@ services:
     environment:
       POSTGRES_DB: ${DATABASE_NAME:-syntextai}
       POSTGRES_USER: ${DATABASE_USER:-syntext}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-syntext-local}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -74,7 +87,8 @@ services:
       dockerfile: Dockerfile
       args:
         SYNTEXT_RELEASE: ${SYNTEXT_RELEASE:-unknown}
-    image: syntextai:local
+    image: ${SYNTEXT_IMAGE:-ghcr.io/sarsue/syntextai:latest}
+    pull_policy: missing
     working_dir: /app/api
     command: ["alembic", "upgrade", "head"]
     env_file: [.env]
@@ -85,8 +99,8 @@ services:
     networks: [syntextai]
 
   app:
-    image: syntextai:local
-    pull_policy: never
+    image: ${SYNTEXT_IMAGE:-ghcr.io/sarsue/syntextai:latest}
+    pull_policy: missing
     command: ["python", "-m", "uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "3000"]
     env_file: [.env]
     environment: *service-env
@@ -111,8 +125,8 @@ services:
     networks: [syntextai]
 
   worker:
-    image: syntextai:local
-    pull_policy: never
+    image: ${SYNTEXT_IMAGE:-ghcr.io/sarsue/syntextai:latest}
+    pull_policy: missing
     command: ["python", "-m", "api.workers.worker"]
     env_file: [.env]
     environment:

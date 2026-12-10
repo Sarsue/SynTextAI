@@ -17,7 +17,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "Accounts zijn alleen op uitnodiging. Gebruik het e-mailadres waar je uitnodiging naartoe is gestuurd.",
   "Add it": "Toevoegen",
   "Add the connector": "Voeg de connector toe",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "Zet deze drie regels in het .env-bestand op de server en start Syntext opnieuw. Je logt dan in met dat e-mailadres en wachtwoord.",
   "Add this to the knowledge base?": "Toevoegen aan de kennisbank?",
   "Add to knowledge base": "Toevoegen aan kennisbank",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "Voeg je werkinstructies, beleidshandboeken, personeelshandboeken of elk ander document toe dat je team moet kunnen raadplegen.",
@@ -608,5 +607,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "Je bent eigenaar van een bedrijf dat anderen gebruiken. Als je je account verwijdert, stopt het ook voor hen.",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Dit verwijdert je chatgeschiedenis, geüploade documenten en accountgegevens voorgoed. Dit kan niet ongedaan worden gemaakt.",
   "Nothing they uploaded is deleted.": "Niets van wat ze hebben geüpload wordt verwijderd.",
-  "Sees every workspace. Manages the company and its people.": "Ziet elke werkruimte. Beheert het bedrijf en de mensen."
+  "Sees every workspace. Manages the company and its people.": "Ziet elke werkruimte. Beheert het bedrijf en de mensen.",
+  "Set up Syntext": "Syntext instellen",
+  "Create your company and your account. You can invite your team after.": "Maak uw bedrijf en uw account aan. Daarna kunt u uw team uitnodigen.",
+  "Your email": "Uw e-mailadres",
+  "Choose a password (at least 10 characters)": "Kies een wachtwoord (minstens 10 tekens)",
+  "Model API key": "API-sleutel van het model",
+  "Search and answers run on {provider}. Paste your API key from there.": "Zoeken en antwoorden lopen via {provider}. Plak hier uw API-sleutel van die dienst.",
+  "Finish setup": "Instellen voltooien",
+  "Setting up...": "Bezig met instellen...",
+  "Setup did not finish. Try again.": "Het instellen is niet voltooid. Probeer het opnieuw.",
+  "This install is already set up.": "Deze installatie is al ingesteld.",
+  "This setup link is not valid. Open the link the start command printed.": "Deze instellingslink is ongeldig. Open de link die het startcommando toonde.",
+  "Go to sign in": "Naar inloggen",
+  "Open the setup link that was printed when Syntext started.": "Open de instellingslink die werd getoond toen Syntext startte."
 }

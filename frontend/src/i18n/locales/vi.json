@@ -11,7 +11,6 @@
   "Accounts are by invitation. Use the email address your invite was sent to.": "Tài khoản chỉ tạo được qua lời mời. Hãy dùng địa chỉ email đã nhận lời mời.",
   "Add it": "Thêm",
   "Add the connector": "Thêm trình kết nối",
-  "Add these three lines to the .env file on the server, then restart Syntext. You will sign in with that email and password.": "Thêm ba dòng này vào tệp .env trên máy chủ, rồi khởi động lại Syntext. Bạn sẽ đăng nhập bằng email và mật khẩu đó.",
   "Add this to the knowledge base?": "Thêm vào cơ sở tri thức?",
   "Add to knowledge base": "Thêm vào cơ sở tri thức",
   "Add your SOPs, policy manuals, employee handbooks, or any document your team needs to reference.": "Thêm quy trình làm việc, sổ tay chính sách, sổ tay nhân viên hoặc bất kỳ tài liệu nào nhóm của bạn cần tra cứu.",
@@ -548,5 +547,18 @@
   "You own a company other people are using. Deleting your account ends it for them too.": "Bạn sở hữu một công ty mà người khác đang dùng. Xóa tài khoản của bạn cũng chấm dứt công ty đó với họ.",
   "This permanently removes your chat history, uploaded documents and account credentials. It cannot be undone.": "Thao tác này xóa vĩnh viễn lịch sử trò chuyện, tài liệu đã tải lên và thông tin đăng nhập tài khoản. Không thể hoàn tác.",
   "Nothing they uploaded is deleted.": "Không có gì họ đã tải lên bị xóa.",
-  "Sees every workspace. Manages the company and its people.": "Thấy mọi không gian làm việc. Quản lý công ty và mọi người."
+  "Sees every workspace. Manages the company and its people.": "Thấy mọi không gian làm việc. Quản lý công ty và mọi người.",
+  "Set up Syntext": "Thiết lập Syntext",
+  "Create your company and your account. You can invite your team after.": "Tạo công ty và tài khoản của bạn. Bạn có thể mời nhóm sau.",
+  "Your email": "Email của bạn",
+  "Choose a password (at least 10 characters)": "Chọn mật khẩu (ít nhất 10 ký tự)",
+  "Model API key": "Khóa API của mô hình",
+  "Search and answers run on {provider}. Paste your API key from there.": "Tìm kiếm và câu trả lời chạy trên {provider}. Dán khóa API của bạn từ đó.",
+  "Finish setup": "Hoàn tất thiết lập",
+  "Setting up...": "Đang thiết lập...",
+  "Setup did not finish. Try again.": "Thiết lập chưa hoàn tất. Hãy thử lại.",
+  "This install is already set up.": "Bản cài đặt này đã được thiết lập.",
+  "This setup link is not valid. Open the link the start command printed.": "Liên kết thiết lập này không hợp lệ. Hãy mở liên kết mà lệnh khởi động đã in ra.",
+  "Go to sign in": "Đến trang đăng nhập",
+  "Open the setup link that was printed when Syntext started.": "Hãy mở liên kết thiết lập được in ra khi Syntext khởi động."
 }

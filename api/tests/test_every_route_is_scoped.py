@@ -64,6 +64,8 @@ EXEMPT = {
     ("auth.py", "reset_request"): "unauthenticated by design; answers the same either way",
     ("auth.py", "reset"): "a one-time token is the authorization; names no tenant",
     ("auth.py", "registration_status"): "public flag: whether the install is set up; names no tenant",
+    ("setup.py", "setup_status"): "first-run setup: whether setup is open and this code opens it; names no tenant",
+    ("setup.py", "finish_setup"): "first-run setup: creates the first tenant, guarded by the setup code; refused once set up",
     ("users.py", "delete_user"): "acts on the authenticated caller alone",
     ("users.py", "get_deletion_impact"): (
         "reads only the caller's own memberships, resolved from their user_id; "
