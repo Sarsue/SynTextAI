@@ -34,7 +34,8 @@ APP_URL = os.getenv("APP_URL", "http://localhost:3000").rstrip("/")
 
 
 def setup_url(code: str) -> str:
-    return f"{APP_URL}/setup?code={code}"
+    # /#/: the frontend is a HashRouter, like every link the app sends.
+    return f"{APP_URL}/#/setup?code={code}"
 
 
 async def apply(store: Any) -> Dict[str, Any]:
