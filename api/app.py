@@ -2,6 +2,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPExcept
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from .core.websocket_manager import websocket_manager
@@ -386,6 +387,14 @@ build_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../fronten
 
 
 
+def _is_app_page(path: str) -> bool:
+    """A browser route of the web app rather than a file or an API path."""
+    path = path.strip("/")
+    first = path.split("/", 1)[0]
+    last = path.rsplit("/", 1)[-1]
+    return first not in ("api", "assets", "health", "docs", "openapi.json") and "." not in last
+
+
 class SPAStaticFiles(StaticFiles):
     """Static files with cache headers that match how the build works.
 
@@ -401,7 +410,19 @@ class SPAStaticFiles(StaticFiles):
     """
 
     async def get_response(self, path: str, scope):
-        response = await super().get_response(path, scope)
+        try:
+            response = await super().get_response(path, scope)
+        except StarletteHTTPException as e:
+            # The app's own pages (/login, /chat, /invite/<token>, /setup, ...)
+            # are routes in the browser, not files, so opened directly they
+            # were 404 "Not Found": every refresh, bookmark, invite link,
+            # password-reset link and shared citation (found 2026-12-09, on
+            # production too). They get index.html and the app routes them.
+            # The API and missing files (anything with an extension) still 404.
+            if e.status_code != 404 or not _is_app_page(path):
+                raise
+            path = "index.html"
+            response = await super().get_response(path, scope)
         if path in ("", ".", "index.html") or path.endswith("/index.html"):
             response.headers["Cache-Control"] = "no-cache, must-revalidate"
         elif "/assets/" in f"/{path}":
