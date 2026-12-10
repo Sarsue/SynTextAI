@@ -8,6 +8,12 @@ import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
 
 const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
+const RELEASES = 'https://github.com/Sarsue/SynTextAI/releases/latest/download';
+const DOWNLOADS = [
+    { os: 'mac', label: 'Download for Mac', url: `${RELEASES}/Syntext-mac.zip` },
+    { os: 'windows', label: 'Download for Windows', url: `${RELEASES}/Syntext.exe` },
+    { os: 'linux', label: 'Download for Linux', url: `${RELEASES}/syntext-linux-amd64.tar.gz` },
+];
 const CONTACT_MAIL = 'mailto:osas@osas-inc.com?subject=Syntext';
 const SUPPORT_MAIL = 'mailto:osas@osas-inc.com?subject=Supporting%20Syntext';
 
@@ -101,11 +107,27 @@ const Home: React.FC = () => {
 
             <div className="home-divider" />
 
+            {/* The launcher (launcher/, published by .github/workflows/launcher.yml)
+                does what start.sh does: Docker check, download, start, open the
+                setup page. Not signed yet; README says how to get past the
+                first-open warning. */}
             <section className="home-section">
-                <h2 className="home-section-heading">Run it on your own server.</h2>
-                <pre className="home-code"><code>git clone https://github.com/Sarsue/SynTextAI.git{'\n'}cd SynTextAI && ./start.sh</code></pre>
+                <h2 className="home-section-heading">Download it. Double-click it.</h2>
                 <p className="home-section-sub">
-                    One command, then a setup page. Use any AI provider, or your own models.
+                    Syntext opens in your browser, ready to set up. It needs Docker Desktop, which is free.
+                </p>
+                <div className="home-actions">
+                    {DOWNLOADS.map(d => (
+                        <Button key={d.os} asChild variant="outline" className="home-btn-outline home-btn-lg">
+                            <a href={d.url} onClick={() => posthog.capture('homepage_download_click', { os: d.os })}>
+                                {d.label}
+                            </a>
+                        </Button>
+                    ))}
+                </div>
+                <p className="home-footnote">
+                    Installing on a server?{' '}
+                    <a className="home-link" href={`${GITHUB_URL}#from-a-terminal`} target="_blank" rel="noreferrer">See the steps on GitHub</a>.
                 </p>
             </section>
 
