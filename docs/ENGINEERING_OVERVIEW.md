@@ -96,6 +96,26 @@ are not viable for the multi-agent path, which makes several calls a question
 (minutes a question, before any quality comparison). gpt-oss-20b (~13 GB) and
 120b do not fit. Answers stay on the cloud provider.
 
+**Speech on the same GPU** (measured 2026-12-10; a throwaway python:3.11
+container on the Ollama container's network, never deployed). 40 MInDS-14
+phone calls, 10 each in English, French, Spanish and German, 5.8 minutes in
+all, with the embedder loaded (1.8 GB):
+
+- faster-whisper `large-v3-turbo` int8 on the GPU: 33 s, 10x real time, 3.3 of
+  6 GB with the embedder, loads in 2.7 s. `small`: 21 s (17x), 2.9 GB.
+  `large-v3-turbo` on the CPU: 175 s (2x). Language detected right on 40 of 40
+  in every setup.
+- Word error, en/fr/es/de: turbo 0.44/0.23/0.31/0.09, small 0.49/0.24/0.33/0.14.
+  The absolute numbers are inflated: MInDS-14 references are often cut short,
+  so words really spoken count as errors. Compare models, not the numbers.
+- Piper on the CPU reads an answer of 6 to 7 seconds in 0.3 to 0.6 s; 60 MB a
+  voice (en_US-lessac, fr_FR-siwis, es_ES-davefx, de_DE-thorsten, all medium).
+  Whisper heard every word and number back, "page 33" included.
+- The card reached 89 to 96 C under load, idling at 79 C after. Long files back
+  to back need a pause between them.
+- Needs `LD_LIBRARY_PATH` set to every `site-packages/nvidia/*/lib`, or
+  CTranslate2 cannot find libcublas.so.12.
+
 **Extraction on the same GPU** (measured 2026-12-05; an experiment image,
 `syntextai:local` plus torch 2.14.1+cu126, which still ships Pascal kernels,
 and EasyOCR/RapidOCR; never deployed). Production Docling options throughout.
@@ -159,10 +179,16 @@ Five modules (2026-12-09), each with one entry point in its `__init__.py`:
 `api/operations` (`report_event`, `stage`), and the **device gateway**, which
 has no folder until the desktop app. `api/search/` stays where it is.
 
+Retrieval after the rebuild (2026-12-10, `retrieval_check`, no model): HVAC
+19/20, SMB 18/27, multilingual 43/51 found in the top 5, the same as before it
+(2026-12-06). The answer benchmarks, which the release gate needs, are still to
+run: they need a signed-in session, so they wait for Osas.
+
 **Spreadsheets** (`api/ingestion/spreadsheet.py`, 2026-12-09): .xlsx and .csv.
 Each row becomes "Row N: Header: value; ..." under its sheet name and columns,
-so a row reads alone in a chunk. A sheet is a page: a citation says "Page 2"
-for the second sheet. Measured on a 2-sheet leave workbook and a 60-row invoice
+so a row reads alone in a chunk. A sheet is stored as a page, and
+`place_label` (`api/ingestion`) names it: a citation says "Sheet 2" for the
+second sheet, a CSV's names no place, and the model is told the same. Measured on a 2-sheet leave workbook and a 60-row invoice
 CSV, 7 questions, 3 passes: 20 of 21 right and cited, the refusal held every
 pass, French worked; the miss was a right but uncited answer.
 
@@ -697,6 +723,11 @@ still to do. `scripts/server-setup.sh` turns a fresh Ubuntu Server into this
 with `sudo bash`, never `curl | sudo bash`, which leaves its questions unable to
 read the keyboard. Claude's own shell cannot reach the home network (macOS
 local network permission); it drives the server through the Terminal panel.
+
+The app's healthcheck gives a start 3 minutes (`start_period: 180s`) before a
+failure counts. At 40 s, a222cf1 (2026-12-09) took a little over 2 minutes to
+answer on a busy network, was marked unhealthy, and was rolled back with
+nothing wrong in it; `./syntext ... update --retry` then deployed it.
 
 The DigitalOcean droplet and its managed database were retired on 2026-12-05.
 Its final backup is on the server as `backups/digitalocean-final-20261205.tar.gz`

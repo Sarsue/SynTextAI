@@ -113,7 +113,11 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 40s
+      # Failures in the first 3 minutes do not count; a pass still counts at
+      # once, so a quick start is not slowed. At 40s a start that took a little
+      # over 2 minutes (the a222cf1 release, 2026-12-09, on a busy network) was
+      # marked unhealthy and rolled back, though nothing was wrong with it.
+      start_period: 180s
     depends_on:
       postgres:
         condition: service_healthy

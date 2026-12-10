@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from api.agents.models import VERIFIER_EFFORT, VERIFIER_MODEL
 from api.services import llm_service
+from api.ingestion import place_label
 from api.services.answer_composer import UNVERIFIED_MARK, Draft, _CITATION_RE
 
 logger = logging.getLogger(__name__)
@@ -150,8 +151,9 @@ def _terms(text: str) -> set:
 
 def _passage(n: int, seg: Dict[str, Any]) -> str:
     where = seg.get("file_name") or "document"
-    if seg.get("page_number") is not None:
-        where += f", page {seg['page_number']}"
+    place = place_label(where, seg.get("page_number"))
+    if place:
+        where += f", {place}"
     body = (seg.get("content") or "")[:PASSAGE_CHARS]
     return f"[Passage {n}, {where}]\n{body}"
 

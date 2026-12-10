@@ -32,6 +32,7 @@ from langchain_core.tools import BaseTool, tool
 
 from api.agents.progress import NO_PROGRESS, Progress
 from api.search import SearchUnavailable
+from api.ingestion import place_label
 from api.language import language_name
 from api.query.retrieval import retrieve
 
@@ -69,8 +70,9 @@ def passage_id(p: Dict[str, Any]) -> str:
 
 def _show(p: Dict[str, Any], limit: int = PASSAGE_CHARS) -> str:
     where = p.get("file_name") or "document"
-    if p.get("page_number") is not None:
-        where += f", page {p['page_number']}"
+    place = place_label(where, p.get("page_number"))
+    if place:
+        where += f", {place}"
     body = re.sub(r"[ \t]+", " ", (p.get("content") or "").strip())
     if len(body) > limit:
         body = body[:limit] + " …"

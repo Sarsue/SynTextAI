@@ -87,3 +87,11 @@ def test_an_empty_sheet_gives_nothing():
 def test_the_supported_lists_agree():
     assert tuple(SUPPORTED_EXTENSIONS) == tuple(FACTORY_EXTENSIONS)
     assert {"xlsx", "csv"} <= set(SUPPORTED_EXTENSIONS)
+
+
+def test_a_citation_into_a_workbook_names_the_sheet():
+    from api.ingestion import place_label
+    assert place_label("leave.xlsx", 2) == "sheet 2"
+    assert place_label("Report.PDF", 3) == "page 3"
+    assert place_label("invoices.csv", 1) is None  # one sheet, nothing to name
+    assert place_label("notes.md", None) is None

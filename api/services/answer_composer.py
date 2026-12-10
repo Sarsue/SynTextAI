@@ -8,6 +8,7 @@ from typing import List, Dict, Any, Optional, Tuple
 
 from api.services.llm_service import token_count, MAX_TOKENS_CONTEXT, generate_explanation
 from api.rag.chunk_selector import SmartChunkSelector
+from api.ingestion import place_label
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -216,7 +217,8 @@ class AnswerComposer:
             # "## R--410A CHARGING CHART | Measured Liquid Pressure ..." and the
             # word Carrier appears nowhere in it, so the header is the only
             # place that information can come from.
-            where = f" — {file_name}" + (f", page {page_num}" if page_num is not None else "")
+            place = place_label(file_name, page_num)
+            where = f" — {file_name}" + (f", {place}" if place else "")
 
             # A page the vision model read but could not have verified says so,
             # here, where the model will see it.
@@ -261,7 +263,8 @@ class AnswerComposer:
                 if file_url_base:  # Add fragment only if URL exists
                      source_target += f"#t={start_time:.1f}"
             elif page_num:
-                source_text += f" (Page {page_num})"
+                if place:
+                    source_text += f" ({place[0].upper()}{place[1:]})"
                 if file_url_base:
                      source_target += f"#page={page_num}"
             

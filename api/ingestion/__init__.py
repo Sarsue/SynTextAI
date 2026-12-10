@@ -4,6 +4,7 @@ Reads an uploaded file into pages and passages, embeds them and stores them.
 
     SUPPORTED_EXTENSIONS            what a reader exists for
     reader_for(store, filename)     the processor for a file, or None
+    place_label(filename, page)     "page 3", "sheet 2", or None, for citations
     processor.process(...)          read, chunk, embed, store
 
 Readers:
@@ -26,4 +27,21 @@ def reader_for(store: Any, filename: str):
     return FileProcessingFactory(store).get_processor(filename)
 
 
-__all__ = ["SUPPORTED_EXTENSIONS", "reader_for"]
+def place_label(filename: str, page: Any) -> str | None:
+    """Where in a document a passage sits, in the reader's words, lowercase.
+
+    A spreadsheet reader stores each sheet as a page (spreadsheet.py), so
+    "page 2" of a workbook is its second sheet and says so. A CSV has one sheet
+    and no place worth naming. None when there is no page.
+    """
+    if page is None:
+        return None
+    ext = (filename or "").rsplit(".", 1)[-1].lower() if "." in (filename or "") else ""
+    if ext == "csv":
+        return None
+    if ext == "xlsx":
+        return f"sheet {page}"
+    return f"page {page}"
+
+
+__all__ = ["SUPPORTED_EXTENSIONS", "reader_for", "place_label"]
