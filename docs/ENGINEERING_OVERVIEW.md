@@ -14,7 +14,7 @@ it. Small businesses with document-heavy work; taking payments since 2026-08-03.
 
 FastAPI, async SQLAlchemy, PostgreSQL + pgvector, Alembic. LangGraph and
 LangChain agents. React + TypeScript (Vite). Local email+password sign-in: argon2 hashes (core/passwords), server-side sessions in an httpOnly cookie (core/sessions, routes/auth.py); no Firebase. Models on
-DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads. Documents on local disk by default (STORAGE_BACKEND, core/storage_backends.py), S3-compatible optional; the viewer opens one through a short-lived signed link, local ones via /files/raw. Docker Compose, Redis.
+DeepInfra: gpt-oss-20b/-120b, Qwen3-Embedding-0.6B. Docling reads uploads; openpyxl and csv read spreadsheets. Documents on local disk by default (STORAGE_BACKEND, core/storage_backends.py), S3-compatible optional; the viewer opens one through a short-lived signed link, local ones via /files/raw. Docker Compose, Redis.
 
 ## How an answer is made
 
@@ -151,6 +151,20 @@ patch installs only over the docling-ibm-models 4.0.5 source it was written
 against (digest check, test).
 
 ## Where things live
+
+Five modules (2026-12-09), each with one entry point in its `__init__.py`:
+**ingestion** `api/ingestion` (`reader_for`, `SUPPORTED_EXTENSIONS`), **language**
+`api/language` (`detect_language`, `answer_language_instruction`, `language_note`),
+**query** `api/query` (`retrieve`) plus `api/agents`, **operations**
+`api/operations` (`report_event`, `stage`), and the **device gateway**, which
+has no folder until the desktop app. `api/search/` stays where it is.
+
+**Spreadsheets** (`api/ingestion/spreadsheet.py`, 2026-12-09): .xlsx and .csv.
+Each row becomes "Row N: Header: value; ..." under its sheet name and columns,
+so a row reads alone in a chunk. A sheet is a page: a citation says "Page 2"
+for the second sheet. Measured on a 2-sheet leave workbook and a 60-row invoice
+CSV, 7 questions, 3 passes: 20 of 21 right and cited, the refusal held every
+pass, French worked; the miss was a right but uncited answer.
 
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
 `postgres.py` the engine); `api/agents/` the answer graph; `api/services/llm_service.py` every model call
@@ -676,6 +690,13 @@ job queue, Redis for live updates and rate limits, migrations), then a SQLite
 engine measured with `search_parity.py` against Postgres before any desktop app.
 Per-document language for exact-word search belongs inside each engine.
 
+**One retrieve step** (2026-12-09, `api/query/retrieval.py`). Every caller (the
+search tool, the search page, the Claude connector, Write, the backup answer
+path) calls `retrieve(store, ...)`: embed, hybrid search, optional rerank. If
+the embedding call fails, the search runs keyword-only (`query_embedding=None`
+empties the vector arm) and logs `retrieve.keyword_only`, instead of failing.
+Reranking runs only when `RERANK_URL` is set, and is off (see Decisions).
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and
@@ -754,6 +775,10 @@ modules are done. Turn it back on with the command above.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
 - Rejected after measuring: cross-encoder reranking, contextual retrieval, a
   per-document cap on search results.
+- Reranking again, 2026-12-09, Qwen3-Reranker on DeepInfra over the top 20.
+  Right page in the top 5: off 80/98, 0.6B 80, 4B 84. Full answers, 3 passes,
+  off vs 4B: multilingual 37.7 vs 38.3 of 51, HVAC 16.0 vs 15.3 of 20, SMB 16.0
+  vs 16.3 of 27, all inside run-to-run noise. Left off; the hook stays.
 - Ingestion is Docling's, not ours (Osas, 2026-11-23). TableFormer ACCURATE
   (2.7GB peak, 4GB worker) scores HVAC 14-15 of 20, up from FAST's 12; FAST
   scrambled the Trane and Carrier tables (Q5-8). SMB 13-14 of 27, unchanged (no
