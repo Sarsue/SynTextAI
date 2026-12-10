@@ -147,8 +147,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    # nginx already terminates TLS in front of this app (see deploy.sh) — HSTS
-    # tells browsers to only ever use HTTPS for this domain going forward.
+    # TLS ends in front of this app (Cloudflare Tunnel or a reverse proxy).
+    # HSTS tells browsers to only ever use HTTPS for this domain from then on.
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 # allow_origins=["*"] combined with allow_credentials=True let any site on the

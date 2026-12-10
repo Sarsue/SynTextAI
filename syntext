@@ -14,7 +14,7 @@
 # Works on the self-hosted setup (docker-compose.selfhost.yml) as it is. For
 # another layout, point it at the compose file and service names:
 #
-#   ./syntext --compose docker-compose.yml --app syntextaiapp --worker worker backup
+#   ./syntext --compose docker-compose.local.yml --app syntextaiapp --worker worker backup
 #
 # HOW IT REACHES THE DATA
 #

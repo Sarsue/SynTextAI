@@ -587,17 +587,15 @@ keeps the current `.env` (the backup's goes to `.env.from-backup`), and starts
 with migrations. DB access: connection read from the app container's env,
 pg_dump/pg_restore run in a throwaway `postgres:<server major>-alpine` on the
 app's network, so it works for the bundled database and for a managed one.
-Flags `--compose/--app/--worker/--env-file` cover production
-(`docker-compose.yml`, `syntextaiapp`) and local dev. The script ships inside the
-app image (Dockerfile) and `deploy.sh` copies it out to `/home/root/app` after
-pulling, because the machine's GitHub token cannot edit workflow files.
+Flags `--compose/--app/--worker/--env-file` cover other layouts, such as local dev
+(`docker-compose.local.yml`, `syntextaiapp`). Production runs it from the checkout
+with the defaults. The script also ships inside the app image (Dockerfile).
 
 **Nightly, automatic.** `./syntext schedule [--keep N] [--hour H]` installs one
 marked crontab line (`# syntext nightly backup`; `unschedule` removes it, nothing
 else in the crontab is touched) running `backup --keep N` (default 7) with an
-explicit PATH, logging to `backups/backup.log`. `deploy.sh` runs `schedule` on
-every deploy, so production backs itself up nightly into `/home/root/app/backups`
-with no command typed. Keep 7, not 1, on purpose: a mistake made at 11 pm would
+explicit PATH, logging to `backups/backup.log`. Production's crontab has it (see
+"Production: the home server"), so it backs itself up nightly with no command typed. Keep 7, not 1, on purpose: a mistake made at 11 pm would
 otherwise be backed up over the only good copy. Tested: the crontab edit
 preserves other jobs and is idempotent (an early version piped `crontab -l` into
 `crontab -` and lost another job when the writer truncated first; it now reads the
@@ -666,8 +664,8 @@ local network permission); it drives the server through the Terminal panel.
 The DigitalOcean droplet and its managed database were retired on 2026-12-05.
 Its final backup is on the server as `backups/digitalocean-final-20261205.tar.gz`
 (named outside the `syntext-backup-*` pattern, so rotation never removes it).
-The "Deploy SynTextAI" GitHub workflow targeted the droplet: disable it in
-GitHub's Actions tab (this machine's token cannot edit workflow files).
+The "Deploy SynTextAI" GitHub workflow, `deploy.sh` and `docker-compose.yml`
+targeted the droplet and were deleted on 2026-12-09.
 
 ## Search engine boundary
 

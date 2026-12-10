@@ -135,7 +135,7 @@ services:
       # Inside the worker container localhost is the worker, not the API, so the
       # default sends every websocket notification to itself and it is refused.
       # The answer is generated and saved, but the browser never hears about it
-      # and the message appears to vanish. Present in docker-compose.yml,
+      # and the message appears to vanish. Present in docker-compose.selfhost.yml,
       # missing here.
       - API_BASE_URL=http://syntextaiapp:3000
       # How many retrievals one question may make. One is the shipped
