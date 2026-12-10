@@ -9,6 +9,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from api.services.llm_service import token_count, MAX_TOKENS_CONTEXT, generate_explanation
 from api.rag.chunk_selector import SmartChunkSelector
 from api.ingestion import place_label
+from api.ingestion.media import clock
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -205,7 +206,7 @@ class AnswerComposer:
             file_url_base = result.get('file_url')
             file_name = result.get('file_name', 'Unknown File')
             page_num = result.get('page_number')
-            meta = result.get('meta_data', {})
+            meta = result.get('meta_data') or {}
             
             # --- Part 1: Format context for LLM ---
             #
@@ -255,13 +256,16 @@ class AnswerComposer:
             source_text = file_name
             source_target = file_url_base if file_url_base else "#"
             
-            if meta.get("type") == "video" and meta.get("start_time") is not None:
-                start_time = meta.get('start_time')
-                end_time = meta.get('end_time')
-                time_str = f"{start_time:.1f}s-{end_time:.1f}s"
-                source_text += f" ({time_str})"
+            # What a reader said about the page is stored under "flags"
+            # (base_processor.py); older segments carried it at the top level.
+            said = meta.get("flags") if isinstance(meta.get("flags"), dict) else meta
+            if said.get("type") in ("media", "video") and said.get("start_time") is not None:
+                # A recording (api/ingestion/media.py): "at 12:04", and the
+                # player opens on the first word of it.
+                start_time = float(said.get('start_time'))
+                source_text += f" (at {clock(start_time)})"
                 if file_url_base:  # Add fragment only if URL exists
-                     source_target += f"#t={start_time:.1f}"
+                     source_target += f"#t={int(start_time)}"
             elif page_num:
                 if place:
                     source_text += f" ({place[0].upper()}{place[1:]})"

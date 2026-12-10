@@ -140,20 +140,25 @@ async def _process_file_data_impl(
             # reverse it back out of the URL — a helper that existed only
             # because storage was keyed by person while everything else was
             # keyed by workspace.
-            logger.info(f"Downloading file {filename} from GCS")
-            file_data = await asyncio.to_thread(download_document, file_url)
-            if file_data is None:
-                return await handle_processing_error(
-                    file_id_int, f"Failed to download file {filename} from GCS"
-                )
+            # A recording is read from storage by the speech service, never
+            # held here (api/ingestion/media.py): a 2 GB video stays on disk.
+            if getattr(processor, "reads_from_storage", False):
+                file_data = b""
+            else:
+                logger.info(f"Downloading file {filename} from storage")
+                file_data = await asyncio.to_thread(download_document, file_url)
+                if file_data is None:
+                    return await handle_processing_error(
+                        file_id_int, f"Failed to download file {filename} from storage"
+                    )
 
-            logger.info(f"Downloaded file {filename}, size: {len(file_data)} bytes")
-            emit(
-                "download",
-                ms=(time.perf_counter() - download_started) * 1000,
-                file_id=file_id_int,
-                bytes=len(file_data),
-            )
+                logger.info(f"Downloaded file {filename}, size: {len(file_data)} bytes")
+                emit(
+                    "download",
+                    ms=(time.perf_counter() - download_started) * 1000,
+                    file_id=file_id_int,
+                    bytes=len(file_data),
+                )
 
             with stage(
                 "extract_embed_store",

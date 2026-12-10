@@ -17,10 +17,16 @@ from ..core.utils import (
 from ..core.storage_backends import get_backend, verify_signature, content_type_for
 import logging
 import asyncio
+from ..ingestion.media import SPEECH_OFF, is_media, speech_available
+from starlette.responses import FileResponse as StarletteFileResponse
 
-# PRODUCTION: File size limits to prevent OOM and abuse
-MAX_FILE_SIZE_MB = 100  # 100MB max for PDFs
+# Size limits. Documents are read into memory to be parsed; recordings are
+# streamed to disk and read there by the speech service (api/ingestion/media.py),
+# so they can be far larger. Behind Cloudflare's free plan no single upload
+# over 100 MB gets through, whatever this says.
+MAX_FILE_SIZE_MB = 100
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+MAX_MEDIA_SIZE_MB = int(os.getenv("MAX_MEDIA_SIZE_MB", "2048"))
 from ..repositories.repository_manager import RepositoryManager
 from fastapi.responses import JSONResponse
 from ..core.limits import assert_can_create_doc
@@ -155,16 +161,24 @@ async def save_file(
 
             uploaded_files_responses = []
             for file in files:
-                # CRITICAL: Validate file size before processing
-                file_content = await file.read()
-                file_size = len(file_content)
-                
-                if file_size > MAX_FILE_SIZE_BYTES:
-                    logger.warning(f"File {file.filename} rejected: {file_size / 1024 / 1024:.2f}MB exceeds {MAX_FILE_SIZE_MB}MB limit")
+                # The size without reading the file into memory: the upload is
+                # already spooled to a temporary file, so seek to its end.
+                file_size = file.size
+                if file_size is None:
+                    file.file.seek(0, os.SEEK_END)
+                    file_size = file.file.tell()
+                    file.file.seek(0)
+
+                media = is_media(file.filename or "")
+                limit_mb = MAX_MEDIA_SIZE_MB if media else MAX_FILE_SIZE_MB
+                if file_size > limit_mb * 1024 * 1024:
+                    logger.warning(f"File {file.filename} rejected: {file_size / 1024 / 1024:.2f}MB exceeds {limit_mb}MB limit")
                     raise HTTPException(
                         status_code=413,  # Payload Too Large
-                        detail=f"File size ({file_size / 1024 / 1024:.2f}MB) exceeds maximum allowed size ({MAX_FILE_SIZE_MB}MB)"
+                        detail=f"File size ({file_size / 1024 / 1024:.2f}MB) exceeds maximum allowed size ({limit_mb}MB)"
                     )
+                if media and not await asyncio.to_thread(speech_available):
+                    raise HTTPException(status_code=400, detail=SPEECH_OFF)
                 
                 if file_size == 0:
                     logger.warning(f"File {file.filename} rejected: empty file")
@@ -382,6 +396,19 @@ async def serve_stored_file(
     """
     if not verify_signature(object_path, e, s):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    headers = {
+        "Content-Disposition": "inline",
+        "Cache-Control": "private, max-age=1800",
+    }
+    # From disk, with range requests: a video player seeks (a citation's #t=)
+    # by asking for the bytes it needs, and a recording is too big to send whole.
+    try:
+        path = get_backend().local_path(object_path)
+    except ValueError:
+        path = None
+    if path is not None:
+        return StarletteFileResponse(path, media_type=content_type_for(object_path), headers=headers)
 
     data = await asyncio.to_thread(get_backend().read, object_path)
     if data is None:

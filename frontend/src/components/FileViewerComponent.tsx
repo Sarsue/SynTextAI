@@ -54,6 +54,7 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
 
         if (extension === 'pdf') return 'pdf';
         if (['mp4', 'webm', 'ogg', 'mov'].includes(extension)) return 'video';
+        if (['mp3', 'm4a', 'wav'].includes(extension)) return 'audio';
         if (['jpg', 'jpeg', 'png', 'gif'].includes(extension)) return 'image';
         // No browser renders a .docx, so these are shown from the text we
         // extracted rather than from the original file. The uploader accepts
@@ -147,14 +148,21 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
         } else if (fileType === 'video') {
             return (
                 <div className="video-container file-content-area">
+                    {/* #t=724 from a citation starts playback on the cited words. */}
                     <video
                         ref={videoPlayerRef}
-                        src={fileUrl}
+                        src={pdfIframeSrc}
                         className="video-player"
                         controls
                     >
                         {t('Your browser cannot play this video.')}
                     </video>
+                </div>
+            );
+        } else if (fileType === 'audio') {
+            return (
+                <div className="video-container file-content-area">
+                    <audio src={pdfIframeSrc} className="video-player" controls />
                 </div>
             );
         } else if (fileType === 'image') {

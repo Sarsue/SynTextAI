@@ -80,7 +80,7 @@ const InputArea: React.FC<InputAreaProps> = ({
     ];
     // Kept in step with api/ingestion SUPPORTED_EXTENSIONS: a type with no
     // reader on the server would upload and then fail.
-    const SUPPORTED_EXT = ['pdf', 'docx', 'txt', 'md', 'xlsx', 'csv'];
+    const SUPPORTED_EXT = ['pdf', 'docx', 'txt', 'md', 'xlsx', 'csv', 'mp3', 'm4a', 'wav', 'mp4', 'mov', 'webm'];
 
     const isFileSupported = (file: File): boolean => {
         if (SUPPORTED_MIME.includes(file.type)) return true;
@@ -292,7 +292,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                                 id="file-upload"
                                 type="file"
                                 multiple
-                                accept=".pdf,.docx,.txt,.md,.xlsx,.csv"
+                                accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.mp3,.m4a,.wav,.mp4,.mov,.webm"
                                 onChange={handleAttachment}
                                 disabled={isSending}
                                 aria-label={t('File upload')}

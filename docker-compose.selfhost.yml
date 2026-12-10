@@ -37,6 +37,7 @@ x-service-env: &service-env
   # password is not exposed. Set DATABASE_PASSWORD in .env to change it.
   DATABASE_PASSWORD: ${DATABASE_PASSWORD:-syntext-local}
   REDIS_URL: redis://redis:6379/0
+  SPEECH_URL: ${SPEECH_URL:-http://speech:8000}
   STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
   STORAGE_DIR: /app/data/files
   APP_URL: ${APP_URL:-http://localhost:3000}
@@ -142,6 +143,9 @@ services:
       # match.
       INGEST_CONCURRENCY: "1"
       QUERY_CONCURRENCY: "4"
+      # Audio and video (api/ingestion/media.py) go to the speech service below,
+      # when one of its profiles is on; without it, recordings are refused.
+      SPEECH_URL: ${SPEECH_URL:-http://speech:8000}
     volumes:
       - document_storage:/app/data
     # The shared image's healthcheck probes port 3000, which the worker does not
@@ -187,6 +191,49 @@ services:
   # protocol as the cloud providers, so pointing DO_EMBEDDINGS_URL and/or
   # INFERENCE_BASE_URL there (with any non-empty key) moves that half to it.
   # Pull models with: docker compose -f docker-compose.selfhost.yml exec ollama ollama pull <model>
+  # Optional: audio and video. Off unless .env has COMPOSE_PROFILES with
+  #   speech       Whisper on the CPU (about 2x real time: an hour takes 30 min)
+  #   speech-gpu   Whisper on an NVIDIA GPU (about 10x real time on a GTX 1060)
+  # Built from speech/ in this checkout. It reads recordings from the same
+  # document volume, read-only; the model downloads once into speech_models.
+  speech:
+    profiles: [speech]
+    build:
+      context: ./speech
+      args:
+        CUDA: "0"
+    image: syntextai-speech:cpu
+    environment: &speech-env
+      STORAGE_DIR: /data/files
+      SPEECH_MODEL: ${SPEECH_MODEL:-large-v3-turbo}
+    volumes: &speech-volumes
+      - document_storage:/data:ro
+      - speech_models:/models
+    restart: unless-stopped
+    networks: [syntextai]
+
+  speech-gpu:
+    profiles: [speech-gpu]
+    build:
+      context: ./speech
+      args:
+        CUDA: "1"
+    image: syntextai-speech:gpu
+    environment: *speech-env
+    volumes: *speech-volumes
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      syntextai:
+        # The worker asks for "speech" either way.
+        aliases: [speech]
+
   ollama:
     image: ollama/ollama:latest
     profiles: [ollama]
@@ -223,3 +270,4 @@ volumes:
   postgres_data:
   document_storage:
   ollama_models:
+  speech_models:

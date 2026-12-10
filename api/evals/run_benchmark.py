@@ -53,11 +53,24 @@ RESULTS_DIR = HERE / "results"
 # ending "#page=12". Read the link, because the visible text is what a person
 # checks and the fragment is where the link actually lands. They should agree;
 # if they ever stop agreeing, that is itself worth failing on.
-CITATION_RE = re.compile(r"\[([^\]]*?\.(?:pdf|docx|txt|md|xlsx|csv))\s*\(Page\s+(\d+)\)\]\(([^)]+)\)", re.I)
+# The label is "(Page 9)", "(Sheet 2)" for a workbook, or "(at 12:04)" for a
+# recording (api/ingestion place_label); a recording's "page" is its minute.
+_TYPES = r"pdf|docx|txt|md|xlsx|csv|mp3|m4a|wav|mp4|mov|webm"
+CITATION_RE = re.compile(r"\[([^\]]*?\.(?:" + _TYPES + r"))\s*\((?:Page|Sheet|at)\s+([\d:]+)\)\]\(([^)]+)\)", re.I)
 # Same thing without the markdown wrapper, for answers that inline the label.
 # No spaces in the filename class: with them, "see report.pdf (Page 9)" parsed
 # the file as "see report.pdf" and every citation silently failed to match.
-BARE_RE = re.compile(r"([\w\-.]+\.(?:pdf|docx|txt|md|xlsx|csv))\s*\(Page\s+(\d+)\)", re.I)
+BARE_RE = re.compile(r"([\w\-.]+\.(?:" + _TYPES + r"))\s*\((?:Page|Sheet|at)\s+([\d:]+)\)", re.I)
+
+
+def _page_of(label: str) -> int:
+    """9 for "9"; the minute, from 1, for a time like "12:04" or "1:02:09"."""
+    if ":" not in label:
+        return int(label)
+    seconds = 0
+    for part in label.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds // 60 + 1
 
 # Phrases that mean "the documents do not answer this". Deliberately about
 # absence of grounding, not politeness: "I'm not sure" while still asserting a
@@ -136,7 +149,13 @@ def parse_citations(answer: str) -> List[Tuple[str, int]]:
     for name, page, target in CITATION_RE.findall(answer):
         # Prefer the link fragment; it is where the citation actually goes.
         frag = re.search(r"#page=(\d+)", unquote(target))
-        page_num = int(frag.group(1)) if frag else int(page)
+        clip = re.search(r"#t=(\d+)", unquote(target))
+        if frag:
+            page_num = int(frag.group(1))
+        elif clip:
+            page_num = int(clip.group(1)) // 60 + 1
+        else:
+            page_num = _page_of(page)
         key = (name.strip().lower(), page_num)
         if key not in seen:
             seen.add(key)
@@ -144,10 +163,10 @@ def parse_citations(answer: str) -> List[Tuple[str, int]]:
 
     if not found:
         for name, page in BARE_RE.findall(answer):
-            key = (name.strip().lower(), int(page))
+            key = (name.strip().lower(), _page_of(page))
             if key not in seen:
                 seen.add(key)
-                found.append((name.strip(), int(page)))
+                found.append((name.strip(), _page_of(page)))
     return found
 
 

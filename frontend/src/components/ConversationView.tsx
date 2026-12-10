@@ -83,7 +83,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
         const fragment = parsedUrl.hash;
 
         // Regular expression to check if the pathname ends with a valid file extension
-        const fileExtensionPattern = /\.(pdf|jpg|jpeg|png|txt|doc|docx|html|ppt|xls|xlsx|csv|zip|mp4|mov)$/i;
+        const fileExtensionPattern = /\.(pdf|jpg|jpeg|png|txt|doc|docx|html|ppt|xls|xlsx|csv|zip|mp4|mov|webm|mp3|m4a|wav|md)$/i;
 
         // Check if the pathname ends with a valid file extension
         const isFileLink = fileExtensionPattern.test(pathname);

@@ -136,21 +136,16 @@ async def store_document(file: UploadFile, workspace_id: int, file_id: int, file
         object_path = workspace_object_path(workspace_id, file_id, filename)
         content_type = content_type_for(filename)
 
-        # Read the upload in 1MB chunks, then hand the whole thing to the
-        # backend. The previous GCS path streamed straight to the object; the
-        # backends here take bytes, which keeps local and S3 identical and is
-        # fine for documents, which are not large enough to stream.
-        chunks = []
-        while chunk := await file.read(1024 * 1024):
-            chunks.append(chunk)
-        data = b"".join(chunks)
-
-        await asyncio.to_thread(get_backend().save, object_path, data, content_type)
+        # Streamed from the spooled upload to storage, never held whole: a
+        # recording can be gigabytes (api/ingestion/media.py).
+        await file.seek(0)
+        await asyncio.to_thread(get_backend().save_stream, object_path, file.file, content_type)
+        size = file.size if file.size is not None else -1
 
         # Deliberately NOT a public link. The URL below is a private identity;
         # reads go through generate_signed_url() after an access check.
         url = canonical_document_url(object_path)
-        logger.info(f"Stored {filename} ({len(data)} bytes, {content_type}) at {url}")
+        logger.info(f"Stored {filename} ({size} bytes, {content_type}) at {url}")
         return url
 
     except Exception as e:

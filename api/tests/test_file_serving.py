@@ -124,3 +124,25 @@ def test_a_path_that_escapes_the_root_reads_nothing():
     backend = get_backend()
     assert backend.read("../../../../etc/passwd") is None
     assert backend.exists("../../secret") is False
+
+
+@pytest.mark.asyncio
+async def test_a_recording_seeks_by_range(client):
+    """A citation into a recording opens the player at #t=; the player seeks by
+    asking for byte ranges, so the link must answer them."""
+    file_url = _store("workspaces/7/13-call.mp3", bytes(range(256)) * 4, "audio/mpeg")
+    path, e, s = _path_and_query(generate_signed_url(file_url))
+    r = await client.as_(None).get(path, params={"e": e, "s": s}, headers={"Range": "bytes=10-19"})
+    assert r.status_code == 206
+    assert r.content == bytes(range(10, 20))
+    assert r.headers["content-type"].startswith("audio/mpeg")
+    assert r.headers["content-disposition"] == "inline"
+
+
+def test_a_stream_is_saved_without_reading_it_whole():
+    import io
+    backend = get_backend()
+    backend.save_stream("workspaces/7/14-long.mp4", io.BytesIO(b"x" * 3_000_000), "video/mp4")
+    path = backend.local_path("workspaces/7/14-long.mp4")
+    assert path is not None and path.stat().st_size == 3_000_000
+    assert backend.local_path("workspaces/7/none.mp4") is None

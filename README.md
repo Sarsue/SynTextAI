@@ -20,6 +20,12 @@ sent to us.
 - **Reads real documents.** PDF, Word (DOCX), Markdown and text files, including
   scanned pages (OCR) and the tables inside them, using
   [Docling](https://github.com/docling-project/docling).
+- **Spreadsheets.** Excel (.xlsx) and CSV, row by row with their headers; a
+  citation names the sheet.
+- **Audio and video.** MP3, M4A, WAV, MP4, MOV and WebM, transcribed by
+  [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on your own
+  machine. A citation says the time, "at 12:04", and plays from there. Optional:
+  see [Audio and video](#audio-and-video).
 - **Hybrid search.** Finds passages by meaning and by exact words, including
   identifiers such as error codes, part numbers and figures, then ranks them
   together.
@@ -218,6 +224,23 @@ CLOUDFLARE_TUNNEL_TOKEN=the long token after --token in the command Cloudflare s
 Run `docker compose -f docker-compose.selfhost.yml up -d`, then in the tunnel's
 public hostnames point your domain at `http://app:3000`.
 
+### Audio and video
+
+Recordings are transcribed by a speech service that runs next to Syntext, off
+by default. Add one of these to `COMPOSE_PROFILES` in `.env` and start again:
+
+```
+COMPOSE_PROFILES=speech        # on the CPU: an hour of audio takes about 30 minutes
+COMPOSE_PROFILES=speech-gpu    # on an NVIDIA GPU: an hour takes about 6 minutes
+```
+
+Combine profiles with commas (`tunnel,speech-gpu`). The service is built from
+`speech/` the first time, from a checkout (`./start.sh --build`), and downloads
+the Whisper model (`large-v3-turbo`, about 1.6 GB) on first use. On a GPU it
+takes about 1.5 GB of the card's memory. A recording can be up to 2 GB
+(`MAX_MEDIA_SIZE_MB`). Behind Cloudflare's free plan, no upload over 100 MB gets
+through.
+
 ## Configuration
 
 Nothing is required: `docker-compose.selfhost.yml` has a default for every
@@ -374,6 +397,8 @@ To follow another branch, pass `--branch <name>` and check that branch out first
 - **Postgres only, for now.** A SQLite option for a desktop app is planned; the
   search engine already sits behind an interface for it.
 - **No built-in HTTPS.** Put your own reverse proxy in front.
+- **Recordings are heard, not watched.** Video is transcribed from its sound;
+  what is only shown on screen (slides, captions burned in) is not read.
 
 ## Support and sponsorship
 

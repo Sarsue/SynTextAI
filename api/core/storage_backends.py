@@ -35,7 +35,7 @@ import shutil
 from abc import ABC, abstractmethod
 from datetime import timedelta
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import BinaryIO, Iterable, Optional
 from urllib.parse import quote
 
 from .urls import public_app_url
@@ -67,6 +67,9 @@ _MIME_TYPES = {
     'mp4': 'video/mp4',
     'mov': 'video/quicktime',
     'mp3': 'audio/mpeg',
+    'm4a': 'audio/mp4',
+    'wav': 'audio/wav',
+    'webm': 'video/webm',
 }
 
 
@@ -119,6 +122,15 @@ class StorageBackend(ABC):
     @abstractmethod
     def save(self, object_path: str, data: bytes, content_type: str) -> None: ...
 
+    def save_stream(self, object_path: str, stream: BinaryIO, content_type: str) -> None:
+        """Save from a file object. Backends that can stream override this;
+        a recording can be gigabytes, and this default holds it all at once."""
+        self.save(object_path, stream.read(), content_type)
+
+    def local_path(self, object_path: str) -> Optional[Path]:
+        """The file on this server's disk, for backends that have one."""
+        return None
+
     @abstractmethod
     def read(self, object_path: str) -> Optional[bytes]: ...
 
@@ -165,6 +177,16 @@ class LocalStorageBackend(StorageBackend):
         target = self._resolve(object_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+
+    def save_stream(self, object_path: str, stream: BinaryIO, content_type: str) -> None:
+        target = self._resolve(object_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "wb") as out:
+            shutil.copyfileobj(stream, out, 1024 * 1024)
+
+    def local_path(self, object_path: str) -> Optional[Path]:
+        target = self._resolve(object_path)
+        return target if target.is_file() else None
 
     def read(self, object_path: str) -> Optional[bytes]:
         try:
@@ -254,6 +276,12 @@ class S3StorageBackend(StorageBackend):
             # Without this the browser downloads instead of rendering, which
             # breaks the #page=N citation anchor.
             ContentDisposition="inline",
+        )
+
+    def save_stream(self, object_path: str, stream: BinaryIO, content_type: str) -> None:
+        self._client.upload_fileobj(
+            stream, self._bucket, object_path,
+            ExtraArgs={"ContentType": content_type, "ContentDisposition": "inline"},
         )
 
     def read(self, object_path: str) -> Optional[bytes]:

@@ -79,7 +79,7 @@ const Home: React.FC = () => {
             {/* The whole message (Osas, 2026-12-09): ask anything, in any
                 language, across all your documents, with the source. Only
                 what the code does today: SUPPORTED_EXTENSIONS in
-                api/ingestion. Audio and video are named as next, not as done. */}
+                api/ingestion (audio and video since 2026-12-10). */}
             <section className="home-hero">
                 <p className="home-label">Free and open source</p>
                 <h1 className="home-headline">
@@ -109,7 +109,7 @@ const Home: React.FC = () => {
                 <div className="home-steps home-steps--three">
                     {[
                         { title: 'Any language', body: 'Ask in one language. Get answers from documents written in another.' },
-                        { title: 'Any document', body: 'PDFs, scans, Word, Excel and notes. Audio and video are next.' },
+                        { title: 'Any document', body: 'PDFs, scans, Word, Excel, notes, audio and video.' },
                         { title: 'Every answer cited', body: 'Each answer links to the page it came from, so you can check it.' },
                     ].map(f => (
                         <div key={f.title} className="home-step">

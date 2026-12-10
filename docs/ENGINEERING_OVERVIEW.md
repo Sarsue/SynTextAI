@@ -173,7 +173,7 @@ against (digest check, test).
 ## Where things live
 
 Five modules (2026-12-09), each with one entry point in its `__init__.py`:
-**ingestion** `api/ingestion` (`reader_for`, `SUPPORTED_EXTENSIONS`), **language**
+**ingestion** `api/ingestion` (`reader_for`, `SUPPORTED_EXTENSIONS`, `place_label`), **language**
 `api/language` (`detect_language`, `answer_language_instruction`, `language_note`),
 **query** `api/query` (`retrieve`) plus `api/agents`, **operations**
 `api/operations` (`report_event`, `stage`), and the **device gateway**, which
@@ -191,6 +191,35 @@ so a row reads alone in a chunk. A sheet is stored as a page, and
 second sheet, a CSV's names no place, and the model is told the same. Measured on a 2-sheet leave workbook and a 60-row invoice
 CSV, 7 questions, 3 passes: 20 of 21 right and cited, the refusal held every
 pass, French worked; the miss was a right but uncited answer.
+
+**Audio and video** (`api/ingestion/media.py`, `speech/`, 2026-12-10): .mp3,
+.m4a, .wav, .mp4, .mov, .webm. The speech service is its own container
+(faster-whisper `large-v3-turbo` int8), so the main image stays CPU-only;
+profile `speech` (CPU) or `speech-gpu` (NVIDIA, network alias `speech`), built
+from `speech/` with `CUDA=0` or `1`. It mounts the document volume read-only
+and reads a recording by object path: nothing gigabyte-sized crosses HTTP or
+sits in the app or worker (uploads are streamed to disk with `save_stream`, the
+worker skips the download for a reader with `reads_from_storage`). The reader
+asks for 10-minute windows (`SPEECH_WINDOW_S`) and stores each before the next,
+so a recording is searchable as it goes and resumes by window. A minute is a
+page (page 13 is 12:00 to 13:00); `flags` keep the first word's second, so the
+citation says "at 12:04" and links `#t=724`. The raw-file route serves local
+files with `FileResponse`, which answers the byte ranges a player seeks with.
+The service waits between windows while the GPU is above 90 C, and frees the
+model after 15 idle minutes. Upload refuses a recording when the service is
+not answering, with how to turn it on. Limits: 2 GB (`MAX_MEDIA_SIZE_MB`), but
+Cloudflare's free plan stops any single upload over 100 MB, so syntextai.com
+takes 100 MB until uploads are sent in parts.
+
+Measured 2026-12-10 on the dev stack (CPU in Colima, 2-minute windows), two
+recordings written for it, with Piper reading scripted facts at known seconds:
+a 4:18 English MP3 (3 facts) and a 2:38 French MP4 (2 facts). Language heard
+right on both. The fact's minute was in the top 5 for 5 of 5 questions, first
+for 4; the miss at first was a fact spoken at 1:59.9, on a minute's edge. A
+citation plays from the start of the minute's speech, up to a minute before
+the words. Colima's CPU ran at 0.8x real time (the home server's CPU at 2x, its
+GPU at 10x, above). Synthetic speech is clean: real meetings with crosstalk
+and accents are not measured yet.
 
 `api/search/` search, behind the `SearchIndex` interface (`base.py` is the contract,
 `postgres.py` the engine); `api/agents/` the answer graph; `api/services/llm_service.py` every model call
