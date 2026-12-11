@@ -29,6 +29,25 @@ function OsIcon({ os }: { os: string }) {
         </svg>
     );
 }
+// What it supports (Osas, 2026-12-10): plain lists, only what the code does.
+// Files: SUPPORTED_EXTENSIONS in api/ingestion, plus links (links.py).
+// Languages: the interface locales in src/i18n/locales, plus English.
+// Capabilities: a note marks what is optional or not built yet.
+const SUPPORT = [
+    {
+        title: 'Files',
+        items: ['PDF and scans', 'Word', 'Excel and CSV', 'Markdown and text', 'MP3, M4A, WAV', 'MP4, MOV, WebM', 'YouTube links', 'Web pages'],
+    },
+    {
+        title: 'Languages',
+        items: ['English', 'Chinese', 'Spanish', 'French', 'Portuguese', 'German', 'Italian', 'Dutch', 'Korean', 'Vietnamese', 'Russian'],
+    },
+    {
+        title: 'Capabilities',
+        items: ['Questions and answers', 'Cited sources', 'Embedding', 'Hybrid search', 'Reranking (optional)', 'Speech to text', 'Text to speech (next)'],
+    },
+];
+
 const CONTACT_MAIL = 'mailto:osas@osas-inc.com?subject=Syntext';
 const SUPPORT_MAIL = 'mailto:osas@osas-inc.com?subject=Supporting%20Syntext';
 
@@ -109,12 +128,28 @@ const Home: React.FC = () => {
                 <div className="home-steps home-steps--three">
                     {[
                         { title: 'Any language', body: 'Ask in one language. Get answers from documents written in another.' },
-                        { title: 'Any document', body: 'PDFs, scans, Word, Excel, notes, audio and video.' },
+                        { title: 'Any document', body: 'Files, recordings, YouTube videos and web pages.' },
                         { title: 'Every answer cited', body: 'Each answer links to the page it came from, so you can check it.' },
                     ].map(f => (
                         <div key={f.title} className="home-step">
                             <h3 className="home-step-title">{f.title}</h3>
                             <p className="home-step-body">{f.body}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <div className="home-divider" />
+
+            <section className="home-section">
+                <h2 className="home-section-heading">What it supports</h2>
+                <div className="home-steps home-steps--three">
+                    {SUPPORT.map(group => (
+                        <div key={group.title} className="home-step">
+                            <h3 className="home-step-title">{group.title}</h3>
+                            <ul className="home-chips">
+                                {group.items.map(item => <li key={item} className="home-chip">{item}</li>)}
+                            </ul>
                         </div>
                     ))}
                 </div>
