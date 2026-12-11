@@ -155,6 +155,20 @@ const Home: React.FC = () => {
 
             <div className="home-divider" />
 
+            {/* Installable on every platform (2026-12-11): manifest.json and
+                public/service-worker.js. The download below runs Syntext;
+                this is how each person opens it. */}
+            <section className="home-section">
+                <h2 className="home-section-heading">On every device.</h2>
+                <p className="home-section-sub">
+                    Pin Syntext like an app. Add it to your phone's home screen, or install it on your computer from the browser. One install serves the whole team.
+                </p>
+                <ul className="home-chips">
+                    {['iPhone', 'Android', 'Windows', 'Mac', 'Linux'].map(p => <li key={p} className="home-chip">{p}</li>)}
+                </ul>
+            </section>
+            <div className="home-divider" />
+
             {/* The launcher (launcher/, published by .github/workflows/launcher.yml)
                 does what start.sh does: Docker check, download, start, open the
                 setup page. Not signed yet; README says how to get past the

@@ -423,7 +423,10 @@ class SPAStaticFiles(StaticFiles):
                 raise
             path = "index.html"
             response = await super().get_response(path, scope)
-        if path in ("", ".", "index.html") or path.endswith("/index.html"):
+        # The service worker and the manifest keep their names across builds,
+        # like index.html, so they must revalidate too or an install keeps an
+        # old copy.
+        if path in ("", ".", "index.html", "service-worker.js", "manifest.json") or path.endswith("/index.html"):
             response.headers["Cache-Control"] = "no-cache, must-revalidate"
         elif "/assets/" in f"/{path}":
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"

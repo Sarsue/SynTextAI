@@ -36,3 +36,15 @@ def test_files_and_api_still_404(tmp_path):
 def test_is_app_page():
     assert _is_app_page("chat") and _is_app_page("doc/3/2")
     assert not _is_app_page("api/v1/files") and not _is_app_page("robots.txt")
+
+
+def test_the_installable_app_files_always_revalidate(tmp_path):
+    # service-worker.js and manifest.json keep their names across builds, so a
+    # cached copy would pin an installed app to an old version.
+    (tmp_path / "service-worker.js").write_text("// sw")
+    (tmp_path / "manifest.json").write_text("{}")
+    c = _client(tmp_path)
+    for path in ("/service-worker.js", "/manifest.json"):
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert r.headers["Cache-Control"] == "no-cache, must-revalidate", path
