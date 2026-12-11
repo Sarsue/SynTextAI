@@ -30,12 +30,10 @@ from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
-APP_URL = os.getenv("APP_URL", "http://localhost:3000").rstrip("/")
-
-
 def setup_url(code: str) -> str:
     # /#/: the frontend is a HashRouter, like every link the app sends.
-    return f"{APP_URL}/#/setup?code={code}"
+    from api.core.urls import public_app_url
+    return f"{public_app_url()}/#/setup?code={code}"
 
 
 async def apply(store: Any) -> Dict[str, Any]:

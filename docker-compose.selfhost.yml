@@ -40,7 +40,11 @@ x-service-env: &service-env
   SPEECH_URL: ${SPEECH_URL:-http://speech:8000}
   STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
   STORAGE_DIR: /app/data/files
-  APP_URL: ${APP_URL:-http://localhost:3000}
+  # Empty unless .env sets it: api/core/urls.py then uses the first of
+  # CORS_ORIGINS, and localhost:3000 only when neither is set. A localhost
+  # default here won over CORS_ORIGINS, so production (no APP_URL) signed
+  # every file link for http://localhost:3000 and the browser refused it.
+  APP_URL: ${APP_URL:-}
   # The model provider. Defaults are the setup the published scores measure;
   # the key comes from the setup page, or MODEL_ACCESS_KEY in .env.
   INFERENCE_BASE_URL: ${INFERENCE_BASE_URL:-https://api.deepinfra.com/v1/openai}

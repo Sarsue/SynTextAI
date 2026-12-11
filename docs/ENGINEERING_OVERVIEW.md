@@ -753,6 +753,13 @@ with `sudo bash`, never `curl | sudo bash`, which leaves its questions unable to
 read the keyboard. Claude's own shell cannot reach the home network (macOS
 local network permission); it drives the server through the Terminal panel.
 
+Production's `.env` has no `APP_URL`; the address comes from the first of
+`CORS_ORIGINS` (`api/core/urls.py`). Until 2026-12-10 the compose file defaulted
+`APP_URL` to `http://localhost:3000`, which beat that fallback: every signed
+file link, the setup link and the Secure flag on sign-in cookies were built for
+localhost, and the browser refused to play the first recording (media-src). The
+default is now empty.
+
 The app's healthcheck gives a start 3 minutes (`start_period: 180s`) before a
 failure counts. At 40 s, a222cf1 (2026-12-09) took a little over 2 minutes to
 answer on a busy network, was marked unhealthy, and was rolled back with
