@@ -552,6 +552,98 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         }
     };
 
+    // An upload runs on its own, not inside sending: a 45-minute recording
+    // took minutes to reach the server and the message box sat on "Sending..."
+    // the whole time (Osas, 2026-12-10). The file list and the toasts say when
+    // it lands; the person can keep asking meanwhile.
+    const uploadFiles = async (files: File[]) => {
+        const names = files.map(f => f.name).join(', ');
+        addToast(t('Uploading {name}. You can keep working.', { name: names }), 'info');
+        const formData = new FormData();
+        for (let i = 0; i < files.length; i++) {
+            formData.append("files", files[i]);
+        }
+        try {
+            const startTime = Date.now();
+            // Upload into the workspace being looked at. Without this
+            // the server fell back to the first workspace the uploader
+            // can reach, so switching to another one and adding a
+            // document filed it somewhere else: it never appeared in
+            // the list, which filters by this same id, and it was
+            // stored under the wrong workspace's folder.
+            // No language: the server detects it from the text.
+            const uploadWorkspaceParam = currentWorkspaceId != null
+                ? `?workspace_id=${encodeURIComponent(currentWorkspaceId)}`
+                : '';
+            const fileDataResponse = await callApiWithToken(
+                `api/v1/files${uploadWorkspaceParam}`,
+                'POST',
+                formData
+            );
+            
+            const duration = Date.now() - startTime;
+            
+            if (fileDataResponse && fileDataResponse.ok) {
+                const fileData = await fileDataResponse.json();
+                
+                capture(AnalyticsEvents.FILE_UPLOAD, {
+                    success: true,
+                    file_count: files.length,
+                    file_types: files.map(file => file.type),
+                    total_size: files.reduce((acc, file) => acc + file.size, 0),
+                    upload_duration_ms: duration,
+                });
+                
+                addToast(fileData.message, 'success'); 
+                
+                // Load files list; status updates will stream via WebSocket
+                // Scoped to the workspace the file was uploaded into.
+                // Reloading without it showed every document in the
+                // organization, including other workspaces'.
+                await loadUserFiles(1, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
+            } else {
+                // Read the body once. A Response can only be consumed
+                // once, so taking .text() here for analytics and then
+                // .json() for the message left the second read throwing
+                // and the reason permanently lost.
+                const rawBody = fileDataResponse
+                    ? await fileDataResponse.text().catch(() => '')
+                    : '';
+
+                capture(AnalyticsEvents.FILE_UPLOAD, {
+                    success: false,
+                    file_count: files.length,
+                    error: rawBody || 'No response',
+                    status: fileDataResponse?.status,
+                });
+
+                // Say why. A 403 here means they are not allowed to
+                // upload, which 'please try again' invites them to do
+                // forever.
+                let detail: unknown = null;
+                try {
+                    detail = JSON.parse(rawBody)?.detail;
+                } catch {
+                    // Not JSON. The generic message below covers it.
+                }
+                addToast(
+                    typeof detail === 'string'
+                        ? detail
+                        : t('File upload failed. Please try again.'),
+                    'error',
+                );
+            }
+        } catch (error) {
+            // Track file upload error
+            trackError(error as Error, {
+                action: 'file_upload',
+                file_count: files.length,
+            });
+            
+            addToast(t('An error occurred during file upload. Please try again.'), 'error'); 
+        }
+    };
+
     const handleSend = async (message: string, files: File[]) => {
         if (composerMode === 'find') {
             await handleSearch(message);
@@ -572,89 +664,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             }));
 
             if (files.length > 0) {
-                const formData = new FormData();
-                for (let i = 0; i < files.length; i++) {
-                    formData.append("files", files[i]);
-                }
-                try {
-                    const startTime = Date.now();
-                    // Upload into the workspace being looked at. Without this
-                    // the server fell back to the first workspace the uploader
-                    // can reach, so switching to another one and adding a
-                    // document filed it somewhere else: it never appeared in
-                    // the list, which filters by this same id, and it was
-                    // stored under the wrong workspace's folder.
-                    // No language: the server detects it from the text.
-                    const uploadWorkspaceParam = currentWorkspaceId != null
-                        ? `?workspace_id=${encodeURIComponent(currentWorkspaceId)}`
-                        : '';
-                    const fileDataResponse = await callApiWithToken(
-                        `api/v1/files${uploadWorkspaceParam}`,
-                        'POST',
-                        formData
-                    );
-                    
-                    const duration = Date.now() - startTime;
-                    
-                    if (fileDataResponse && fileDataResponse.ok) {
-                        const fileData = await fileDataResponse.json();
-                        
-                        capture(AnalyticsEvents.FILE_UPLOAD, {
-                            success: true,
-                            file_count: files.length,
-                            file_types: files.map(file => file.type),
-                            total_size: files.reduce((acc, file) => acc + file.size, 0),
-                            upload_duration_ms: duration,
-                        });
-                        
-                        addToast(fileData.message, 'success'); 
-                        
-                        // Load files list; status updates will stream via WebSocket
-                        // Scoped to the workspace the file was uploaded into.
-                        // Reloading without it showed every document in the
-                        // organization, including other workspaces'.
-                        await loadUserFiles(1, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
-                    } else {
-                        // Read the body once. A Response can only be consumed
-                        // once, so taking .text() here for analytics and then
-                        // .json() for the message left the second read throwing
-                        // and the reason permanently lost.
-                        const rawBody = fileDataResponse
-                            ? await fileDataResponse.text().catch(() => '')
-                            : '';
-
-                        capture(AnalyticsEvents.FILE_UPLOAD, {
-                            success: false,
-                            file_count: files.length,
-                            error: rawBody || 'No response',
-                            status: fileDataResponse?.status,
-                        });
-
-                        // Say why. A 403 here means they are not allowed to
-                        // upload, which 'please try again' invites them to do
-                        // forever.
-                        let detail: unknown = null;
-                        try {
-                            detail = JSON.parse(rawBody)?.detail;
-                        } catch {
-                            // Not JSON. The generic message below covers it.
-                        }
-                        addToast(
-                            typeof detail === 'string'
-                                ? detail
-                                : t('File upload failed. Please try again.'),
-                            'error',
-                        );
-                    }
-                } catch (error) {
-                    // Track file upload error
-                    trackError(error as Error, {
-                        action: 'file_upload',
-                        file_count: files.length,
-                    });
-                    
-                    addToast(t('An error occurred during file upload. Please try again.'), 'error'); 
-                }
+                void uploadFiles(files);
                 if (!message.trim()) {
                     setIsSending(false); // Re-enable input if only uploading files
                     return;

@@ -1,4 +1,5 @@
 {
+  "Uploading {name}. You can keep working.": "Enviando {name}. Você pode continuar trabalhando.",
   "_review": "Machine-drafted by Claude on 2026-12-06. Pending review by a native speaker. Keys are the English text; see docs/ENGINEERING_OVERVIEW.md, Interface translation.",
   ", and its {count} documents": {
     "one": ", e o seu documento",
