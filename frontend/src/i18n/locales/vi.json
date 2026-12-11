@@ -1,4 +1,8 @@
 {
+  "Create a password reset link": "Tạo liên kết đặt lại mật khẩu",
+  "Send this link to {email}. It lets them choose a new password, once, within {hours} hours.": "Gửi liên kết này cho {email}. Liên kết cho phép chọn mật khẩu mới một lần, trong vòng {hours} giờ.",
+  "Password reset link": "Liên kết đặt lại mật khẩu",
+  "Could not create a reset link.": "Không thể tạo liên kết đặt lại.",
   "Add a link (YouTube or web page)": "Thêm liên kết (YouTube hoặc trang web)",
   "Paste a YouTube or web page link": "Dán liên kết YouTube hoặc trang web",
   "Add": "Thêm",

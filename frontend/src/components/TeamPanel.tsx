@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../api';
-import { X } from 'lucide-react';
+import { KeyRound, X } from 'lucide-react';
 
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
@@ -104,6 +104,10 @@ const TeamPanel: React.FC = () => {
     const [orgMembers, setOrgMembers] = useState<OrgMember[]>([]);
     const [savingAccessFor, setSavingAccessFor] = useState<number | null>(null);
     const [memberToRemove, setMemberToRemove] = useState<OrgMember | null>(null);
+    // A one-time password reset link for a member, shown here for the admin to
+    // pass on. Without a mail server, "Forgot password" sends nothing.
+    const [resetLink, setResetLink] = useState<{ email: string; url: string; hours: number } | null>(null);
+    const [issuingResetFor, setIssuingResetFor] = useState<number | null>(null);
     const [membersError, setMembersError] = useState<string | null>(null);
     // What has happened to this team, as opposed to what it looks like now.
     // Removals used to leave no trace anywhere, so somebody missing from the
@@ -173,6 +177,29 @@ const TeamPanel: React.FC = () => {
             addToast('Could not remove member', 'error');
         }
         setMemberToRemove(null);
+    };
+
+    const issueResetLink = async (memberUserId: number, email: string) => {
+        const orgId = activeOrganizationId ?? orgContext?.organization_id ?? null;
+        if (!user || !orgId) return;
+        setIssuingResetFor(memberUserId);
+        try {
+            const res = await apiFetch(
+                `/api/v1/organizations/${orgId}/members/${memberUserId}/reset-link`,
+                { method: 'POST' },
+            );
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.url) {
+                setResetLink({ email, url: data.url, hours: data.expires_in_hours ?? 24 });
+                await fetchTeamEvents();
+            } else {
+                addToast(data.detail || t('Could not create a reset link.'), 'error');
+            }
+        } catch {
+            addToast(t('Could not create a reset link.'), 'error');
+        } finally {
+            setIssuingResetFor(null);
+        }
     };
 
     const cancelInvite = async (inviteId: number, email: string) => {
@@ -494,6 +521,40 @@ const TeamPanel: React.FC = () => {
                         </div>
                     )}
 
+                    {resetLink && (
+                        <div className="mt-3 rounded-md border p-3 text-sm">
+                            <p className="mb-2">
+                                {t('Send this link to {email}. It lets them choose a new password, once, within {hours} hours.', { email: resetLink.email, hours: resetLink.hours })}
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    readOnly
+                                    value={resetLink.url}
+                                    onFocus={(e) => e.currentTarget.select()}
+                                    className="flex-1 rounded border px-2 py-1 text-xs font-mono"
+                                    aria-label={t('Password reset link')}
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={async () => {
+                                        try {
+                                            await navigator.clipboard.writeText(resetLink.url);
+                                            addToast(t('Link copied'), 'success');
+                                        } catch {
+                                            addToast(t('Could not copy. Select the link and copy it.'), 'error');
+                                        }
+                                    }}
+                                >
+                                    {t('Copy')}
+                                </Button>
+                                <Button size="icon-sm" variant="ghost" onClick={() => setResetLink(null)} aria-label={t('Close')}>
+                                    <X className="size-3.5" />
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Current members, with what each of them can see.
                         Reach used to be fixed at invite time, so moving
                         somebody between workspaces meant removing and
@@ -560,6 +621,18 @@ const TeamPanel: React.FC = () => {
                                                             <SelectItem value="admin">{t('Admin')}</SelectItem>
                                                         </SelectContent>
                                                     </Select>
+                                                )}
+                                                {m.role !== 'owner' && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        disabled={issuingResetFor === m.user_id}
+                                                        onClick={() => issueResetLink(m.user_id, m.email)}
+                                                        title={t('Create a password reset link')}
+                                                        aria-label={t('Create a password reset link')}
+                                                    >
+                                                        <KeyRound className="size-3.5" />
+                                                    </Button>
                                                 )}
                                                 {m.role !== 'owner' && (
                                                     <Button

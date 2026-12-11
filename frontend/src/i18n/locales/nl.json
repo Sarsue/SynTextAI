@@ -1,4 +1,8 @@
 {
+  "Create a password reset link": "Een link maken om het wachtwoord te herstellen",
+  "Send this link to {email}. It lets them choose a new password, once, within {hours} hours.": "Stuur deze link naar {email}. Hiermee kan eenmalig binnen {hours} uur een nieuw wachtwoord worden gekozen.",
+  "Password reset link": "Link om het wachtwoord te herstellen",
+  "Could not create a reset link.": "De link kon niet worden gemaakt.",
   "Add a link (YouTube or web page)": "Link toevoegen (YouTube of webpagina)",
   "Paste a YouTube or web page link": "Plak een YouTube- of webpaginalink",
   "Add": "Toevoegen",

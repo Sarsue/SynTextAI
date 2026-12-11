@@ -1,4 +1,8 @@
 {
+  "Create a password reset link": "Создать ссылку для сброса пароля",
+  "Send this link to {email}. It lets them choose a new password, once, within {hours} hours.": "Отправьте эту ссылку {email}. По ней можно один раз задать новый пароль в течение {hours} ч.",
+  "Password reset link": "Ссылка для сброса пароля",
+  "Could not create a reset link.": "Не удалось создать ссылку.",
   "Add a link (YouTube or web page)": "Добавить ссылку (YouTube или веб-страница)",
   "Paste a YouTube or web page link": "Вставьте ссылку на YouTube или веб-страницу",
   "Add": "Добавить",

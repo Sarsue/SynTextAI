@@ -1,4 +1,8 @@
 {
+  "Create a password reset link": "创建密码重置链接",
+  "Send this link to {email}. It lets them choose a new password, once, within {hours} hours.": "把此链接发给 {email}。对方可在 {hours} 小时内用它设置一次新密码。",
+  "Password reset link": "密码重置链接",
+  "Could not create a reset link.": "无法创建重置链接。",
   "Add a link (YouTube or web page)": "添加链接（YouTube 或网页）",
   "Paste a YouTube or web page link": "粘贴 YouTube 或网页链接",
   "Add": "添加",

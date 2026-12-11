@@ -1,4 +1,8 @@
 {
+  "Create a password reset link": "비밀번호 재설정 링크 만들기",
+  "Send this link to {email}. It lets them choose a new password, once, within {hours} hours.": "이 링크를 {email}에게 보내세요. {hours}시간 안에 한 번 새 비밀번호를 정할 수 있습니다.",
+  "Password reset link": "비밀번호 재설정 링크",
+  "Could not create a reset link.": "재설정 링크를 만들지 못했습니다.",
   "Add a link (YouTube or web page)": "링크 추가(YouTube 또는 웹 페이지)",
   "Paste a YouTube or web page link": "YouTube 또는 웹 페이지 링크를 붙여 넣으세요",
   "Add": "추가",

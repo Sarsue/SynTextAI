@@ -1,4 +1,8 @@
 {
+  "Create a password reset link": "Link zum Zurücksetzen des Passworts erstellen",
+  "Send this link to {email}. It lets them choose a new password, once, within {hours} hours.": "Senden Sie diesen Link an {email}. Damit kann einmalig innerhalb von {hours} Stunden ein neues Passwort gewählt werden.",
+  "Password reset link": "Link zum Zurücksetzen des Passworts",
+  "Could not create a reset link.": "Der Link konnte nicht erstellt werden.",
   "Add a link (YouTube or web page)": "Link hinzufügen (YouTube oder Webseite)",
   "Paste a YouTube or web page link": "YouTube- oder Webseiten-Link einfügen",
   "Add": "Hinzufügen",

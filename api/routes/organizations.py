@@ -5,8 +5,10 @@ owner of their own. Rather than a persistent switcher, the app asks which
 organization they are entering when there is more than one, so the tenant
 boundary is explicit rather than a dropdown people misread.
 """
+from datetime import timedelta
 from typing import Dict, List, Optional
 import logging
+import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, EmailStr
@@ -19,6 +21,7 @@ from ..core.permissions import (
 )
 from ..services.email_service import send_workspace_invite, EmailNotConfigured, app_url
 from ..core.auth import authenticate_user, get_store
+from ..core.sessions import hash_token
 from api.repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)
@@ -597,6 +600,65 @@ async def set_member_access(
         "scope": body.scope,
         "workspace_ids": body.workspace_ids,
         "role": body.role,
+    }
+
+
+# A reset link an administrator hands over by hand (2026-12-11).
+#
+# Without a mail server, "Forgot password" sends nothing, and a self-hosted
+# install often has none: a member who forgot their password was locked out
+# for good. This makes the same one-time token the email would carry and
+# shows it to the administrator, who passes it on. It lasts a day rather than
+# an hour, because it travels through a person, not an inbox.
+#
+# Who may issue one for whom: never for yourself (change it in Settings),
+# never for an owner, and an admin only for staff. Otherwise an admin could
+# reset the owner's password, or another admin's, and sign in as them.
+ADMIN_RESET_LINK_TTL = timedelta(hours=24)
+_ROLE_RANK = {"owner": 3, "admin": 2, "staff": 1, "member": 1}
+
+
+@organizations_router.post("/{organization_id}/members/{member_user_id}/reset-link")
+async def issue_member_reset_link(
+    organization_id: int = Path(...),
+    member_user_id: int = Path(...),
+    user_data: Dict = Depends(authenticate_user),
+    store: RepositoryManager = Depends(get_store),
+):
+    user_id = user_data["user_id"]
+    await assert_organization_capability(
+        store, user_id, organization_id, Capability.CHANGE_MEMBER_ACCESS
+    )
+    if member_user_id == user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Change your own password in Settings.",
+        )
+    actor_role = await store.org_repo.get_role(organization_id, user_id)
+    target_role = await store.org_repo.get_role(organization_id, member_user_id)
+    if target_role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not a member of this organization.")
+    if target_role == "owner" or _ROLE_RANK.get(target_role, 3) >= _ROLE_RANK.get(actor_role, 0):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only issue a reset link for someone with a lower role than yours.",
+        )
+
+    raw = secrets.token_urlsafe(32)
+    await store.auth_repo.create_reset_token(
+        member_user_id, hash_token(raw), ADMIN_RESET_LINK_TTL
+    )
+    await store.org_repo.record_event(
+        organization_id=organization_id,
+        event_type="password_reset_link_issued",
+        actor_user_id=user_id,
+        subject_user_id=member_user_id,
+        subject_email=await store.user_repo.get_email_from_user_id(member_user_id),
+    )
+    logger.info("User %s issued a reset link for user %s", user_id, member_user_id)
+    return {
+        "url": f"{app_url()}/#/reset-password/{raw}",
+        "expires_in_hours": int(ADMIN_RESET_LINK_TTL.total_seconds() // 3600),
     }
 
 
