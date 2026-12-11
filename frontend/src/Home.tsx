@@ -7,7 +7,6 @@ import { usePostHog } from './components/AnalyticsProvider';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
 
-const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
 const RELEASES = 'https://github.com/Sarsue/SynTextAI/releases/latest/download';
 const DOWNLOADS = [
     { os: 'mac', label: 'Download for Mac', url: `${RELEASES}/Syntext-mac.zip` },
@@ -51,6 +50,8 @@ const SUPPORT = [
 const CONTACT_MAIL = 'mailto:osas@osas-inc.com?subject=Syntext';
 const SUPPORT_MAIL = 'mailto:osas@osas-inc.com?subject=Supporting%20Syntext';
 
+// No GitHub on this page (Osas, 2026-12-11): "a product isn't a code base".
+// The way in is the download.
 // Positioning (Osas, 2026-12-09): one message, said plainly. Ask anything, in
 // any language, across your documents, with the source. Then how to run it,
 // and how to reach us. Scores live in the README and the eval files.
@@ -67,14 +68,6 @@ const Home: React.FC = () => {
         });
     }, [navigate]);
 
-    const github = (location: string) => (
-        <Button asChild className="home-btn-primary home-btn-lg">
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" onClick={() => posthog.capture('homepage_github_click', { location })}>
-                Get it on GitHub
-            </a>
-        </Button>
-    );
-
     return (
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
@@ -86,9 +79,6 @@ const Home: React.FC = () => {
             <header className="home-header">
                 <span className="home-logo">Syntext</span>
                 <div className="home-header-actions">
-                    <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="home-link" onClick={() => posthog.capture('homepage_github_click', { location: 'header' })}>
-                        GitHub
-                    </a>
                     <Link to="/login" className="home-link" onClick={() => posthog.capture('homepage_sign_in_click')}>
                         Sign in
                     </Link>
@@ -108,7 +98,15 @@ const Home: React.FC = () => {
                     Across all your company's documents. Every answer shows where it came from.
                 </p>
                 <div className="home-actions">
-                    {github('hero')}
+                    <Button asChild className="home-btn-primary home-btn-lg">
+                        <a href="#download" onClick={(e) => {
+                            e.preventDefault();
+                            document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' });
+                            posthog.capture('homepage_download_jump');
+                        }}>
+                            Download Syntext
+                        </a>
+                    </Button>
                 </div>
             </section>
 
@@ -161,7 +159,7 @@ const Home: React.FC = () => {
                 does what start.sh does: Docker check, download, start, open the
                 setup page. Not signed yet; README says how to get past the
                 first-open warning. */}
-            <section className="home-section">
+            <section className="home-section" id="download">
                 <h2 className="home-section-heading">Download it. Double-click it.</h2>
                 <p className="home-section-sub">
                     Syntext opens in your browser, ready to set up. It needs Docker Desktop, which is free.
@@ -176,10 +174,6 @@ const Home: React.FC = () => {
                         </Button>
                     ))}
                 </div>
-                <p className="home-footnote">
-                    Installing on a server?{' '}
-                    <a className="home-link" href={`${GITHUB_URL}#from-a-terminal`} target="_blank" rel="noreferrer">See the steps on GitHub</a>.
-                </p>
             </section>
 
             <div className="home-divider" />
