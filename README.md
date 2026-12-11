@@ -54,7 +54,9 @@ reach it from anywhere, put it behind your own domain (see
 [Reach it from anywhere](#reach-it-from-anywhere)).
 
 Want to read or change the code? See
-[For developers: run from source](#for-developers-run-from-source).
+[For developers: run from source](#for-developers-run-from-source). To extend
+Syntext for your own work, with add-ons, your own file formats or your own
+tools, see [Building on Syntext](docs/DEVELOPERS.md).
 
 ## What it does
 
@@ -445,6 +447,7 @@ Syntext is free, and keeping it that way is the point.
 Issues and pull requests are welcome. For development, `docker-compose.local.yml`
 runs the stack with hot reload. Read `docs/ENGINEERING_OVERVIEW.md` first: it
 records why things are the way they are, including what was measured and dropped.
+To extend Syntext without changing it, see [Building on Syntext](docs/DEVELOPERS.md).
 
 ## License
 
