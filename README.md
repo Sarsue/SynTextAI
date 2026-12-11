@@ -12,6 +12,50 @@ passages needed to answer it are sent to that provider; run the models yourself
 and nothing leaves. There is no sign-up with us, no per-seat price, and nothing is
 sent to us.
 
+## Get started
+
+1. Install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) and
+   start it once. It is free.
+2. Download Syntext from [syntextai.com](https://syntextai.com), for Mac, Windows
+   or Linux.
+3. Double-click it. It downloads Syntext, starts it and opens the setup page in
+   your browser.
+4. Name your company, create your account and paste your AI model key.
+5. Invite your team from **Settings > Team**.
+
+Run the download again any time to update Syntext. Run `Syntext stop` from a
+terminal to stop it. Syntext and its settings live in a `Syntext` folder in your
+home folder.
+
+The launcher is not signed yet, so the first open warns you:
+
+- **Mac:** if it will not open, go to System Settings, Privacy & Security, and
+  choose Open Anyway.
+- **Windows:** choose More info, then Run anyway.
+
+Direct downloads:
+[Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·
+[Windows](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe) ·
+Linux ([Intel/AMD](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz),
+[ARM](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz))
+
+### Use it on every device
+
+One install serves the whole team. Everyone else opens it in a browser and can
+pin it like an app:
+
+- **iPhone and iPad (Safari):** Share, then Add to Home Screen.
+- **Android (Chrome):** the ⋮ menu, then Install app.
+- **Windows, Mac and Linux (Chrome or Edge):** the install icon at the right of
+  the address bar. **Safari on Mac:** File, then Add to Dock.
+
+Inside your office, people reach it at the address of the machine running it. To
+reach it from anywhere, put it behind your own domain (see
+[Reach it from anywhere](#reach-it-from-anywhere)).
+
+Want to read or change the code? See
+[For developers: run from source](#for-developers-run-from-source).
+
 ## What it does
 
 - **Cited answers.** Ask across all your documents; every answer links to the
@@ -155,27 +199,10 @@ together.
 
 ## Deploy
 
-### Download and run
+### For developers: run from source
 
-1. Install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) and start it once.
-2. Download Syntext for your computer:
-   [Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·
-   [Windows](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe) ·
-   Linux ([Intel/AMD](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz),
-   [ARM](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz))
-3. Double-click it. It downloads Syntext, starts it and opens the setup page in
-   your browser.
-
-Run it again any time to update Syntext. Run `Syntext stop` from a terminal to
-stop it. Syntext and its settings live in a `Syntext` folder in your home folder.
-
-The launcher is not signed yet, so the first open warns you:
-
-- **Mac:** if it will not open, go to System Settings, Privacy & Security, and
-  choose Open Anyway.
-- **Windows:** choose More info, then Run anyway.
-
-### From a terminal
+For people who want to read, change or build on the code. Everyone else, see
+[Get started](#get-started).
 
 ```bash
 git clone https://github.com/Sarsue/SynTextAI.git syntext
@@ -209,6 +236,8 @@ To follow along while it starts:
 ```bash
 docker compose -f docker-compose.selfhost.yml logs -f app
 ```
+
+### Reach it from anywhere
 
 Behind a public domain, put a reverse proxy (Caddy, nginx, Traefik) in front for
 HTTPS and point it at port 3000. Set `APP_URL` to the `https://` address so
