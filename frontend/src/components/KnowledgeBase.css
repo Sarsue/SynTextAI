@@ -47,11 +47,8 @@
     list-style-type: none;
     padding: 0;
     margin: 0;
-    /* Never shrink (2026-12-11). With overflow:auto in a fixed-height column
-       the list was allowed to collapse to zero height, and on a laptop screen
-       the legend and help text took all the room: staff saw "Your Files" with
-       nothing under it while the files were there. The panel scrolls instead. */
-    flex: 1 0 auto;
+    flex-grow: 1;
+    overflow-y: auto;
 }
 
 .file-item {
