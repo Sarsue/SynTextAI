@@ -51,7 +51,7 @@
     "one": "{count} document apart gevraagd",
     "other": "{count} documenten apart gevraagd"
   },
-  "Attach files (PDF, DOCX, TXT, MD)": "Bestanden bijvoegen (PDF, DOCX, TXT, MD)",
+  "Attach files (documents, spreadsheets, audio, video)": "Bestanden bijvoegen (documenten, spreadsheets, audio, video)",
   "Authentication session expired. Please refresh.": "De sessie is verlopen. Vernieuw de pagina.",
   "Back to SyntextAI": "Terug naar SyntextAI",
   "Bad answer": "Slecht antwoord",
@@ -468,7 +468,7 @@
   "Unknown connection status": "Onbekende verbindingsstatus",
   "Unknown error": "Onbekende fout",
   "Unsupported file type or could not determine type for: {name}": "Niet-ondersteund bestandstype of type niet te bepalen voor: {name}",
-  "Unsupported file type. Please upload PDF, DOCX, TXT or MD files.": "Niet-ondersteund bestandstype. Upload PDF-, DOCX-, TXT- of MD-bestanden.",
+  "Unsupported file type. Upload PDF, Word, Excel, CSV, text, Markdown, audio or video files.": "Bestandstype niet ondersteund. Upload PDF-, Word-, Excel-, CSV-, tekst-, Markdown-, audio- of videobestanden.",
   "Unsupported file type: {type}": "Niet-ondersteund bestandstype: {type}",
   "Untitled document": "Naamloos document",
   "Upload PDF, DOCX, TXT or MD files with the 📎 button in the chat.": "Upload PDF-, DOCX-, TXT- of MD-bestanden met de 📎-knop in de chat.",

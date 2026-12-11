@@ -51,7 +51,7 @@
     "one": "Consultou {count} documento separadamente",
     "other": "Consultou {count} documentos separadamente"
   },
-  "Attach files (PDF, DOCX, TXT, MD)": "Anexar arquivos (PDF, DOCX, TXT, MD)",
+  "Attach files (documents, spreadsheets, audio, video)": "Anexar arquivos (documentos, planilhas, áudio, vídeo)",
   "Authentication session expired. Please refresh.": "A sessão expirou. Atualize a página.",
   "Back to SyntextAI": "Voltar ao SyntextAI",
   "Bad answer": "Resposta ruim",
@@ -468,7 +468,7 @@
   "Unknown connection status": "Status de conexão desconhecido",
   "Unknown error": "Erro desconhecido",
   "Unsupported file type or could not determine type for: {name}": "Tipo de arquivo não suportado ou não identificado para: {name}",
-  "Unsupported file type. Please upload PDF, DOCX, TXT or MD files.": "Tipo de arquivo não suportado. Envie arquivos PDF, DOCX, TXT ou MD.",
+  "Unsupported file type. Upload PDF, Word, Excel, CSV, text, Markdown, audio or video files.": "Tipo de arquivo não suportado. Envie arquivos PDF, Word, Excel, CSV, texto, Markdown, áudio ou vídeo.",
   "Unsupported file type: {type}": "Tipo de arquivo não suportado: {type}",
   "Untitled document": "Documento sem título",
   "Upload PDF, DOCX, TXT or MD files with the 📎 button in the chat.": "Envie arquivos PDF, DOCX, TXT ou MD com o botão 📎 no chat.",

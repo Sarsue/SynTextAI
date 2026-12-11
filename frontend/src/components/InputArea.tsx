@@ -59,7 +59,7 @@ const InputArea: React.FC<InputAreaProps> = ({
     const { addToast } = useToast();
     const { t, tp } = useT();
 
-    // Exactly what the processor factory can read: pdf, docx, txt and md.
+    // Exactly what the processor factory can read (api/ingestion SUPPORTED_EXTENSIONS).
     //
     // Not application/msword. The legacy binary .doc format has no processor,
     // python-docx reads only .docx, so the factory maps 'doc' to None and a
@@ -147,13 +147,26 @@ const InputArea: React.FC<InputAreaProps> = ({
     };
 
     const handleAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const selected = Array.from(e.target.files || []);
+        addFiles(Array.from(e.target.files || []));
+        // Let the same file be picked again after it is removed.
+        e.target.value = '';
+    };
+
+    // A file dropped on the message box attaches the way a picked one does.
+    // Without this, the browser opened a dropped recording and played it.
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        if (!e.dataTransfer?.files?.length || !canUpload || textOnly || isSending) return;
+        e.preventDefault();
+        addFiles(Array.from(e.dataTransfer.files));
+    };
+
+    const addFiles = (selected: File[]) => {
         if (selected.length === 0) return;
 
         const supported = selected.filter(isFileSupported);
 
         if (supported.length === 0) {
-            addToast(t('Unsupported file type. Please upload PDF, DOCX, TXT or MD files.'), 'error');
+            addToast(t('Unsupported file type. Upload PDF, Word, Excel, CSV, text, Markdown, audio or video files.'), 'error');
         } else {
             if (selected.length > supported.length) {
                 addToast(tp(selected.length - supported.length, '{count} file skipped. Its type is not supported.', '{count} files skipped. Their type is not supported.'), 'info');
@@ -168,7 +181,6 @@ const InputArea: React.FC<InputAreaProps> = ({
                 return combined;
             });
         }
-        e.target.value = '';
     };
 
     const handleRemoveFile = (fileToRemove: File) => {
@@ -183,7 +195,11 @@ const InputArea: React.FC<InputAreaProps> = ({
     };
 
     return (
-        <div className={`input-area ${darkMode ? 'dark-mode' : ''}`}>
+        <div
+            className={`input-area ${darkMode ? 'dark-mode' : ''}`}
+            onDragOver={e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }}
+            onDrop={handleDrop}
+        >
             {/* Three things the same box can do, named by what the person
                 wants rather than by how it works: an answer, the page it is on,
                 or a document. Writing used to have its own textarea and its own
@@ -283,7 +299,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                         <>
                             <label
                                 htmlFor="file-upload"
-                                title={t('Attach files (PDF, DOCX, TXT, MD)')}
+                                title={t('Attach files (documents, spreadsheets, audio, video)')}
                                 className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'cursor-pointer')}
                             >
                                 <Paperclip className="size-4" />
@@ -292,7 +308,7 @@ const InputArea: React.FC<InputAreaProps> = ({
                                 id="file-upload"
                                 type="file"
                                 multiple
-                                accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.mp3,.m4a,.wav,.mp4,.mov,.webm"
+                                accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.mp3,.m4a,.wav,.mp4,.mov,.webm,audio/*,video/*"
                                 onChange={handleAttachment}
                                 disabled={isSending}
                                 aria-label={t('File upload')}

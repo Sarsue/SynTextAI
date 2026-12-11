@@ -61,7 +61,7 @@
     "many": "Опрошено отдельно {count} документов",
     "other": "Опрошено отдельно {count} документа"
   },
-  "Attach files (PDF, DOCX, TXT, MD)": "Прикрепить файлы (PDF, DOCX, TXT, MD)",
+  "Attach files (documents, spreadsheets, audio, video)": "Прикрепить файлы (документы, таблицы, аудио, видео)",
   "Authentication session expired. Please refresh.": "Сеанс истёк. Обновите страницу.",
   "Back to SyntextAI": "Вернуться в SyntextAI",
   "Bad answer": "Плохой ответ",
@@ -486,7 +486,7 @@
   "Unknown connection status": "Состояние соединения неизвестно",
   "Unknown error": "Неизвестная ошибка",
   "Unsupported file type or could not determine type for: {name}": "Неподдерживаемый тип файла или не удалось определить тип: {name}",
-  "Unsupported file type. Please upload PDF, DOCX, TXT or MD files.": "Неподдерживаемый тип файла. Загрузите файлы PDF, DOCX, TXT или MD.",
+  "Unsupported file type. Upload PDF, Word, Excel, CSV, text, Markdown, audio or video files.": "Неподдерживаемый тип файла. Загрузите файлы PDF, Word, Excel, CSV, текст, Markdown, аудио или видео.",
   "Unsupported file type: {type}": "Неподдерживаемый тип файла: {type}",
   "Untitled document": "Документ без названия",
   "Upload PDF, DOCX, TXT or MD files with the 📎 button in the chat.": "Загружайте файлы PDF, DOCX, TXT или MD кнопкой 📎 в чате.",
