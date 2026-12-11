@@ -192,6 +192,21 @@ second sheet, a CSV's names no place, and the model is told the same. Measured o
 CSV, 7 questions, 3 passes: 20 of 21 right and cited, the refusal held every
 pass, French worked; the miss was a right but uncited answer.
 
+**Links** (`api/ingestion/links.py`, `POST /api/v1/files/link`, 2026-12-10):
+the link button in the message box adds a YouTube video or a web page, with the
+same rights, name check and job as an upload. A web page is fetched once, cut
+to its main text by trafilatura and stored as `<title>.md` with its source URL
+at the top; later edits to the page are not seen. A YouTube video is checked at
+once (exists, not live, under `MAX_VIDEO_SECONDS`, 4 hours by default); the
+worker then downloads only its M4A audio with yt-dlp and the media reader
+transcribes it, so it cites and plays like an upload, and a retry finds the
+audio already stored. The server fetches what people paste, so every address a
+host resolves to, on each redirect too, must be public; there is no DNS
+pinning. Measured: the MIT 6.006 lecture's 42 MB audio stored in 8.7 s;
+Wikipedia, MIT OCW and BBC pages read cleanly (Wikipedia refuses a generic
+user agent, so the reader names itself). Not yet: playlists, X, Reddit, pages
+that need a sign-in or JavaScript.
+
 **Audio and video** (`api/ingestion/media.py`, `speech/`, 2026-12-10): .mp3,
 .m4a, .wav, .mp4, .mov, .webm. The speech service is its own container
 (faster-whisper `large-v3-turbo` int8), so the main image stays CPU-only;

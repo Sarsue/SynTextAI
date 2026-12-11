@@ -26,6 +26,8 @@ sent to us.
   [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on your own
   machine. A citation says the time, "at 12:04", and plays from there. Optional:
   see [Audio and video](#audio-and-video).
+- **Links.** Paste a YouTube video or a web page. A video is transcribed like a
+  recording; a page is kept as text with its source.
 - **Hybrid search.** Finds passages by meaning and by exact words, including
   identifiers such as error codes, part numbers and figures, then ranks them
   together.
