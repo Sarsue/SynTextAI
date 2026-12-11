@@ -433,6 +433,19 @@ class SPAStaticFiles(StaticFiles):
         return response
 
 
+# Add-ons (core/addons.py): what an install adds without changing Syntext.
+# Loaded before the catch-all static mount so their paths are reached first.
+from .core import addons as _addons
+
+
+@app.get("/api/v1/addons")
+async def addon_assets():
+    """What the home page should load from add-ons. Empty on almost every install."""
+    return {"home": _addons.home_assets()}
+
+
+_addons.load(app)
+
 # Mount static files LAST - this ensures the above routes take precedence
 # Note: StaticFiles will only handle requests for files that exist
 app.mount("/", SPAStaticFiles(directory=build_path, html=True), name="static")

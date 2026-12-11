@@ -113,6 +113,8 @@ services:
       - "${APP_PORT:-3000}:3000"
     volumes:
       - document_storage:/app/data
+      # Add-ons (api/core/addons.py). Empty unless the owner put one here.
+      - ./addons:/app/addons:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
       interval: 30s

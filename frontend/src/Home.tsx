@@ -50,12 +50,39 @@ const SUPPORT = [
 const CONTACT_MAIL = 'mailto:osas@osas-inc.com?subject=Syntext';
 const SUPPORT_MAIL = 'mailto:osas@osas-inc.com?subject=Supporting%20Syntext';
 
-// No GitHub on this page (Osas, 2026-12-11): "a product isn't a code base".
-// The way in is the download.
+const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
+
+// GitHub (Osas, 2026-12-11): "a product isn't a code base", so the way in is
+// the download. GitHub appears once, low on the page, for people who want to
+// build on it.
 // Positioning (Osas, 2026-12-09): one message, said plainly. Ask anything, in
 // any language, across your documents, with the source. Then how to run it,
 // and how to reach us. Scores live in the README and the eval files.
 const Home: React.FC = () => {
+    // Load what add-ons want on the home page (api/core/addons.py). Each asset
+    // is added once, from this server only.
+    useEffect(() => {
+        fetch('/api/v1/addons', { credentials: 'same-origin' })
+            .then(r => (r.ok ? r.json() : { home: [] }))
+            .then((data: { home?: { script?: string; style?: string }[] }) => {
+                for (const asset of data.home || []) {
+                    if (asset.style?.startsWith('/') && !document.querySelector(`link[href="${asset.style}"]`)) {
+                        const link = document.createElement('link');
+                        link.rel = 'stylesheet';
+                        link.href = asset.style;
+                        document.head.appendChild(link);
+                    }
+                    if (asset.script?.startsWith('/') && !document.querySelector(`script[src="${asset.script}"]`)) {
+                        const script = document.createElement('script');
+                        script.src = asset.script;
+                        script.defer = true;
+                        document.body.appendChild(script);
+                    }
+                }
+            })
+            .catch(() => undefined);
+    }, []);
+
     const { darkMode } = useUserContext();
     const posthog = usePostHog();
     const navigate = useNavigate();
@@ -191,6 +218,25 @@ const Home: React.FC = () => {
             </section>
 
             <div className="home-divider" />
+
+            <section className="home-section">
+                <h2 className="home-section-heading">Make it yours.</h2>
+                <p className="home-section-sub">
+                    Syntext is open source. Fork it to add tools to a workspace, connect your own apps, or run it as a service for others.
+                </p>
+                <div className="home-actions">
+                    <Button asChild variant="outline" className="home-btn-outline home-btn-lg">
+                        <a href={GITHUB_URL} onClick={() => posthog.capture('homepage_github_click')}>
+                            View on GitHub
+                        </a>
+                    </Button>
+                </div>
+            </section>
+            <div className="home-divider" />
+
+            {/* Add-ons fill this (api/core/addons.py). Empty on every install
+                but the ones that add something. */}
+            <div id="home-addons" />
 
             <section className="home-section">
                 <h2 className="home-section-heading">Questions, or want to help?</h2>

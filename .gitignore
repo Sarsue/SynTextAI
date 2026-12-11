@@ -246,3 +246,6 @@ backups/
 
 # Cross-lingual test documents; sources listed in api/evals/xlingual_benchmark.yaml
 api/evals/corpus/
+
+# Add-ons are the install's own, never part of Syntext (api/core/addons.py).
+/addons/
