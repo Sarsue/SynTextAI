@@ -1,4 +1,10 @@
 {
+  "Add a link (YouTube or web page)": "Добавить ссылку (YouTube или веб-страница)",
+  "Paste a YouTube or web page link": "Вставьте ссылку на YouTube или веб-страницу",
+  "Add": "Добавить",
+  "Adding\u2026": "Добавление…",
+  "Added {name}.": "Добавлено: {name}.",
+  "Could not add the link.": "Не удалось добавить ссылку.",
   "Uploading {name}. You can keep working.": "Загружается {name}. Можно продолжать работу.",
   "_review": "Machine-drafted by Claude on 2026-12-06. Pending review by a native speaker. Keys are the English text; see docs/ENGINEERING_OVERVIEW.md, Interface translation.",
   ", and its {count} documents": {

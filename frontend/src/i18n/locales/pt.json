@@ -1,4 +1,10 @@
 {
+  "Add a link (YouTube or web page)": "Adicionar um link (YouTube ou página da web)",
+  "Paste a YouTube or web page link": "Cole um link do YouTube ou de uma página da web",
+  "Add": "Adicionar",
+  "Adding\u2026": "Adicionando…",
+  "Added {name}.": "{name} foi adicionado.",
+  "Could not add the link.": "Não foi possível adicionar o link.",
   "Uploading {name}. You can keep working.": "Enviando {name}. Você pode continuar trabalhando.",
   "_review": "Machine-drafted by Claude on 2026-12-06. Pending review by a native speaker. Keys are the English text; see docs/ENGINEERING_OVERVIEW.md, Interface translation.",
   ", and its {count} documents": {

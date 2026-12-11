@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Paperclip, X } from 'lucide-react';
+import { Link2, Paperclip, X } from 'lucide-react';
 
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import './InputArea.css';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { apiFetch } from '../api';
 import { cn } from '@/lib/utils';
 import { useT } from '../i18n';
 
@@ -143,6 +145,39 @@ const InputArea: React.FC<InputAreaProps> = ({
                 setMessage('');
                 setAttachedFiles([]);
             });
+        }
+    };
+
+    // A link added as a document (api/ingestion/links.py): a YouTube video is
+    // transcribed like an uploaded recording, a web page is read as text.
+    const [linkOpen, setLinkOpen] = useState(false);
+    const [linkUrl, setLinkUrl] = useState('');
+    const [addingLink, setAddingLink] = useState(false);
+
+    const addLink = async () => {
+        const url = linkUrl.trim();
+        if (!url || addingLink) return;
+        setAddingLink(true);
+        try {
+            const query = workspaceId != null ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '';
+            const res = await apiFetch(`api/v1/files/link${query}`, {
+                method: 'POST',
+                body: JSON.stringify({ url }),
+            });
+            const body = await res.json().catch(() => null);
+            if (res.ok) {
+                const name = body?.files?.[0]?.file_name ?? url;
+                addToast(t('Added {name}.', { name }), 'success');
+                setLinkUrl('');
+                setLinkOpen(false);
+                await onContentAdded();
+            } else {
+                addToast(typeof body?.detail === 'string' ? body.detail : t('Could not add the link.'), 'error');
+            }
+        } catch {
+            addToast(t('Could not add the link.'), 'error');
+        } finally {
+            setAddingLink(false);
         }
     };
 
@@ -290,6 +325,29 @@ const InputArea: React.FC<InputAreaProps> = ({
                     ))}
                 </div>
             )}
+            {linkOpen && canUpload && !textOnly && (
+                <div className="link-row">
+                    <Input
+                        type="url"
+                        autoFocus
+                        value={linkUrl}
+                        onChange={e => setLinkUrl(e.target.value)}
+                        onKeyDown={e => {
+                            if (e.key === 'Enter') { e.preventDefault(); void addLink(); }
+                            if (e.key === 'Escape') setLinkOpen(false);
+                        }}
+                        placeholder={t('Paste a YouTube or web page link')}
+                        aria-label={t('Paste a YouTube or web page link')}
+                        disabled={addingLink}
+                    />
+                    <Button onClick={() => void addLink()} disabled={addingLink || !linkUrl.trim()}>
+                        {addingLink ? t('Adding…') : t('Add')}
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => setLinkOpen(false)} aria-label={t('Cancel')}>
+                        <X className="size-4" />
+                    </Button>
+                </div>
+            )}
             <div className="input-controls">
                 <div className="left-controls">
                     {/* Uploading is owner-only on the backend, so staff would
@@ -304,6 +362,18 @@ const InputArea: React.FC<InputAreaProps> = ({
                             >
                                 <Paperclip className="size-4" />
                             </label>
+                            {!textOnly && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title={t('Add a link (YouTube or web page)')}
+                                    aria-label={t('Add a link (YouTube or web page)')}
+                                    onClick={() => setLinkOpen(open => !open)}
+                                    disabled={isSending}
+                                >
+                                    <Link2 className="size-4" />
+                                </Button>
+                            )}
                             <input
                                 id="file-upload"
                                 type="file"

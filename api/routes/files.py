@@ -12,6 +12,8 @@ from ..core.utils import (
     generate_signed_url,
     move_object_to_workspace,
     object_path_from_url,
+    canonical_document_url,
+    workspace_object_path,
     SIGNED_URL_TTL,
 )
 from ..core.storage_backends import get_backend, verify_signature, content_type_for
@@ -288,6 +290,92 @@ async def save_file(
     except Exception as e:
         logger.error(f"Error saving file: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Could not save file")
+
+class LinkRequest(BaseModel):
+    url: str = Field(..., max_length=2048)
+
+
+@files_router.post("/link", status_code=status.HTTP_202_ACCEPTED, response_model=UploadResponse)
+@limiter.limit(UPLOAD_RATE_LIMIT)
+async def add_link(
+    request: Request,
+    body: LinkRequest,
+    workspace_id: Optional[int] = Query(None, description="Workspace to add the link to"),
+    user_data: Dict = Depends(authenticate_user),
+    store: RepositoryManager = Depends(get_store),
+):
+    """Add a YouTube video or a web page as a document (api/ingestion/links.py).
+
+    The same checks as an upload: who may add documents here, and one name per
+    workspace. A web page is read now and stored as Markdown; a video is looked
+    up now and its audio is downloaded by the worker.
+    """
+    from ..ingestion.links import LinkRefused, kind_of, read_web_page, youtube_info
+
+    user_id = user_data["user_id"]
+    if not workspace_id:
+        # The same fallback as an upload: a workspace this person can see.
+        accessible = await store.workspace_repo.list_accessible_workspaces(user_id)
+        workspace_id = accessible[0]["id"] if accessible else None
+    if not workspace_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a workspace to add the link to.")
+    await check_can_upload_to_workspace(workspace_id, user_id, store)
+    url = body.url.strip()
+    try:
+        kind = kind_of(url)
+        if kind == "youtube":
+            if not await asyncio.to_thread(speech_available):
+                raise HTTPException(status_code=400, detail=SPEECH_OFF)
+            info = await asyncio.to_thread(youtube_info, url)
+            if info["filesize"] > MAX_MEDIA_SIZE_MB * 1024 * 1024:
+                raise LinkRefused(f"That video's audio is larger than {MAX_MEDIA_SIZE_MB} MB")
+            file_name, data, size = info["file_name"], None, info["filesize"]
+        else:
+            file_name, markdown = await asyncio.to_thread(read_web_page, url)
+            data = markdown.encode("utf-8")
+            size = len(data)
+    except LinkRefused as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    if await store.file_repo.file_name_exists_in_workspace(workspace_id, file_name):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{file_name} is already in this workspace. Delete it first to add it again.",
+        )
+    await assert_can_create_doc(store, user_id, workspace_id=workspace_id)
+
+    file_id = await store.file_repo.add_file(
+        user_id=user_id, file_name=file_name, file_url="",
+        file_size_bytes=int(size or 0), workspace_id=workspace_id,
+    )
+    if not file_id:
+        raise HTTPException(status_code=500, detail="Could not add the link")
+
+    if data is not None:
+        document_url = await store_document_bytes(data, workspace_id, file_id, file_name)
+    else:
+        # The object is written by the worker (fetch_youtube_audio); its URL
+        # is known now, so the row and the job carry it from the start.
+        document_url = canonical_document_url(workspace_object_path(workspace_id, file_id, file_name))
+    if not document_url or not await store.file_repo.set_file_url(file_id, document_url):
+        await store.file_repo.delete_file_entry(file_id)
+        raise HTTPException(status_code=500, detail="Could not add the link")
+
+    payload = {
+        "file_id": int(file_id), "user_id": int(user_id), "workspace_id": int(workspace_id),
+        "filename": file_name, "file_url": document_url, "comprehension_level": "Beginner",
+        "file_size_bytes": int(size or 0),
+    }
+    if data is None:
+        payload["source_url"] = url
+    await store.agent_run_repo.enqueue_run(
+        run_type="ingest_file", agent_name="IngestionAgent", agent_version=None,
+        payload=payload, user_id=int(user_id), workspace_id=int(workspace_id),
+        file_id=int(file_id), priority=200, max_attempts=3,
+    )
+    file_record = await store.file_repo.get_file_by_id(file_id=file_id)
+    return UploadResponse(message=f"Added {file_name}.", files=[FileResponse.model_validate(file_record)])
+
 
 # Route to retrieve files
 @files_router.get("", response_class=JSONResponse)

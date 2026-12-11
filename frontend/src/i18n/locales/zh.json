@@ -1,4 +1,10 @@
 {
+  "Add a link (YouTube or web page)": "添加链接（YouTube 或网页）",
+  "Paste a YouTube or web page link": "粘贴 YouTube 或网页链接",
+  "Add": "添加",
+  "Adding\u2026": "正在添加…",
+  "Added {name}.": "已添加 {name}。",
+  "Could not add the link.": "无法添加该链接。",
   "Uploading {name}. You can keep working.": "正在上传 {name}。你可以继续操作。",
   "_review": "Machine-drafted by Claude on 2026-12-06. Pending review by a native speaker. Keys are the English text; see docs/ENGINEERING_OVERVIEW.md, Interface translation.",
   ", and its {count} documents": "，以及其中的 {count} 份文档",

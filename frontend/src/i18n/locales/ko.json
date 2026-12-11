@@ -1,4 +1,10 @@
 {
+  "Add a link (YouTube or web page)": "링크 추가(YouTube 또는 웹 페이지)",
+  "Paste a YouTube or web page link": "YouTube 또는 웹 페이지 링크를 붙여 넣으세요",
+  "Add": "추가",
+  "Adding\u2026": "추가 중…",
+  "Added {name}.": "{name}을(를) 추가했습니다.",
+  "Could not add the link.": "링크를 추가하지 못했습니다.",
   "Uploading {name}. You can keep working.": "{name} 업로드 중입니다. 계속 작업하셔도 됩니다.",
   "_review": "Machine-drafted by Claude on 2026-12-06. Pending review by a native speaker. Keys are the English text; see docs/ENGINEERING_OVERVIEW.md, Interface translation.",
   ", and its {count} documents": ", 그리고 문서 {count}개",

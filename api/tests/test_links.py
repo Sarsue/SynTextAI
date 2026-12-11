@@ -1,0 +1,80 @@
+"""Links added as documents (api/ingestion/links.py, POST /api/v1/files/link)."""
+import socket
+
+import pytest
+
+from api.ingestion import links
+from api.ingestion.links import LinkRefused, kind_of, read_web_page, safe_get
+
+pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+
+def test_what_kind_of_link_it_is():
+    assert kind_of("https://www.youtube.com/watch?v=ZA-tUyM_y7s&list=PL1") == "youtube"
+    assert kind_of("https://youtu.be/ZA-tUyM_y7s") == "youtube"
+    assert kind_of("https://www.youtube.com/shorts/abc") == "youtube"
+    assert kind_of("https://en.wikipedia.org/wiki/Algorithm") == "web"
+    for bad in ("ftp://x.com/a", "javascript:alert(1)", "not a link", ""):
+        with pytest.raises(LinkRefused):
+            kind_of(bad)
+    with pytest.raises(LinkRefused, match="single video"):
+        kind_of("https://www.youtube.com/playlist?list=PL1")
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "10.1.2.3", "192.168.0.10", "169.254.169.254", "::1"])
+def test_a_link_into_a_private_network_is_never_fetched(monkeypatch, address):
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    monkeypatch.setattr(socket, "getaddrinfo",
+                        lambda *a, **k: [(family, socket.SOCK_STREAM, 6, "", (address, 80))])
+    with pytest.raises(LinkRefused, match="private network"):
+        safe_get("http://looks-public.example.com/")
+
+
+def test_a_web_page_is_kept_as_its_main_text_with_its_source(monkeypatch):
+    html = ("<html><head><title>Leave policy</title></head><body><nav>Home | About | Login</nav>"
+            "<article><h1>Leave policy</h1><p>" + "Staff get 25 days of paid leave a year. " * 8 +
+            "</p></article><footer>Copyright</footer></body></html>")
+    monkeypatch.setattr(links, "safe_get",
+                        lambda url: ("https://example.com/leave", html.encode(), "text/html; charset=utf-8"))
+    name, markdown = read_web_page("https://example.com/leave")
+    assert name == "Leave policy.md"
+    assert markdown.startswith("# Leave policy\n\nSource: https://example.com/leave")
+    assert "25 days of paid leave" in markdown
+    assert markdown.count("# Leave policy") == 1
+
+
+def test_a_file_link_is_sent_back_to_uploading(monkeypatch):
+    monkeypatch.setattr(links, "safe_get", lambda url: (url, b"%PDF-1.4", "application/pdf"))
+    with pytest.raises(LinkRefused, match="upload it"):
+        read_web_page("https://example.com/manual.pdf")
+
+
+async def test_adding_a_link_needs_upload_rights(store, tenant, client):
+    ws = await tenant.workspace("Finance")
+    reader = await tenant.member(scope="workspace", workspaces=[ws])
+    res = await client.as_(reader).post(f"/api/v1/files/link?workspace_id={ws}",
+                                        json={"url": "https://example.com/"})
+    assert res.status_code == 403
+
+
+async def test_a_private_link_is_refused_with_the_reason(store, tenant, client):
+    ws = await tenant.workspace("Finance")
+    res = await client.as_(tenant.owner).post(f"/api/v1/files/link?workspace_id={ws}",
+                                              json={"url": "http://localhost:3000/health"})
+    assert res.status_code == 400
+    assert "private network" in res.json()["detail"]
+    assert await store.file_repo.file_name_exists_in_workspace(ws, "localhost.md") is False
+
+
+async def test_a_web_page_becomes_a_document_and_is_queued(store, tenant, client, monkeypatch):
+    ws = await tenant.workspace("Finance")
+    monkeypatch.setattr(links, "read_web_page",
+                        lambda url: ("Leave policy.md", "# Leave policy\n\nStaff get 25 days.\n"))
+    res = await client.as_(tenant.owner).post(f"/api/v1/files/link?workspace_id={ws}",
+                                              json={"url": "https://example.com/leave"})
+    assert res.status_code == 202, res.text
+    assert res.json()["files"][0]["file_name"] == "Leave policy.md"
+    assert await store.file_repo.file_name_exists_in_workspace(ws, "Leave policy.md")
+    again = await client.as_(tenant.owner).post(f"/api/v1/files/link?workspace_id={ws}",
+                                                json={"url": "https://example.com/leave"})
+    assert again.status_code == 409

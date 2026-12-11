@@ -456,6 +456,21 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
 
 
             try:
+                # A YouTube link (api/ingestion/links.py): its audio is fetched
+                # into storage here, once, then read like an uploaded file. A
+                # retry after a crash finds it stored and goes straight on.
+                source_url = payload.get("source_url")
+                if source_url:
+                    from api.core.storage_backends import get_backend
+                    from api.core.utils import object_path_from_url
+                    from api.ingestion.links import fetch_youtube_audio
+
+                    object_path = object_path_from_url(str(file_url))
+                    if not await asyncio.to_thread(get_backend().exists, object_path):
+                        await update_file_status(int(file_id), "extracting")
+                        size = await asyncio.to_thread(fetch_youtube_audio, str(source_url), object_path)
+                        logger.info(f"Fetched {filename} from {source_url}: {size} bytes")
+
                 result = await process_file_data(
                     file_id=int(file_id),
                     user_id=int(user_id),
