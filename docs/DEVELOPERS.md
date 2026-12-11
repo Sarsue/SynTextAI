@@ -20,7 +20,7 @@ Planned parts are being designed now and may change before they ship.
 | Read a new file format | Change `api/ingestion` in your own copy | An add-on registers a reader |
 | Add a tool people run in a workspace | | A Tools menu add-ons fill |
 | Run long work (video, big files) | | Add-on jobs in the worker |
-| Use software the server does not have | | An add-on brings its own container |
+| Use software the server does not have | Install it on the server yourself | Declared in the add-on's manifest |
 
 If what you need would help every Syntext user, consider sending it to the
 project instead. See [Contributing](#contributing).
@@ -62,6 +62,20 @@ that made them.
   in full, and list drafts. Every answer carries its citation.
 
 ## Add-ons
+
+### Trust first
+
+An add-on is Python that runs inside the Syntext app, with the app's full
+rights: the database, the files, the settings and every user's session. Nothing
+contains it. Install only add-ons you wrote or trust as much as Syntext itself.
+The same goes for an add-on's scripts in the browser: served from Syntext's own
+address, they can read anything the app can.
+
+Syntext has no add-on sandbox and no add-on marketplace. Add-ons that run apart
+from the app, with their own narrow permissions, may come later. Until then,
+treat every add-on as part of your install.
+
+### What an add-on is
 
 **Today.** An add-on is a Python package in your install's `addons` folder.
 Syntext loads it when it starts. It can add API routes, its own pages, its own
@@ -194,25 +208,31 @@ stable module.
 
 ## Planned: add-on contract, version 1
 
-This is being designed now.
+This is being designed now. Version 1 is for trusted add-ons only.
 
 - **A manifest.** Each add-on declares its name, version, the contract version
   it was built for, and what it adds. Syntext refuses an add-on built for a
   contract it does not support, instead of half-loading it.
-- **One stable helpers module.** The only thing an add-on imports: who the user
-  is and what they may do, a workspace's documents and transcripts, the
-  configured AI model, saving a result as a file or draft, jobs, and settings.
+- **One helpers module, `syntext.addon`, and nothing else.** An add-on imports
+  only this. It covers the user and what they may do, documents and transcripts,
+  search, the configured AI model, saving results, jobs, settings and events
+  (such as a document finishing ingestion). Every helper checks permission each
+  time it is called, so a job stops reading the moment its person loses access.
+- **Tools, defined by JSON Schema.** A Tools menu in each workspace lists add-on
+  tools. Each declares its inputs as JSON Schema (Syntext draws the form and
+  checks every value on the server), the capability it needs, whether it writes,
+  whether it runs as a job, what it produces, and whether it may be offered over
+  MCP.
+- **Jobs with guarantees.** The worker loads add-ons too. A job has a fixed owner
+  and workspace, a permission check when it runs, visible progress,
+  cancellation, a time limit, a retry that replaces its own output instead of
+  copying it, limits per add-on, and cleanup when it fails.
+- **Pages and home sections,** through a documented frontend API.
 - **Readers.** An add-on registers a reader for a file extension.
-- **Tools.** A Tools menu in each workspace lists add-on tools. A tool has a
-  form, shows progress, and saves its result into the workspace, where it can be
-  searched and cited like anything else.
-- **Pages inside the app,** with the app's header, sign-in and theme.
-- **Jobs.** The worker loads add-ons too, so long work runs in the background
-  with progress.
-- **Its own container,** for software the server image does not have, called
-  over the internal network only.
-- **Connectable tools.** An add-on tool can be offered to connected AI
-  assistants, off by default, turned on one tool at a time.
+- **Outside software, declared.** An add-on lists software it needs and how to
+  install it. Syntext does not start containers for add-ons in version 1.
+- **Connectable tools,** after the permission model: a tool can be offered to
+  connected AI assistants, off by default, turned on one at a time.
 
 ## Examples
 
@@ -246,13 +266,13 @@ network, and follow your own rules on what may be stored.
 A studio wants to turn recorded lectures into short captioned clips for social
 media.
 
-**Planned, with tools, jobs and its own container.** A tool on a recording:
+**Planned, with tools and jobs.** A tool on a recording:
 
 1. Reads the transcript with timings, through the helpers.
 2. Asks the model for strong short moments.
 3. Lets a person pick, trim and edit the caption words.
-4. Sends the audio, words and an image to the add-on's own video container,
-   which makes the clip.
+4. Makes the clip from the audio, the words and an image, with video software
+   the add-on declares and you install on the server.
 5. Saves each clip into the workspace.
 
 Today Syntext keeps a recording's transcript in one-minute passages. Exact clips
@@ -269,17 +289,18 @@ advice.
 
 ## Rules every add-on follows
 
-1. Same permissions as Syntext. Check the user's capability in the workspace for
+1. Trusted code only. Never describe an add-on as sandboxed.
+2. Same permissions as Syntext. Check the user's capability in the workspace for
    every action. Never read another workspace's data.
-2. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
-3. Fails alone. Never take the app down; show errors in your own part of the
+3. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
+4. Fails alone. Never take the app down; show errors in your own part of the
    page.
-4. Results are ordinary documents. Save what a tool makes as a file or draft, so
+5. Results are ordinary documents. Save what a tool makes as a file or draft, so
    people can search, cite and delete it.
-5. No secrets in code or in the browser. Read keys from the environment on the
+6. No secrets in code or in the browser. Read keys from the environment on the
    server.
-6. Write for people: plain words, and say if your add-on is English only.
-7. Measure what you claim on real data before you call it done.
+7. Write for people: plain words, and say if your add-on is English only.
+8. Measure what you claim on real data before you call it done.
 
 ## Contributing
 
