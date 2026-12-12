@@ -3,6 +3,7 @@ import { HashRouter as Router, Route, Routes, Navigate, useLocation } from 'reac
 import { useUserContext } from './UserContext';
 import Home from './Home';
 import Connect from './Connect';
+import Docs from './Docs';
 import Auth, { AuthRef } from './Auth';
 import Setup from './Setup';
 import SignUp from './SignUp';
@@ -76,6 +77,10 @@ const App: React.FC = () => {
                             this work with the AI we already use" for somebody
                             who has not signed up yet. */}
                         <Route path="/connect" element={<Connect />} />
+                        {/* The developer guide, public. The server sends /docs and
+                            /docs/<section> here (api/routes/guide.py). */}
+                        <Route path="/docs" element={<Docs />} />
+                        <Route path="/docs/:section" element={<Docs />} />
                         <Route path="/login" element={<Auth ref={authRef} />} />
                         <Route path="/setup" element={<Setup />} />
                         {/* Its own route, not a mode on the sign-in page.

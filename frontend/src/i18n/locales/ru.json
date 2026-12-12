@@ -852,5 +852,11 @@
   "Nothing here yet.": "Здесь пока ничего нет.",
   "Show more": "Показать ещё",
   "Delete this from your history?": "Удалить это из вашей истории?",
-  "Could not open that result.": "Не удалось открыть этот результат."
+  "Could not open that result.": "Не удалось открыть этот результат.",
+  "Read the guide": "Читать руководство",
+  "Contents": "Содержание",
+  "How to add your own tools, pages and AI models to Syntext.": "Как добавить в Syntext свои инструменты, страницы и модели ИИ.",
+  "The guide could not be loaded. Try again in a moment.": "Не удалось загрузить руководство. Повторите попытку чуть позже.",
+  "Translated by AI. If something is unclear, the English is the original.": "Переведено ИИ. Если что-то неясно, оригиналом считается английский текст.",
+  "Some parts are still in English.": "Некоторые части пока на английском."
 }

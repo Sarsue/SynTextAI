@@ -804,5 +804,11 @@
   "Nothing here yet.": "Aún no hay nada aquí.",
   "Show more": "Mostrar más",
   "Delete this from your history?": "¿Eliminar esto de tu historial?",
-  "Could not open that result.": "No se pudo abrir ese resultado."
+  "Could not open that result.": "No se pudo abrir ese resultado.",
+  "Read the guide": "Leer la guía",
+  "Contents": "Contenido",
+  "How to add your own tools, pages and AI models to Syntext.": "Cómo añadir tus propias herramientas, páginas y modelos de IA a Syntext.",
+  "The guide could not be loaded. Try again in a moment.": "No se pudo cargar la guía. Inténtalo de nuevo en un momento.",
+  "Translated by AI. If something is unclear, the English is the original.": "Traducido por IA. Si algo no está claro, el original es el texto en inglés.",
+  "Some parts are still in English.": "Algunas partes siguen en inglés."
 }

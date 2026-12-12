@@ -309,6 +309,31 @@ native speaker's review (`_review` in each file). Still English: `Home.tsx`
 (the marketing page), server error `detail` messages, and titles the server
 writes, such as "New Chat".
 
+### The developer guide at /docs
+
+Built 2026-12-12 at Osas's request. `docs/DEVELOPERS.md` is the only copy of the
+text: GitHub shows it, and every install shows it at `/docs` (`api/guide.py`,
+`api/routes/guide.py`, `frontend/src/Docs.tsx`) for its own version, with no
+internet. `/docs/<section>` links to one part, the same in every language.
+
+- **Translations** are in `docs/translations/developers.<lang>.json`, keyed by
+  the English text, one entry per paragraph, list item or table cell. An edited
+  paragraph shows in English until it is translated; the rest stays.
+- **After editing the guide:** `python -m api.guide` says what is missing,
+  `--write --model <a strong model>` fills it in. `test_guide.py` fails until
+  then. A translation that changes a command, link or bold mark is refused.
+- **The model matters.** gpt-oss-20b kept every command right and still got
+  meanings wrong in French ("form" as shape, "passing failure" as a tolerable
+  one); a second pass as its own editor did not fix it. Claude Sonnet 5.5 did,
+  for about 25 cents a language. Terms are chosen once per language and kept in
+  the file (`_terms`), or each batch picks its own word for "job".
+- **Machine-translated.** Read for meaning in the passages on trust, data loss
+  and permissions, but no native speaker has reviewed it. The page says so.
+- **The framework's automatic API page is off.** It held `/docs`, and loaded
+  its script from a CDN our security policy blocks.
+- **Addresses live after a `#`** (HashRouter), so search engines see one page,
+  not the guide. Not solved.
+
 ## Accounts: one company per install, invitation only
 
 Decided 2026-12-01, narrowed 2026-12-02: **Syntext is self-hosted only.** No

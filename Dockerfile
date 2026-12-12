@@ -147,6 +147,10 @@ ENV HF_HUB_OFFLINE=1 \
 # Copy the rest of the backend files
 COPY api/ ./api/
 
+# The developer guide and its translations, shown at /docs (api/guide.py).
+COPY docs/DEVELOPERS.md ./docs/
+COPY docs/translations/ ./docs/translations/
+
 # The backup and restore script. It runs on the host, not in here; it ships in
 # the image so an install that only pulls the image still has it.
 COPY syntext ./syntext

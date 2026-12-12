@@ -55,6 +55,7 @@ Want to read or change the code? See
 [For developers: run from source](#for-developers-run-from-source). To extend
 Syntext for your own work, with your own tools and pages, see
 [Building on Syntext](docs/DEVELOPERS.md). It starts with a plug-in you can copy.
+Your own install shows the same guide at `/docs`, in 11 languages.
 
 ## What it does
 

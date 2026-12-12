@@ -78,6 +78,7 @@ services:
       - .env.dev
     volumes:
       - ./api:/app/api
+      - ./docs:/app/docs:ro
       - ./.env.dev:/app/.env
       # Mount CA certificate for PostgreSQL SSL
       - ./api/config/ca-certificate.crt:/app/api/config/ca-certificate.crt:ro

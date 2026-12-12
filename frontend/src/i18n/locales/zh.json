@@ -732,5 +732,11 @@
   "Nothing here yet.": "这里还没有内容。",
   "Show more": "显示更多",
   "Delete this from your history?": "要从你的历史记录中删除吗？",
-  "Could not open that result.": "无法打开该结果。"
+  "Could not open that result.": "无法打开该结果。",
+  "Read the guide": "阅读指南",
+  "Contents": "目录",
+  "How to add your own tools, pages and AI models to Syntext.": "如何为 Syntext 添加您自己的工具、页面和 AI 模型。",
+  "The guide could not be loaded. Try again in a moment.": "无法加载指南。请稍后重试。",
+  "Translated by AI. If something is unclear, the English is the original.": "由 AI 翻译。如有不清楚之处，请以英文原文为准。",
+  "Some parts are still in English.": "部分内容仍为英文。"
 }

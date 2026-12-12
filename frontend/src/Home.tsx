@@ -255,6 +255,11 @@ const Home: React.FC = () => {
                     {t('Syntext is open source. Add your own tools to the Tools menu, connect your own apps, or run it as a service for others.')}
                 </p>
                 <div className="home-actions">
+                    <Button asChild className="home-btn-primary home-btn-lg">
+                        <Link to="/docs" onClick={() => posthog.capture('homepage_docs_click')}>
+                            {t('Read the guide')}
+                        </Link>
+                    </Button>
                     <Button asChild variant="outline" className="home-btn-outline home-btn-lg">
                         <a href={GITHUB_URL} onClick={() => posthog.capture('homepage_github_click')}>
                             {t('View on GitHub')}

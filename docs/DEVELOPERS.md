@@ -14,7 +14,7 @@ Planned parts may change before they ship.
 
 | Word | What it is | Example |
 | --- | --- | --- |
-| **Tool** | Does one job. A form, the work, a result. | Tidy a spreadsheet |
+| **Tool** | Does one thing. A form, the work, a result. | Tidy a spreadsheet |
 | **Page** | A screen of your own, when a form is not enough. | A timeline for cutting clips |
 | **Plug-in** | The folder that brings them. One plug-in can hold many tools and pages. | Your company's plug-in |
 
@@ -450,7 +450,7 @@ docker compose -f docker-compose.selfhost.yml logs app worker | grep -i add-on
 | `Add-on loaded: my_plugin 1.0.0` | It works. Check the person may run the tool, and the device is allowed |
 | `Add-on my_plugin refused: ...` | The label is wrong. The rest of the line says how |
 | `Add-on my_plugin failed to load` | Your code raised an error. It follows in the log |
-| Nothing about it | The folder is not in `addons`, or has no `__init__.py` |
+| No line about your plug-in | The folder is not in `addons`, or has no `__init__.py` |
 
 A tool that shows in the list but never starts usually means the worker was not
 restarted.
@@ -586,5 +586,5 @@ A tool and a page on a recording:
 5. Saves each clip into the workspace.
 
 Today Syntext keeps a recording's transcript in one-minute passages. Exact clips
-need the sentence timings the speech step already makes, kept rather than
-discarded. That change comes first.
+need the timing of each sentence. The speech step already works it out, but
+Syntext throws it away today. Keeping it comes first.

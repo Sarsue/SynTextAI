@@ -23,7 +23,11 @@ load_dotenv()
 # FastAPI() used to swallow unknown keyword arguments, so the
 # max_request_body_size=2GB that sat here never limited anything. 0.162
 # rejects it at startup; it is gone rather than kept as a pretend limit.
-app = FastAPI()
+#
+# The framework's automatic API pages are off: /docs is the developer guide
+# (routes/guide.py), and the automatic page never worked here anyway, since it
+# loads its script from a CDN the security policy below blocks.
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 # Rate limiting (see core/rate_limit.py for the shared Limiter instance and
 # budget rationale). Endpoints opt in individually via @limiter.limit(...).
@@ -356,6 +360,7 @@ from .routes.addon_jobs import addon_jobs_router
 from .routes.addon_tools import addon_tools_router
 from .routes.privacy_settings import privacy_router
 from .routes.demo import demo_router
+from .routes.guide import guide_router
 from . import builtin  # noqa: F401  Syntext's own tools (Write), declared like an add-on's
 from .routes.setup import setup_router
 from .routes.histories import histories_router
@@ -393,6 +398,7 @@ app.include_router(addon_jobs_router)
 app.include_router(addon_tools_router)
 app.include_router(privacy_router)
 app.include_router(demo_router)
+app.include_router(guide_router)
 
 # Define the build path for React app
 build_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../frontend/build"))
@@ -404,7 +410,7 @@ def _is_app_page(path: str) -> bool:
     path = path.strip("/")
     first = path.split("/", 1)[0]
     last = path.rsplit("/", 1)[-1]
-    return first not in ("api", "assets", "health", "docs", "openapi.json") and "." not in last
+    return first not in ("api", "assets", "health") and "." not in last
 
 
 class SPAStaticFiles(StaticFiles):
