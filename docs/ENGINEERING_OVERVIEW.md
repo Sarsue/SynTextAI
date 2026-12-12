@@ -181,8 +181,23 @@ has no folder until the desktop app. `api/search/` stays where it is.
 
 Retrieval after the rebuild (2026-12-10, `retrieval_check`, no model): HVAC
 19/20, SMB 18/27, multilingual 43/51 found in the top 5, the same as before it
-(2026-12-06). The answer benchmarks, which the release gate needs, are still to
-run: they need a signed-in session, so they wait for Osas.
+(2026-12-06).
+
+Answers after the rebuild (2026-12-12, `dacd04d`, three passes each): HVAC
+right page 16.0 of 20 (16.3 before), SMB 15.7 of 27 (14.3 before); no change
+beyond noise. The multilingual answer set has not been rerun since.
+
+- The 12-10/11 runs do not count. The local worker had been up since 12-06, so
+  they measured the code from before the rebuild. Check when the worker
+  started before trusting a run.
+- 12-11 SMB fell to 10 of 27 because the embedding service went silent: search
+  waited for it until the question's 30 s were gone. Search now waits 8 s
+  (`QUERY_EMBED_WAIT`), then goes by exact words. Time running out with nothing
+  read is reported as an unfinished search, not as "couldn't find". Only tests
+  prove this; the service answered throughout the 12-12 runs.
+- The local app need not restart for a benchmark: copy the two benchmark
+  workspaces into a second database (47 MB), migrate it, and run an app, a
+  worker and a Redis against it with the repo's `api` mounted.
 
 **Spreadsheets** (`api/ingestion/spreadsheet.py`, 2026-12-09): .xlsx and .csv.
 Each row becomes "Row N: Header: value; ..." under its sheet name and columns,
@@ -1098,10 +1113,8 @@ Confirm the live bundle changed.
 `git config core.hooksPath .githooks`): a `master` push changing the answer path
 needs both sets `--repeat 3` and both retrieval checks, then `record`.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
-Paused 2026-12-09 (Osas) while the pipeline is rebuilt as modules (ingestion,
-language, query engine, device gateway, operations): hooksPath unset, changes
-ship without a per-change benchmark, and one full baseline is taken when the
-modules are done. Turn it back on with the command above.
+Paused 2026-12-09 for the module rebuild, back on 2026-12-12 with both sets
+above their floors. It now watches the module folders too.
 
 ## Decisions not to relearn
 
