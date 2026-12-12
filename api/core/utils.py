@@ -173,6 +173,67 @@ async def store_document_bytes(data: bytes, workspace_id: int, file_id: int, fil
         return None
 
 
+async def add_document_bytes(
+    store,
+    *,
+    user_id: int,
+    workspace_id: int,
+    filename: str,
+    data: bytes,
+    language: Optional[str] = None,
+) -> Optional[int]:
+    """Add a document we hold in memory to a workspace, and queue it for reading.
+
+    The same three steps an upload takes, in the same order: the files row
+    first (its id makes the stored object unique), then the object, then the
+    ingestion run. Shared by approving a draft and by the add-on toolbox, which
+    each had or would have had their own copy; two copies of this drift, and a
+    drifted one leaves documents that show in the list and never answer.
+
+    Callers check permission, the duplicate-name rule and limits first. Returns
+    the new file id, or None if it could not be stored (nothing is left behind).
+    """
+    file_id = await store.file_repo.add_file(
+        user_id=user_id,
+        file_name=filename,
+        file_url="",
+        file_size_bytes=len(data),
+        workspace_id=workspace_id,
+    )
+    if not file_id:
+        return None
+    document_url = await store_document_bytes(data, workspace_id, file_id, filename)
+    if not document_url or not await store.file_repo.set_file_url(file_id, document_url):
+        # A file row with no stored object is a document that appears in the
+        # list and can never be opened.
+        if document_url:
+            await asyncio.to_thread(delete_document, document_url)
+        await store.file_repo.delete_file_entry(file_id)
+        return None
+    payload = {
+        "file_id": int(file_id),
+        "user_id": int(user_id),
+        "workspace_id": int(workspace_id),
+        "filename": filename,
+        "file_url": document_url,
+        "comprehension_level": "beginner",
+        "file_size_bytes": len(data),
+    }
+    if language:
+        payload["language"] = language
+    await store.agent_run_repo.enqueue_run(
+        run_type="ingest_file",
+        agent_name="IngestionAgent",
+        agent_version=None,
+        payload=payload,
+        user_id=int(user_id),
+        workspace_id=int(workspace_id),
+        file_id=int(file_id),
+        priority=200,
+    )
+    return int(file_id)
+
+
 def download_bytes(object_path: str):
     """Fetch an object by its backend-relative path.
 

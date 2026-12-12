@@ -814,6 +814,55 @@ the embedding call fails, the search runs keyword-only (`query_embedding=None`
 empties the vector arm) and logs `retrieve.keyword_only`, instead of failing.
 Reranking runs only when `RERANK_URL` is set, and is off (see Decisions).
 
+## Add-ons
+
+Added 2026-12-11, contract v1 approved by Osas the same day (the plain-words
+contract doc is https://claude.ai/artifact/Ez3QxCmPCup3XYKQ7S91Y4; the public
+guide is `docs/DEVELOPERS.md`). Syntext is free; Osas Inc sells add-ons
+(industry readers, workplace tools, Slack/Teams/WhatsApp connectors) that run on
+the customer's own servers. Common file types and speech stay in the free core.
+Only Osas Inc's own add-ons ever run on servers we operate.
+
+**Trusted code, not a sandbox.** `api/core/addons.py` imports each package in
+`/app/addons` (compose mounts `./addons`, gitignored) and calls `register(app)`
+before the SPA catch-all mount. An add-on then has the app's full reach. Version 1
+is trusted add-ons only: no marketplace, never described as sandboxed. Isolated
+add-ons (own process, declared permissions, sandboxed pages) would be a separate
+project, needed only if others ever sell add-ons.
+
+**The label** (step 1, 2026-12-11). `addon.json` beside `__init__.py`: name (the
+folder), version, contract, description, optional `requires`. Read before the
+import, because importing runs the code; no label, a bad one, or a contract not
+in `CONTRACT_VERSIONS` refuses the add-on with a plain log line and none of its
+code runs (`test_addons.py` checks six bad labels leave no trace).
+
+**The toolbox** (step 2, first half, 2026-12-12). `api/addon`, imported as
+`from api import addon`; an add-on imports nothing else from Syntext. It is
+`api.addon` and not `syntext.addon` because `/app/syntext` is the backup script.
+Helpers: router (signed-in by default), Context (user, answer language, device,
+can/require), documents (in_workspace, get, pages, transcript, original), search
+(wraps `retrieve`), models.ask (`gradient_chat`, same usage records), results
+(save_draft; save_file through `core.utils.add_document_bytes`, which draft
+approval now shares instead of keeping its own copy), settings (`addon_settings`,
+migration 20261212_addon_settings), database (own tables, `addon_<name>_` prefix
+enforced), static. Every helper checks permission on every call against the
+database as it is now; a document the person cannot read is 404, never 403, so
+ids elsewhere stay unknown. `test_addon_toolbox.py` drives the sample add-on in
+`api/tests/addon_fixtures/toolbox_demo`, fails if it imports anything but the
+toolbox, and checks refusals for another workspace, read-only staff, and a
+person removed mid-way.
+
+**Device, first piece.** The device module had no code before this. `apiFetch`
+now sends `X-Syntext-Device: kind=phone|tablet|desktop; installed=0|1; width=N`
+(touch plus the screen's short side decides phone or tablet; a mouse means
+desktop). `addon.context.read_device` reads it, falling back to the user agent,
+and never raises. Sound capability comes with the speech features.
+
+Next: step 3, jobs in the worker (fixed owner and workspace, check at run time,
+progress, cancel, time limit, retries that replace their own output) and events;
+then the Tools menu; then expense pre-sort as the reference add-on, measured on a
+hand-labelled file.
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and

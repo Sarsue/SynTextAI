@@ -27,7 +27,7 @@ from ..core.auth import authenticate_user, get_store
 from ..core.limits import assert_can_create_doc
 from ..core.permissions import Capability, assert_workspace_capability
 from ..core.rate_limit import limiter, UPLOAD_RATE_LIMIT
-from ..core.utils import store_document_bytes
+from ..core.utils import add_document_bytes
 from ..core.websocket_manager import websocket_manager
 from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
@@ -385,49 +385,15 @@ async def ingest_draft(
         )
 
     payload = _markdown_with_provenance(draft).encode("utf-8")
-
-    file_id = await store.file_repo.add_file(
-        user_id=user_id,
-        file_name=filename,
-        file_url="",
-        file_size_bytes=len(payload),
-        workspace_id=workspace_id,
+    file_id = await add_document_bytes(
+        store, user_id=user_id, workspace_id=workspace_id,
+        filename=filename, data=payload, language="English",
     )
     if not file_id:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not add the document",
-        )
-
-    document_url = await store_document_bytes(payload, workspace_id, file_id, filename)
-    if not document_url or not await store.file_repo.set_file_url(file_id, document_url):
-        # Same rule as an upload: a file row with no stored object is a document
-        # that appears in the list and can never be opened.
-        await store.file_repo.delete_file_entry(file_id)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not store the document",
         )
-
-    await store.agent_run_repo.enqueue_run(
-        run_type="ingest_file",
-        agent_name="IngestionAgent",
-        agent_version=None,
-        payload={
-            "file_id": int(file_id),
-            "user_id": int(user_id),
-            "workspace_id": int(workspace_id),
-            "filename": filename,
-            "file_url": document_url,
-            "language": "English",
-            "comprehension_level": "beginner",
-            "file_size_bytes": len(payload),
-        },
-        user_id=int(user_id),
-        workspace_id=int(workspace_id),
-        file_id=int(file_id),
-        priority=200,
-    )
 
     await store.draft_repo.mark_ingested(draft_id, file_id)
     await _announce(store, workspace_id, "ingested", draft_id)

@@ -22,8 +22,28 @@ export interface AuthUser {
     must_change_password?: boolean;
 }
 
+/**
+ * What device this is, for the server: the first piece of the device module.
+ * Sent on every request as X-Syntext-Device, so Syntext's own features and
+ * add-ons (api/addon/context.py) know a phone from a computer, and the
+ * installed app from a browser tab, without guessing from the user agent.
+ *
+ * A phone is a small touch screen; a tablet a larger touch screen; anything
+ * with a mouse is a computer, whatever its size.
+ */
+export function deviceHeader(): string {
+    const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const shortSide = Math.min(window.screen?.width || 0, window.screen?.height || 0);
+    const kind = !touch ? 'desktop' : shortSide && shortSide < 600 ? 'phone' : 'tablet';
+    const installed = (window.matchMedia?.('(display-mode: standalone)').matches ?? false)
+        || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const width = Math.round(window.innerWidth || 0);
+    return `kind=${kind}; installed=${installed ? 1 : 0}; width=${width}`;
+}
+
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
     const headers = new Headers(options.headers || {});
+    if (!headers.has('X-Syntext-Device')) headers.set('X-Syntext-Device', deviceHeader());
     const isForm = options.body instanceof FormData;
     // JSON by default, but never override a caller's own type and never set it
     // on a FormData body (the browser must add the multipart boundary).

@@ -129,18 +129,49 @@ add-on is refused and none of its code runs. The log says why:
 Add-on hello refused: it was built for add-on contract 2; this Syntext supports 1
 ```
 
+### The toolbox
+
+An add-on uses one part of Syntext and nothing else: the toolbox.
+
+```python
+from api import addon
+```
+
+Everything behind it can change between releases. The toolbox only changes with
+a new contract number, and your label says which one you built for.
+
+| Helper | What it does |
+| --- | --- |
+| `addon.router(name)` | Your web addresses, under `/addons/<name>/api`, open only to signed-in people. `public=True` opens them. |
+| `addon.signed_in` | Gives a route the `Context` of the person calling it. |
+| `addon.Context` | `user_id`, `language` (the answer language they chose, or None), `device`, and `can()` / `require()`. |
+| `ctx.device` | `kind` (`phone`, `tablet`, `desktop` or `unknown`), `installed` (the installed app or a browser tab), `width`. |
+| `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds) and `original` (the file as uploaded). |
+| `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
+| `addon.models.ask` | Ask the install's own AI model, the same one its answers use. |
+| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched) and `save_file` (read and searched like an upload). |
+| `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
+| `addon.database` | Your own tables, named `addon_<name>_...`. |
+| `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
+| `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
+
+**Every helper checks permission itself, every time.** Pass it the `Context` and
+the workspace or document. It answers only if that person may, right now. A
+document in a workspace they cannot open is "not found", so nobody can learn
+which documents exist elsewhere. Someone removed from a workspace is refused on
+the very next call.
+
 ### The smallest add-on
 
 ```python
 # addons/hello/__init__.py
-from fastapi import APIRouter, Depends
-from api.core.auth import authenticate_user
+from api import addon
 
-router = APIRouter(prefix="/addons/hello/api")
+router = addon.router("hello")
 
 @router.get("")
-async def hello(user=Depends(authenticate_user)):
-    return {"hello": user["user_id"]}
+async def hello(ctx: addon.Context = addon.signed_in):
+    return {"hello": ctx.user_id, "on": ctx.device.kind}
 
 def register(app):
     app.include_router(router)
@@ -151,20 +182,49 @@ Add the label above as `addons/hello/addon.json`, restart the app
 `/addons/hello/api` while signed in. The log says
 `Add-on loaded: hello 1.0.0 (contract 1)`.
 
+### A tool that does a whole job
+
+Read a document, ask the model, save the result where people will find it:
+
+```python
+@router.post("/workspaces/{workspace_id}/files/{file_id}/summary")
+async def summarise(workspace_id: int, file_id: int, ctx: addon.Context = addon.signed_in):
+    document = await addon.documents.get(ctx, file_id)
+    pages = await addon.documents.pages(ctx, file_id)
+    words = 40 if ctx.device.small_screen else 150
+    summary = await addon.models.ask(
+        ctx, f"Summarise in {words} words:\n\n" + "\n\n".join(p["text"] for p in pages))
+    draft_id = await addon.results.save_draft(
+        ctx, workspace_id, title=f"Summary of {document['name']}",
+        content=summary, made_by="Hello summaries")
+    return {"draft_id": draft_id}
+```
+
+Syntext keeps this exact add-on in `api/tests/addon_fixtures/toolbox_demo`, and a
+test fails if it ever imports anything but the toolbox.
+
+### Works on every device
+
+People use Syntext from a phone, a computer and the installed app, sometimes all
+in one day. The app tells the server which, on every request, and the toolbox
+hands it to you as `ctx.device`. Shorten what you show on a phone, and if a tool
+cannot work on one, say so instead of showing something broken. Every add-on
+Osas Inc sells works on a phone or says clearly that it does not.
+
 ### A section on the home page
 
 Declare a script and a stylesheet. The home page loads them, from your own
 server only, and gives the script an empty `<div id="home-addons">` to fill.
 
 ```python
+import os
+from api import addon
+
 HOME_ASSETS = [{"script": "/addons/hello/static/home.js",
                 "style": "/addons/hello/static/home.css"}]
 
 def register(app):
-    from fastapi.staticfiles import StaticFiles
-    import os
-    app.mount("/addons/hello/static",
-              StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")))
+    addon.static(app, "hello", os.path.join(os.path.dirname(__file__), "static"))
 ```
 
 The page's security rules allow scripts from your own server only, so bundle
@@ -175,43 +235,30 @@ appears empty.
 
 ### Your own tables
 
-Create them yourself when the app starts, and prefix them `addon_<name>_` so they
-never collide with Syntext's:
+Settings cover most needs. For more, declare your own tables, named
+`addon_<name>_...`, and Syntext creates them when it starts:
 
 ```python
 from sqlalchemy import Column, Integer, MetaData, String, Table
-from api.models.async_db import get_engine
+from api import addon
 
 metadata = MetaData()
 notes = Table("addon_hello_notes", metadata,
               Column("id", Integer, primary_key=True),
               Column("text", String, nullable=False))
 
-async def ensure_tables():
-    async with get_engine().begin() as conn:
-        await conn.run_sync(lambda c: metadata.create_all(c, checkfirst=True))
-
 def register(app):
-    app.router.add_event_handler("startup", ensure_tables)
+    addon.database.create_tables(app, "hello", metadata)
+
+async def add_note(text):
+    async with addon.database.engine().begin() as conn:
+        await conn.execute(notes.insert().values(text=text))
 ```
 
-Do not add Syntext migrations for an add-on. Its history must not depend on your
-code. Backups include your tables.
-
-### Who may do what
-
-Use Syntext's own checks. Never trust a workspace id a browser sends without
-checking it:
-
-```python
-from api.core.permissions import Capability, assert_workspace_capability
-from api.core.auth import get_store
-
-@router.post("/workspaces/{workspace_id}/thing")
-async def thing(workspace_id: int, user=Depends(authenticate_user), store=Depends(get_store)):
-    await assert_workspace_capability(store, user["user_id"], workspace_id, Capability.UPLOAD_DOCUMENT)
-    ...
-```
+A table without the prefix is refused. Syntext never migrates your tables: if
+you change one, change it yourself. Backups include them. Read Syntext's own
+data through `documents`, `search` and `settings`, which check permission; use
+the engine for your own tables only.
 
 ### When it breaks
 
@@ -232,24 +279,15 @@ Import `api.app` at the top of your test file so the add-ons load before your
 tests import them. The fixtures `client`, `store` and `tenant` give you a real
 app, a test database and a company with an owner.
 
-### Today's limits
-
-Add-ons import Syntext's internals directly (`api.core.auth`,
-`api.models.async_db`), and those can change between releases. Pin the Syntext
-version you tested against. The planned helpers below replace this with one
-stable module.
-
 ## Add-on contract, version 1
 
 Approved 2026-12-11, and being built in steps. Version 1 is for trusted add-ons
 only.
 
 - **The label.** Done: see [The label](#the-label).
-- **One helpers module, `syntext.addon`, and nothing else.** An add-on imports
-  only this. It covers the user and what they may do, documents and transcripts,
-  search, the configured AI model, saving results, jobs, settings and events
-  (such as a document finishing ingestion). Every helper checks permission each
-  time it is called, so a job stops reading the moment its person loses access.
+- **The toolbox.** First half done: see [The toolbox](#the-toolbox). Background
+  jobs and events (such as a document finishing ingestion) come next, with the
+  worker.
 - **Tools, defined by JSON Schema.** A Tools menu in each workspace lists add-on
   tools. Each declares its inputs as JSON Schema (Syntext draws the form and
   checks every value on the server), the capability it needs, whether it writes,
@@ -323,17 +361,18 @@ advice.
 
 1. Trusted code only. Never describe an add-on as sandboxed.
 2. A label (`addon.json`) that says which contract it was built for.
-3. Same permissions as Syntext. Check the user's capability in the workspace for
-   every action. Never read another workspace's data.
-4. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
-5. Fails alone. Never take the app down; show errors in your own part of the
+3. Uses only the toolbox (`from api import addon`).
+4. Same permissions as Syntext. Read through the toolbox, which checks every
+   call. Never read another workspace's data.
+5. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
+6. Fails alone. Never take the app down; show errors in your own part of the
    page.
-6. Results are ordinary documents. Save what a tool makes as a file or draft, so
+7. Results are ordinary documents. Save what a tool makes as a file or draft, so
    people can search, cite and delete it.
-7. No secrets in code or in the browser. Read keys from the environment on the
+8. No secrets in code or in the browser. Read keys from the environment on the
    server.
-8. Write for people: plain words, and say if your add-on is English only.
-9. Measure what you claim on real data before you call it done.
+9. Write for people: plain words, and say if your add-on is English only.
+10. Measure what you claim on real data before you call it done.
 
 ## Contributing
 
