@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; --line: light-dark(#e5e5e5, #333); }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: light-dark(#fff, #111); color: light-dark(#171717, #eee); }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+a { color: inherit; }
+form { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; }
+input, button { font: inherit; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
+button { background: light-dark(#171717, #eee); color: light-dark(#fff, #111); cursor: pointer; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 16px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+li span { float: right; font-variant-numeric: tabular-nums; }
+li p { margin: 6px 0 0; }

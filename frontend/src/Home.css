@@ -808,6 +808,8 @@ body {
 
 /* A shot on its own, under the hero. */
 .home-shot {
+    width: 100%;
+    box-sizing: border-box;
     max-width: 940px;
     margin: 0 auto;
     padding: 0 24px 72px;

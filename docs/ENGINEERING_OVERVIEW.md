@@ -1168,3 +1168,14 @@ No bot check: the limits cap the cost whoever is asking.
 The link reader now connects to the exact address it checked, which closes the
 DNS rebinding gap (a name that answers with a public address, then a private
 one). It ignores proxy environment variables as a result.
+
+**Developer guide around tools, pages and plug-ins** (2026-12-12). People read
+"plug-in"; the code, folder and logs keep `addon`, because renaming them would
+break the contract for nothing. `api/examples/starter` is the plug-in to copy
+(one tool, one page, no AI model). It ships in the image so anyone can copy it
+out, and `test_starter_plugin.py` runs its own tests.
+
+Following the guide on a fresh install found what reading it did not: the
+self-host compose file gave `./addons` to the app but not to the worker, so a
+plug-in's tool was listed and never ran. The worker now has the folder too. The
+dev server also passes `/addons` through, or a plug-in's page never opens there.

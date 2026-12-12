@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Every mention</title>
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <main>
+    <a href="/#/chat">Back to Syntext</a>
+    <h1>Every mention</h1>
+    <form id="search">
+      <input id="phrase" name="phrase" aria-label="Name or phrase" placeholder="Name or phrase" minlength="2" maxlength="100" required>
+      <button>Find</button>
+    </form>
+    <p id="status" role="status"></p>
+    <ul id="documents"></ul>
+  </main>
+  <!-- A file, not inline: Syntext's security rules run scripts from your server only. -->
+  <script src="page.js"></script>
+</body>
+</html>

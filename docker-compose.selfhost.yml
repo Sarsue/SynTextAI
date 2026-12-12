@@ -154,6 +154,8 @@ services:
       SPEECH_URL: ${SPEECH_URL:-http://speech:8000}
     volumes:
       - document_storage:/app/data
+      # The same add-ons as the app: it lists their tools, this runs them.
+      - ./addons:/app/addons:ro
     # The shared image's healthcheck probes port 3000, which the worker does not
     # serve; assert liveness from the heartbeat file it writes instead.
     healthcheck:

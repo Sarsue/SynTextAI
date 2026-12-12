@@ -13,3 +13,4 @@ a.text-place { text-decoration: underline; text-underline-offset: 2px; }
 .text-table table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
 .text-table th, .text-table td { padding: 7px 12px; text-align: start; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--border-color, #e8e8e8); }
 .text-table th { border-top: none; font-weight: 600; }
+.text-result .text-body a { text-decoration: underline; text-underline-offset: 2px; }

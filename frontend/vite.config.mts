@@ -35,6 +35,12 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // Plug-ins' own pages and addresses (docs/DEVELOPERS.md).
+      '/addons': {
+        target: process.env.VITE_API_TARGET ?? 'http://localhost:5000',
+        changeOrigin: true,
+        secure: false,
+      },
       '/ws': {
         target: (process.env.VITE_API_TARGET ?? 'http://localhost:5000').replace(/^http/, 'ws'),
         ws: true,

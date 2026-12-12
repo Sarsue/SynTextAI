@@ -53,8 +53,8 @@ it from anywhere, see [Reach it from anywhere](#reach-it-from-anywhere).
 
 Want to read or change the code? See
 [For developers: run from source](#for-developers-run-from-source). To extend
-Syntext for your own work, with add-ons, your own file formats or your own
-tools, see [Building on Syntext](docs/DEVELOPERS.md).
+Syntext for your own work, with your own tools and pages, see
+[Building on Syntext](docs/DEVELOPERS.md). It starts with a plug-in you can copy.
 
 ## What it does
 
@@ -78,8 +78,8 @@ tools, see [Building on Syntext](docs/DEVELOPERS.md).
 - **Tools.** Write turns your documents into a new one, such as an SOP, as a
   draft to check. Tidy a spreadsheet keeps the columns that matter for what you
   need and applies your own rules, such as "Amount below 0 means remove". Save
-  a filled-in tool as a recipe and run it again next month. Add-ons add their
-  own tools to the same menu.
+  a filled-in tool as a recipe and run it again next month. Plug-ins add their
+  own tools to the same list.
 - **Privacy filter.** Before text goes to an AI service outside your install,
   card, bank and ID numbers, emails, phone numbers and your own words are
   hidden, then put back in the answer. Admins tune it in Settings > Privacy,
