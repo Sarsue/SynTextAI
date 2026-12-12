@@ -14,24 +14,24 @@ sent to us.
 
 ## Get started
 
-1. Install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) and
-   start it once. It is free.
-2. Download Syntext from [syntextai.com](https://syntextai.com), for Mac, Windows
-   or Linux.
-3. Double-click it. It downloads Syntext, starts it and opens the setup page in
-   your browser.
-4. Name your company, create your account and paste your AI model key.
-5. Invite your team from **Settings > Team**.
+Install once. Use it on every device.
 
-Run the download again any time to update Syntext. Run `Syntext stop` from a
-terminal to stop it. Syntext and its settings live in a `Syntext` folder in your
-home folder.
+1. **Download.** Install Syntext on one computer or server: download it from
+   [syntextai.com](https://syntextai.com) for Mac, Windows or Linux. It needs
+   [Docker Desktop](https://docs.docker.com/get-started/get-docker/), which is
+   free.
+2. **Open.** Double-click it. Syntext opens in your browser. Set up your company
+   and invite your team.
+3. **Pin.** Everyone opens it in their browser and pins it to their phone or
+   computer, like an app.
 
-The launcher is not signed yet, so the first open warns you:
+Run the download again any time to update. `Syntext stop` in a terminal stops
+it. Syntext keeps its files in a `Syntext` folder in your home folder.
 
-- **Mac:** if it will not open, go to System Settings, Privacy & Security, and
-  choose Open Anyway.
-- **Windows:** choose More info, then Run anyway.
+The download is not signed yet, so the first open warns you:
+
+- **Mac:** System Settings, Privacy & Security, Open Anyway.
+- **Windows:** More info, then Run anyway.
 
 Direct downloads:
 [Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·
@@ -39,19 +39,15 @@ Direct downloads:
 Linux ([Intel/AMD](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz),
 [ARM](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz))
 
-### Use it on every device
-
-One install serves the whole team. Everyone else opens it in a browser and can
-pin it like an app:
+### Pinning it
 
 - **iPhone and iPad (Safari):** Share, then Add to Home Screen.
 - **Android (Chrome):** the ⋮ menu, then Install app.
-- **Windows, Mac and Linux (Chrome or Edge):** the install icon at the right of
-  the address bar. **Safari on Mac:** File, then Add to Dock.
+- **Windows, Mac and Linux (Chrome or Edge):** the install icon in the address
+  bar. **Safari on Mac:** File, then Add to Dock.
 
-Inside your office, people reach it at the address of the machine running it. To
-reach it from anywhere, put it behind your own domain (see
-[Reach it from anywhere](#reach-it-from-anywhere)).
+In the office, people open it at the address of the computer running it. To open
+it from anywhere, see [Reach it from anywhere](#reach-it-from-anywhere).
 
 Want to read or change the code? See
 [For developers: run from source](#for-developers-run-from-source). To extend
