@@ -11,6 +11,7 @@ tool calls included, so the real create_agent loop, ToolStrategy and the
 call-limit middleware all run exactly as they do in production.
 """
 from typing import Any, Callable, Dict, List
+import asyncio
 import itertools
 
 import pytest
@@ -483,6 +484,45 @@ async def test_a_coordinator_that_fails_is_reported_as_an_outage_not_as_not_foun
     out = await _ask(store, composer)
     assert out["response"] == SEARCH_UNAVAILABLE
     assert composer.seen == []
+
+
+async def test_running_out_of_time_with_nothing_read_is_not_reported_as_not_found(monkeypatch, agents, stub_models):
+    """2026-12-11: 7 of 31 benchmark questions ran out their 30 seconds inside
+    the first search and were answered "I couldn't find relevant information"."""
+    from api.agents.answer_agent import SEARCH_UNAVAILABLE
+
+    agents["coordinator"] = [turn(("search", {"query": "vacation"})), turn(("Findings", {"passage_ids": ["c1"]}))]
+    monkeypatch.setattr(coordinator, "DEADLINE", 0.3)
+    store, composer = FakeStore(), FakeComposer()
+
+    async def slow(**kw):
+        await asyncio.sleep(5)
+
+    store.search_index.search = slow
+    out = await _ask(store, composer)
+    assert out["response"] == SEARCH_UNAVAILABLE
+    assert composer.seen == [] and out["plan"] == "deadline"
+
+
+async def test_a_silent_embedding_service_leaves_a_search_by_words(monkeypatch):
+    from api.query import retrieval
+
+    async def silent(_text):
+        await asyncio.sleep(5)
+
+    seen = []
+
+    class Store:
+        class search_index:
+            @staticmethod
+            async def search(**kw):
+                seen.append(kw["query_embedding"])
+                return HANDBOOK
+
+    monkeypatch.setattr(retrieval, "get_text_embedding", silent)
+    monkeypatch.setattr(retrieval, "EMBED_WAIT", 0.05)
+    assert await retrieval.retrieve(Store, query="vacation", user_id=1, top_k=5) == HANDBOOK
+    assert seen == [None]
 
 
 async def test_a_busy_model_hands_its_turn_to_the_fallback(monkeypatch, agents, stub_models):

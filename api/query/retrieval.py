@@ -30,6 +30,7 @@ reranker keeps the fused order.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from typing import Any, Dict, List, Optional
@@ -49,9 +50,16 @@ RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES", "20"))
 RERANK_CHARS = 2000
 
 
+# Seconds a search waits for the question's embedding before it goes by exact
+# words alone. It normally takes well under one. The HTTP client allows 180,
+# which suits ingestion; here one silent call used up the whole 30 s a question
+# has, 7 of 31 times in a benchmark pass on 2026-12-11.
+EMBED_WAIT = float(os.getenv("QUERY_EMBED_WAIT", "8"))
+
+
 async def _embed(query: str) -> Optional[List[float]]:
     try:
-        emb = await get_text_embedding(query)
+        emb = await asyncio.wait_for(get_text_embedding(query), EMBED_WAIT)
     except Exception as e:
         logger.warning({"event": "retrieve.keyword_only", "error": type(e).__name__})
         emit("retrieve_keyword_only", error=type(e).__name__)

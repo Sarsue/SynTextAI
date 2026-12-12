@@ -201,6 +201,11 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
     if decision is None:
         # Cut off, or never decided: answer from everything it read.
         result.passages = list(found.values())
+        if timed_out and not found:
+            # It ran out of time before anything came back, so nobody knows
+            # what the documents say. Until 2026-12-12 the reader was told they
+            # had nothing relevant.
+            scope.failures.append("deadline")
         result.reason = "deadline" if timed_out else ("gathered" if found else "nothing")
     else:
         chosen = [found[i] for i in dict.fromkeys(decision.passage_ids) if i in found][:MAX_PASSAGES]

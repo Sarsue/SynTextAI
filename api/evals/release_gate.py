@@ -105,10 +105,17 @@ WATCHED = [
     # interface). Unlisted, a change to ranking would have passed unmeasured.
     "api/search",
     "api/agents",
+    # The modules of 2026-12-09. Files moved out of api/processors, api/core and
+    # api/search into these, and until 2026-12-12 nothing here watched them.
+    "api/query",
+    "api/ingestion",
+    "api/language",
+    "api/operations",
+    "api/workflows",
+    "api/prompts",
     "api/rag",
     "api/services",
     "api/repositories",
-    "api/processors",
     "api/workers",
 ]
 
