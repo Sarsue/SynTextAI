@@ -119,12 +119,15 @@ def column_samples(headers: List[str], rows: List[List[str]]) -> List[Tuple[str,
     return out
 
 
+# "The same language as the words under PURPOSE" alone gave Spanish reasons
+# for "Expenses for my accountant" on gpt-oss-20b (a 2025 card statement, 2 of
+# 2 runs, 2026-12-12), the same quirk Write had; naming English fixed it there.
 def columns_prompt(purpose: str, samples: List[Tuple[str, List[str]]], language: Optional[str]) -> str:
     listing = "\n".join(
         f"{n}. {h!r}: " + (", ".join(repr(v) for v in vals) if vals else "(empty)")
         for n, (h, vals) in enumerate(samples, start=1))
     say = f"Write each reason in {language}." if language else \
-        "Write each reason in the same language as the words under PURPOSE."
+        "Write each reason in the same language as the words under PURPOSE. If those words are English, write in English."
     return (
         "A person wants a copy of a spreadsheet with only the columns that matter for a purpose.\n\n"
         f"PURPOSE:\n{purpose}\n\n"
@@ -147,7 +150,7 @@ def groups_prompt(purpose: str, groups: List[str], headers: List[str],
         pairs = "; ".join(f"{h}: {c[:CELL_CHARS]}" for h, c in zip(headers, cells) if c.strip())
         lines.append(f"Row {number}: {pairs}")
     say = f"Write each reason in {language}." if language else \
-        "Write each reason in the same language as the words under PURPOSE."
+        "Write each reason in the same language as the words under PURPOSE. If those words are English, write in English."
     return (
         "Sort each row of a spreadsheet into one of the groups a person named.\n\n"
         f"PURPOSE:\n{purpose}\n\n"
@@ -297,6 +300,11 @@ async def tidy(job: addon.Job, inputs: Dict) -> None:
     notes = [NOTE.format(purpose=purpose)]
     if len(sheets) > 1:
         notes.append(f"Tidied the sheet {sheet['name']!r}. The other sheets were left out.")
+    if sheet.get("skipped"):
+        # A card statement's title, account holder and totals sit above the
+        # table. They are left out of the copy, which also keeps the account
+        # number out of it; say so, so nobody wonders where the totals went.
+        notes.append(f"The {sheet['skipped']} rows above the column names were left out.")
 
     stem = document["name"].rsplit(".", 1)[0]
     await addon.results.save_table(job, job.workspace_id, filename=f"{stem} tidied", sheets=[

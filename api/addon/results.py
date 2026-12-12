@@ -6,7 +6,8 @@ a file that is read, searched and cited like an upload. Never a side store.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 
@@ -99,17 +100,30 @@ async def save_file(ctx: Context, workspace_id: int, *, filename: str, data: byt
     return file_id
 
 
-def _cell(value: Any) -> Any:
-    # Numbers stay numbers, so an accountant can add up a column; codes with a
-    # leading zero ("00123") stay text, or Excel would drop the zeros.
-    if isinstance(value, str):
-        v = value.strip()
-        if v and (v[0] != "0" or v == "0" or v.startswith("0.")) and v.replace(".", "", 1).lstrip("-").isdigit():
-            try:
-                return int(v) if "." not in v else float(v)
-            except ValueError:
-                return value
-    return value
+# "$1,234.56", "-$62.65", "€15.00", "1234.5". Only a dot for decimals and
+# commas between thousands: "1.234,56" stays text rather than risk reading
+# twelve hundred as one point two.
+_MONEY = re.compile(r"^(-)?[$€£¥₦]?(-)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$")
+
+
+def _cell(value: Any) -> Tuple[Any, Optional[str]]:
+    """(value, number format) for one cell. Numbers and amounts become numbers,
+    so an accountant can add up a column; codes with a leading zero ("00123")
+    and long digit runs (card, account numbers) stay text, or Excel would drop
+    the zeros or round them."""
+    if not isinstance(value, str):
+        return value, None
+    v = value.strip().replace(" ", "") if value.strip() else ""
+    found = _MONEY.match(v)
+    if not found:
+        return value, None
+    sign = -1 if (found.group(1) or found.group(2)) else 1
+    whole, decimals = found.group(3).replace(",", ""), found.group(4) or ""
+    if (len(whole) > 1 and whole[0] == "0") or len(whole) > 12:
+        return value, None
+    if decimals:
+        return sign * float(whole + decimals), "#,##0.00"
+    return sign * int(whole), ("#,##0" if "," in found.group(3) else None)
 
 
 def _xlsx(sheets: List[Dict[str, Any]]) -> bytes:
@@ -129,7 +143,11 @@ def _xlsx(sheets: List[Dict[str, Any]]) -> bytes:
         for cell in ws[ws.max_row]:
             cell.font = Font(bold=True)
         for row in sheet["rows"]:
-            ws.append([_cell(v) for v in row])
+            cells = [_cell(v) for v in row]
+            ws.append([value for value, _ in cells])
+            for column, (_, fmt) in enumerate(cells, start=1):
+                if fmt:
+                    ws.cell(row=ws.max_row, column=column).number_format = fmt
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()

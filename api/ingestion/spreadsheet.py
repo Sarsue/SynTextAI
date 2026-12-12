@@ -66,40 +66,62 @@ def _table(rows: List[Tuple[int, List[str]]], headers: List[str]) -> str:
     return "\n".join(out)
 
 
-def _sheet_table(name: str, raw: Iterable[Tuple[int, List[Any]]]):
-    """(headers, [(row number, cells)]) for one sheet, or (None, []) when empty.
+# How far down find_header looks for the row that names the columns.
+HEADER_LOOK = 50
 
-    The first row with anything in it names the columns; empty rows are
-    skipped; every row is padded to the widest. Shared by reading for search
-    (_sheet_units) and by the add-on toolbox (documents.table), so a tool sees
-    the columns exactly as answers do.
+
+def _header_index(filled: List[List[str]]) -> int:
+    """Which of the first rows names the columns.
+
+    Bank and card exports put a title, the account holder and a totals block
+    above the table (a 2025 card statement: column names on row 12). The
+    column names are the first row nearly as wide as the widest row near the
+    top, with something under it. A sheet whose first row is its header, the
+    usual case, gets row 0.
     """
-    headers: Optional[List[str]] = None
-    rows: List[Tuple[int, List[str]]] = []
+    top = filled[:HEADER_LOOK]
+    width = lambda cells: sum(1 for c in cells if c)
+    widest = max(width(c) for c in top)
+    for i, cells in enumerate(top):
+        if width(cells) >= max(2, 0.6 * widest) and i + 1 < len(filled) and width(filled[i + 1]) >= 2:
+            return i
+    return 0
+
+
+def _sheet_table(name: str, raw: Iterable[Tuple[int, List[Any]]], find_header: bool = False):
+    """(headers, [(row number, cells)], rows above the headers) for one sheet,
+    or (None, [], 0) when empty.
+
+    The first row with anything in it names the columns, or with find_header
+    the row _header_index picks; empty rows are skipped; every row is padded to
+    the widest. Shared by reading for search (_sheet_units) and by the add-on
+    toolbox (documents.table, with find_header). Reading for search does not
+    use find_header yet: that changes what answers see and is measured first.
+    """
+    found: List[Tuple[int, List[str]]] = []
     for number, values in raw:
         cells = [_cell(v) for v in values]
         while cells and not cells[-1]:
             cells.pop()
         if not any(cells):
             continue
-        if headers is None:
-            # The first row with anything in it names the columns.
-            headers = [c or f"Column {i + 1}" for i, c in enumerate(cells)]
-            continue
-        if len(rows) >= MAX_ROWS:
+        if len(found) > MAX_ROWS + HEADER_LOOK:
             logger.warning(f"Sheet {name!r}: more than {MAX_ROWS} rows; the rest are not read")
             break
-        rows.append((number, cells))
-    if headers is None:
-        return None, []
+        found.append((number, cells))
+    if not found:
+        return None, [], 0
+    at = _header_index([c for _, c in found]) if find_header else 0
+    headers = [c or f"Column {i + 1}" for i, c in enumerate(found[at][1])]
+    rows = found[at + 1:][:MAX_ROWS]
     width = max([len(headers)] + [len(c) for _, c in rows])
     headers = headers + [f"Column {i + 1}" for i in range(len(headers), width)]
-    return headers, rows
+    return headers, rows, at
 
 
 def _sheet_units(index: int, name: str, raw: Iterable[Tuple[int, List[Any]]]) -> List[Dict[str, Any]]:
     """Units for one sheet. `raw` yields (row number, cell values)."""
-    headers, rows = _sheet_table(name, raw)
+    headers, rows, _ = _sheet_table(name, raw)
     if headers is None:
         return []
 
@@ -164,17 +186,18 @@ def _csv_rows(data: bytes) -> List[List[str]]:
 
 
 def read_tables(data: bytes, filename: str) -> List[Dict[str, Any]]:
-    """Each sheet as {"name", "headers", "rows"}: cells as text, empty sheets left
-    out, rows padded to the headers. Blocking; call it off the event loop."""
+    """Each sheet as {"name", "headers", "rows", "skipped"}: cells as text, empty
+    sheets left out, rows padded to the headers, column names found below any
+    title or totals block (skipped: how many rows above them were left out). Blocking; call it off the event loop."""
     if filename.lower().endswith(".csv"):
         sheets = iter([(os.path.splitext(os.path.basename(filename))[0], iter(_csv_rows(data)))])
     else:
         sheets = _xlsx_sheets(data)
     out = []
     for name, raw in sheets:
-        headers, rows = _sheet_table(name, ((n, r) for n, r in enumerate(raw, start=1)))
+        headers, rows, skipped = _sheet_table(name, ((n, r) for n, r in enumerate(raw, start=1)), find_header=True)
         if headers is not None:
-            out.append({"name": name, "headers": headers,
+            out.append({"name": name, "headers": headers, "skipped": skipped,
                         "rows": [cells + [""] * (len(headers) - len(cells)) for _, cells in rows]})
     return out
 

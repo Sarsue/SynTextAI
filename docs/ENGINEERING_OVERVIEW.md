@@ -980,6 +980,31 @@ Check rate 0 to 3%; of rows it was sure about, 5 of about 600 wrong (99%). Card
 and phone columns dropped every run. That file is easy (well-known payees), so it
 proves the plumbing, not the product: the real measure is Osas's own files.
 
+A real file, 2026-12-12: a year of card statement exported as .xls (about 160
+rows, no category column). Syntext cannot read .xls (no xlrd); it was converted
+to CSV outside the app for the test. What it found and what was fixed:
+- Column names sat below a title, account details and a totals block; the
+  reader took the first row. Fixed for tools: read_tables finds the first row
+  nearly as wide as the widest near the top (`_header_index`), and Tidy notes the
+  rows left out. Reading for search still takes the first row, so in answers
+  every value of such a file is labelled with the title's words. Not changed
+  here because it changes what answers see; it needs its own before and after.
+- Amounts were text like "$16.37", which an accountant cannot add up.
+  save_table now saves "$1,234.56" and "-$62.65" as numbers with a money format;
+  "1.234,56", leading-zero codes and long digit runs stay text.
+- Reasons came back in Spanish for an English purpose, 2 of 2: Write's language
+  quirk. Same fix, English after.
+Columns, 4 runs: date, description and amount kept every time; empty and
+duplicate columns dropped every time; a second date and an all-zero column went
+either way. Meets the bar.
+Groups (7 named, 2 runs after the fix): Check rate 15% then 4% (noisy). The runs
+agreed on 135 of 139 rows both were sure of. Against my own reading of the
+merchants (not an accountant's): about 83% of sure rows right, under the 9 in 10
+bar. Most misses were small local businesses the model did not know and guessed
+from the name, marked sure; one shop alone was 16 rows. The model's "sure" is
+not calibrated for businesses it does not know. Grouping does not meet its bar
+yet; waiting on Osas to confirm the labels and choose.
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and

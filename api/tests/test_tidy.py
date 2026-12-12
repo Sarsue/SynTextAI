@@ -78,6 +78,39 @@ def test_unsure_unknown_and_missing_rows_are_marked_check():
     assert got[5][2] is True
 
 
+def test_column_names_are_found_below_a_statements_title_and_totals():
+    """A 2025 card statement: title, holder, account number and a totals block,
+    then the column names on row 12. Read for Tidy, the table starts there."""
+    from api.ingestion.spreadsheet import read_tables
+    statement = (
+        ",Transaction Details:,Platinum Card\n,A Person,01 Jan. 2025 - 31 Dec. 2025\n"
+        ",Account Number: XXX-12345\n\n\nSummary,,,Total\nCharges,,,\"$12,088.24\"\n"
+        "Payments,,,\"$11,824.80\"\n\n"
+        "Date,Date Processed,Description,Amount,Merchant\n"
+        "31 Dec. 2025,31 Dec. 2025,BURGER KING,$16.37,\n"
+        "13 Jan. 2025,13 Jan. 2025,Payment received,-$62.65,\n"
+    ).encode()
+    sheet = read_tables(statement, "statement.csv")[0]
+    assert sheet["headers"] == ["Date", "Date Processed", "Description", "Amount", "Merchant"]
+    assert [r[2] for r in sheet["rows"]] == ["BURGER KING", "Payment received"]
+    assert sheet["skipped"] == 6
+    # The usual sheet, column names on the first row, is unchanged.
+    plain = read_tables(b"Date,Amount\n2026-01-01,5\n2026-01-02,6\n", "plain.csv")[0]
+    assert plain["headers"] == ["Date", "Amount"] and plain["skipped"] == 0 and len(plain["rows"]) == 2
+
+
+def test_amounts_are_saved_as_numbers_but_codes_and_card_numbers_are_not():
+    from api.addon.results import _cell
+    assert _cell("$16.37") == (16.37, "#,##0.00")
+    assert _cell("-$62.65") == (-62.65, "#,##0.00")
+    assert _cell("$-62.65") == (-62.65, "#,##0.00")
+    assert _cell("$12,088.24") == (12088.24, "#,##0.00")
+    assert _cell("412.50") == (412.5, "#,##0.00")
+    assert _cell("7") == (7, None)
+    for text in ("00123", "4111111111111111", "1.234,56", "31 Dec. 2025", "TX100001", ""):
+        assert _cell(text) == (text, None), text
+
+
 def test_json_is_found_inside_fences_and_sentences():
     assert tidy.parse_json('Sure:\n```json\n{"columns": []}\n```') == {"columns": []}
     assert tidy.parse_json("no json here") is None
