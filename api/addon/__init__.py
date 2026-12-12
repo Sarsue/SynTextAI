@@ -26,6 +26,7 @@ What it offers:
     addon.Job                     the Context a job runs with: progress(), check_stopped()
     addon.on_document_ready(...)  run when a document finishes reading
     addon.on_document_deleted(...) run when a document is deleted
+    addon.tool(...)               a tool in the workspace's Tools menu: a job with a form
     addon.READ, UPLOAD, DELETE, EDIT_WORKSPACE    what a person may do
 
 The rule that makes it safe for a company's data: every helper checks
@@ -38,6 +39,7 @@ app's full reach (core/addons.py). The toolbox makes add-ons steady to write
 and keeps them working across releases; it is not a sandbox.
 
 Background jobs and events: step 3, 2026-12-12 (api/addon/jobs.py).
+The Tools menu: step 4, 2026-12-12 (api/addon/tools.py).
 """
 from api.addon.context import (
     DELETE,
@@ -50,8 +52,9 @@ from api.addon.context import (
     signed_in,
     static,
 )
-from api.addon import database, documents, jobs, models, results, search, settings
+from api.addon import database, documents, jobs, models, results, search, settings, tools
 from api.addon.jobs import Job, Stopped, job, on_document_deleted, on_document_ready
+from api.addon.tools import tool
 
 CONTRACT = 1
 
@@ -78,4 +81,6 @@ __all__ = [
     "settings",
     "signed_in",
     "static",
+    "tool",
+    "tools",
 ]

@@ -56,6 +56,9 @@ EXEMPT = {
     # caller's own session alone. None of them reaches another tenant's data.
     ("addon_jobs.py", "get_addon_job"): "the toolbox's jobs.get checks READ on the job's workspace (api/addon/jobs.py, test_addon_jobs.py)",
     ("addon_jobs.py", "stop_addon_job"): "the toolbox's jobs.stop checks READ, then starter or DELETE (api/addon/jobs.py, test_addon_jobs.py)",
+    ("addon_tools.py", "list_tools"): "the toolbox's tools.available requires READ, then each tool's needs (api/addon/tools.py, test_addon_tools.py)",
+    ("addon_tools.py", "list_tool_runs"): "the toolbox's tools.recent requires READ on the workspace (api/addon/tools.py, test_addon_tools.py)",
+    ("addon_tools.py", "run_tool"): "the toolbox's tools.run requires the tool's needs and checks a picked document is in the workspace (api/addon/tools.py, test_addon_tools.py)",
     ("auth.py", "register"): "creates an invited account; the invite names the tenant it joins",
     ("auth.py", "login"): "verifies a password; names no tenant",
     ("auth.py", "me"): "returns the caller's own identity",

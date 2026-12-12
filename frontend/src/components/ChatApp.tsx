@@ -16,6 +16,7 @@ import { useUserContext , ALL_WORKSPACES } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import KnowledgeBaseComponent from './KnowledgeBaseComponent';
 import DraftsPanel from './DraftsPanel';
+import ToolsPanel from './ToolsPanel';
 import DraftView from './DraftView';
 import FileViewerComponent from './FileViewerComponent';
 import { Persona, UploadedFile } from './types';
@@ -998,6 +999,25 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [setSelectedFile, addToast]);
 
+    // A tool run made a file: open it like any other document. It may be newer
+    // than the list on screen, so reload the list first when it is missing.
+    const openToolFile = useCallback(async (fileId: number) => {
+        let file = userFiles.find(f => f.id === fileId);
+        if (!file) {
+            const res = await apiFetch(`/api/v1/files?workspace_id=${currentWorkspaceId}&page=1&page_size=100`).catch(() => null);
+            const items: UploadedFile[] = res?.ok ? (await res.json()).items || [] : [];
+            file = items.find(f => f.id === fileId);
+        }
+        if (file) { setActiveTab('chat'); await handleFileClick(file); }
+        else addToast(t('That file is no longer here.'), 'info');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userFiles, currentWorkspaceId, handleFileClick, addToast]);
+
+    const onToolResults = useCallback((kinds: ('draft' | 'file')[]) => {
+        if (kinds.includes('draft')) setDraftsRefreshKey(k => k + 1);
+        if (kinds.includes('file')) loadUserFiles(1, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
+    }, [loadUserFiles, filePagination.pageSize, currentWorkspaceId]);
+
     const handleCloseFileViewer = () => {
                 if (selectedFile) {
             trackAction(AnalyticsEvents.FILE_VIEW_CLOSED, 'file_management', `file_id: ${selectedFile.id}`);
@@ -1041,6 +1061,12 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         // Local actions bump draftsRefreshKey; the socket bumps
                         // draftsChangedAt when a colleague acts. Either reloads the list.
                         refreshKey={draftsRefreshKey + draftsChangedAt}
+                    />
+                    <ToolsPanel
+                        workspaceId={currentWorkspaceId}
+                        onOpenDraft={(id) => { setOpenDraftId(id); setActiveTab('chat'); }}
+                        onOpenFile={openToolFile}
+                        onResults={onToolResults}
                     />
                     <div className="settings-button-container">
                         {/* Who am I, and where am I? Both matter once somebody

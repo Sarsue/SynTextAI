@@ -350,6 +350,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 # Import routers after app is set up
 from .routes.files import files_router
 from .routes.addon_jobs import addon_jobs_router
+from .routes.addon_tools import addon_tools_router
 from .routes.setup import setup_router
 from .routes.histories import histories_router
 from .routes.messages import messages_router
@@ -383,6 +384,7 @@ app.include_router(mcp_router)
 app.include_router(discovery_router)
 app.include_router(oauth_router)
 app.include_router(addon_jobs_router)
+app.include_router(addon_tools_router)
 
 # Define the build path for React app
 build_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../frontend/build"))

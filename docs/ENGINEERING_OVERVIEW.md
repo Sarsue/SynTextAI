@@ -886,8 +886,34 @@ saved, a second job stopped at step 3.
 Heavy video work (lecture clips, video translation) must not run in this
 worker: it shares about 4 GB with Docling. It gets its own container when built.
 
-Next: the Tools menu (step 4), then expense pre-sort as the reference add-on,
-measured on a hand-labelled file.
+**The Tools menu** (step 4, 2026-12-12, `api/addon/tools.py`,
+`frontend/src/components/ToolsPanel.tsx`). `@addon.tool` is `@addon.job` plus a
+title, a description, a form, `produces` and `devices`. The form is JSON Schema
+cut down to what a form can draw (string, enum, number/integer, boolean, and an
+integer with `format: "document"` and `accept`); `_check_form` refuses anything
+else when the add-on loads, then `additionalProperties: false` is added and the
+schema checked with jsonschema (now pinned in requirements; it had only come in
+by way of another package). The list filters by the tool's `needs` and the
+device header (an unknown device sees everything). Running re-checks `needs`
+and device, validates with the same schema, and checks each picked document is
+in the workspace and of an accepted type, before `jobs.start`. Recent runs join
+agent_runs to users for who ran it. Routes under
+`/api/v1/workspaces/{id}/tools`, `/tool-runs` and `/tools/{addon}/{name}/runs`.
+The panel sits under Drafts in the left column, so on a phone it is in the
+Knowledge tab; with no tools and no runs it renders nothing. Live progress is
+the existing `addon_job` socket event, forwarded by UserContext as a window
+event. Tested: `test_addon_tools.py` (visibility by role and device, every
+refusal message, recent runs, routes, seven forms refused at load). Driven in
+the browser on a throwaway install (own database, Redis, app, worker and Vite on
+:5174): form refused when empty, a run with live progress to done, the draft
+opened from the run, Drafts updated without a reload; on a phone-sized screen
+the computer-only tool was hidden and a 30-second run stopped at 6 of 30 left
+no draft; the menu and the tool's own title in French. Found while driving: the
+document picker asked for 200 files and the files route allows 100, so the
+picker was empty. The picker shows the first 100 documents of a workspace.
+
+Next: expense pre-sort as the reference add-on (step 5), built with the toolbox
+only and measured on a hand-labelled file.
 
 ## Measure before believing
 

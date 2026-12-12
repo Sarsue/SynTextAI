@@ -510,6 +510,13 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         break;
                     }
 
+                    // Progress of an add-on tool this person started. The Tools
+                    // panel listens (components/ToolsPanel.tsx).
+                    case 'addon_job': {
+                        window.dispatchEvent(new CustomEvent('syntext:addon-job', { detail: parsedMessage.data }));
+                        break;
+                    }
+
                     case 'file_deleted': {
                         const data = parsedMessage.data as { file_id: number };
                         setFiles(prevFiles => prevFiles.filter(f => f.id !== data.file_id));

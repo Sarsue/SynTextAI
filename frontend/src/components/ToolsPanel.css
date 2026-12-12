@@ -1,0 +1,57 @@
+/* The Tools menu. Shares the drafts panel's header and list; tokens only, from index.css. */
+
+.tools-form h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text-color, #111); }
+
+.tools-field { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.tools-field label { font-size: 13px; font-weight: 500; color: var(--text-color, #111); }
+.tools-field--check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
+
+.tools-field input[type="text"],
+.tools-field input[type="number"],
+.tools-field select {
+    width: 100%;
+    font-size: 16px; /* 16px stops phones from zooming into the field */
+    padding: 8px 10px;
+    border: 1px solid var(--border-color, #e8e8e8);
+    border-radius: var(--radius, 8px);
+    background: var(--background-color, #fff);
+    color: var(--text-color, #111);
+}
+
+.tools-note { margin: 2px 0 0; font-size: 12px; color: var(--text-muted, #666); }
+.tools-problem { margin: 6px 0 0; font-size: 12px; color: var(--destructive, #c0392b); }
+
+.tools-actions { display: flex; gap: 8px; margin-top: 14px; }
+.tools-run, .tools-cancel {
+    font-size: 13px;
+    padding: 8px 14px;
+    min-height: 36px;
+    border-radius: var(--radius, 8px);
+    border: 1px solid var(--border-color, #e8e8e8);
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-color, #111);
+}
+.tools-run { background: var(--text-color, #111); color: var(--background-color, #fff); border-color: transparent; }
+.tools-run:disabled { opacity: 0.6; cursor: default; }
+
+.tools-runs { list-style: none; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--border-color, #e8e8e8); }
+.tools-run-row { padding: 6px 8px; }
+.tools-run-row + .tools-run-row { margin-top: 4px; }
+.tools-run-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.tools-run-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-color, #111); }
+.tools-run-status { flex: none; font-size: 11px; color: var(--text-muted, #666); font-variant-numeric: tabular-nums; }
+.tools-run-row.is-failed .tools-run-status { color: var(--destructive, #c0392b); }
+.tools-run-row progress { width: 100%; height: 4px; margin-top: 6px; accent-color: var(--text-color, #111); }
+
+.tools-run-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tools-run-actions:empty { display: none; }
+.tools-link {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; padding: 3px 8px; min-height: 28px;
+    border: 1px solid var(--border-color, #e8e8e8); border-radius: 999px;
+    background: transparent; color: var(--text-color, #111); cursor: pointer;
+}
+
+.tools-spin { margin-left: auto; animation: tools-spin 1s linear infinite; color: var(--text-muted, #666); }
+@keyframes tools-spin { to { transform: rotate(360deg); } }

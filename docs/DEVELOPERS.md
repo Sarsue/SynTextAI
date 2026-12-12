@@ -18,7 +18,7 @@ Planned parts are being designed now and may change before they ship.
 | Call Syntext from your own software or AI assistant | API keys and the MCP connection | Add-on tools on the MCP connection |
 | Add your own pages, routes or a home page section | Add-ons | Pages inside the app, a row in Settings |
 | Read a new file format | Change `api/ingestion` in your own copy | An add-on registers a reader |
-| Add a tool people run in a workspace | | A Tools menu add-ons fill |
+| Add a tool people run in a workspace | The Tools menu: a form drawn from JSON Schema | Your own page for complex tools |
 | Run long work in the background | Add-on jobs in the worker | Heavy video work in its own container |
 | Use software the server does not have | Listed in the add-on's label; you install it | |
 
@@ -153,6 +153,7 @@ a new contract number, and your label says which one you built for.
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
+| `addon.tool` | A tool in the workspace's Tools menu: a job with a title and a form. |
 | `addon.job`, `addon.jobs` | Background work on the worker: declare a job, then `start`, `get` and `stop` it. |
 | `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
 | `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
@@ -253,6 +254,59 @@ What Syntext promises about every job:
 The worker shares memory with document reading. Text work fits well; heavy
 video work does not belong there.
 
+### A tool in the Tools menu
+
+Most add-ons should start here. A tool is a job with a title and a form.
+Syntext draws the form, checks it, runs the job and shows its progress, so you
+write no screens.
+
+```python
+@addon.tool("hello", "sort",
+            title="Sort expenses",
+            description="Suggests a category for each line, for your accountant.",
+            form={"type": "object",
+                  "properties": {
+                      "sheet": {"type": "integer", "format": "document",
+                                "title": "Spreadsheet", "accept": [".xlsx", ".csv"]},
+                      "country": {"type": "string", "title": "Country",
+                                  "enum": ["Canada", "United States"]}},
+                  "required": ["sheet"]},
+            needs=addon.UPLOAD, produces="file",
+            translations={"fr": {"title": "Trier les dépenses"}})
+async def sort(job: addon.Job, inputs: dict):
+    ...  # the same as any job
+```
+
+The form is JSON Schema, limited to what a form needs:
+
+| Field | Schema |
+| --- | --- |
+| Text | `{"type": "string"}`, with `maxLength`, `minLength`, `default` |
+| A choice | `{"type": "string", "enum": [...]}` |
+| A number | `{"type": "number"}` or `"integer"`, with `minimum`, `maximum` |
+| Yes or no | `{"type": "boolean"}` |
+| A document in this workspace | `{"type": "integer", "format": "document", "accept": [".xlsx"]}` |
+
+Anything else is refused when the add-on loads, with the reason in the log, so
+a form never breaks in front of someone.
+
+- **Who sees it:** people allowed `needs` in that workspace. Staff who can only
+  read never see a tool that writes.
+- **Where:** `devices=("desktop",)` hides a tool on phones and tablets. The
+  default is every device.
+- **Checked again on the server:** every value against the schema, and a picked
+  document must be in this workspace and of an accepted type.
+- **Recent runs:** everyone in the workspace sees who ran what and how it went.
+  The person who started a run watches it live and can stop it.
+- **Words:** the menu is in every language Syntext speaks. Your tool's title,
+  description and field names come from you; add `translations` keyed by
+  language code (`fr`, `es`, `zh`, ...), or they show as written.
+
+The same tools answer at `GET /api/v1/workspaces/<id>/tools`,
+`POST /api/v1/workspaces/<id>/tools/<addon>/<name>/runs` (the filled-in form as
+JSON) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
+scripts.
+
 ### Events
 
 ```python
@@ -352,11 +406,9 @@ only.
 
 - **The label.** Done: see [The label](#the-label).
 - **The toolbox.** Done: see [The toolbox](#the-toolbox).
-- **Tools, defined by JSON Schema.** A Tools menu in each workspace lists add-on
-  tools. Each declares its inputs as JSON Schema (Syntext draws the form and
-  checks every value on the server), the capability it needs, whether it writes,
-  whether it runs as a job, what it produces, and whether it may be offered over
-  MCP.
+- **Tools, defined by JSON Schema.** Done: see
+  [A tool in the Tools menu](#a-tool-in-the-tools-menu). Offering a tool over
+  MCP comes with connectable tools, below.
 - **Jobs and events.** Done: see [Long work in the background](#long-work-in-the-background)
   and [Events](#events).
 - **Pages and home sections,** through a documented frontend API.

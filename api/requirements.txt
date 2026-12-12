@@ -65,3 +65,5 @@ argon2-cffi>=23.1.0  # password hashing for local accounts
 # Links (api/ingestion/links.py): YouTube audio and the main text of web pages.
 yt-dlp>=2025.10.22
 trafilatura>=2.0.0
+# Add-on tool forms are JSON Schema, checked on the server (api/addon/tools.py).
+jsonschema>=4.20
