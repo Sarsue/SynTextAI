@@ -947,7 +947,11 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         if (openedItem?.id === item.id) setOpenedItem(null);
     };
 
+    const historiesAsked = useRef(0);
     const fetchHistories = async () => {
+        // Only the newest request counts: a slower, older one may be for the
+        // workspace just left.
+        const asked = ++historiesAsked.current;
         try {
             // organization_id lets the backend scope conversations to the
             // workspaces this person can still see, the same answer that
@@ -969,6 +973,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 console.error('Error parsing JSON response:', error);
                 return;
             }
+            if (asked !== historiesAsked.current) return;
             if (!Array.isArray(jsonResponse)) {
                 console.error('Invalid response format:', jsonResponse);
                 return;
@@ -992,14 +997,25 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             histories.forEach((history) => {
                 historiesObject[history.id] = history;
             });
-            setHistories(historiesObject);
+            // The list carries no messages. It is asked for twice as the page
+            // opens, and a list landing after the open chat's messages used to
+            // wipe them, leaving the chat blank (2026-12-12).
+            setHistories(prev => {
+                const next = { ...historiesObject };
+                for (const id of Object.keys(next).map(Number)) {
+                    if (!next[id].messages.length && prev[id]?.messages?.length) {
+                        next[id] = { ...next[id], messages: prev[id].messages };
+                    }
+                }
+                return next;
+            });
             
             if (histories.length > 0) {
-                // Try to keep current history if it still exists, otherwise set to latest
-                const currentIsValid = currentHistory !== null && historiesObject[currentHistory];
-                if (!currentIsValid) {
-                    setCurrentHistory(histories[histories.length - 1].id);
-                }
+                // Keep the open chat if it still exists, otherwise open the
+                // latest. Asked of the current state, not of the value from
+                // when this request started, which may be gone by now.
+                const latest = histories[histories.length - 1].id;
+                setCurrentHistory(open => (open !== null && historiesObject[open] ? open : latest));
             } else {
                 setCurrentHistory(null); // No histories, so no current history
             }
