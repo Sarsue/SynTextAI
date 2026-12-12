@@ -66,8 +66,14 @@ def _table(rows: List[Tuple[int, List[str]]], headers: List[str]) -> str:
     return "\n".join(out)
 
 
-def _sheet_units(index: int, name: str, raw: Iterable[Tuple[int, List[Any]]]) -> List[Dict[str, Any]]:
-    """Units for one sheet. `raw` yields (row number, cell values)."""
+def _sheet_table(name: str, raw: Iterable[Tuple[int, List[Any]]]):
+    """(headers, [(row number, cells)]) for one sheet, or (None, []) when empty.
+
+    The first row with anything in it names the columns; empty rows are
+    skipped; every row is padded to the widest. Shared by reading for search
+    (_sheet_units) and by the add-on toolbox (documents.table), so a tool sees
+    the columns exactly as answers do.
+    """
     headers: Optional[List[str]] = None
     rows: List[Tuple[int, List[str]]] = []
     for number, values in raw:
@@ -85,9 +91,17 @@ def _sheet_units(index: int, name: str, raw: Iterable[Tuple[int, List[Any]]]) ->
             break
         rows.append((number, cells))
     if headers is None:
-        return []
+        return None, []
     width = max([len(headers)] + [len(c) for _, c in rows])
     headers = headers + [f"Column {i + 1}" for i in range(len(headers), width)]
+    return headers, rows
+
+
+def _sheet_units(index: int, name: str, raw: Iterable[Tuple[int, List[Any]]]) -> List[Dict[str, Any]]:
+    """Units for one sheet. `raw` yields (row number, cell values)."""
+    headers, rows = _sheet_table(name, raw)
+    if headers is None:
+        return []
 
     page_text = f"## Sheet: {name}\n\n" + _table(rows, headers)
     if not rows:
@@ -113,32 +127,56 @@ def _sheet_units(index: int, name: str, raw: Iterable[Tuple[int, List[Any]]]) ->
 
 
 def read_xlsx(data: bytes) -> List[Dict[str, Any]]:
+    units: List[Dict[str, Any]] = []
+    for index, (title, raw) in enumerate(_xlsx_sheets(data), start=1):
+        units += _sheet_units(index, title, ((n, r) for n, r in enumerate(raw, start=1)))
+    return units
+
+
+def read_csv(data: bytes, filename: str) -> List[Dict[str, Any]]:
+    name = os.path.splitext(os.path.basename(filename))[0]
+    return _sheet_units(1, name, ((n, r) for n, r in enumerate(_csv_rows(data), start=1)))
+
+
+def _xlsx_sheets(data: bytes):
+    """(title, rows) per sheet. Rows are read lazily: consume a sheet's rows
+    before asking for the next sheet, while the workbook is still open."""
     import openpyxl
 
     book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
-        units: List[Dict[str, Any]] = []
-        for index, sheet in enumerate(book.worksheets, start=1):
-            raw = ((n, list(values)) for n, values in enumerate(sheet.iter_rows(values_only=True), start=1))
-            units += _sheet_units(index, sheet.title, raw)
-        return units
+        for sheet in book.worksheets:
+            yield sheet.title, (list(v) for v in sheet.iter_rows(values_only=True))
     finally:
         book.close()
 
 
-def read_csv(data: bytes, filename: str) -> List[Dict[str, Any]]:
+def _csv_rows(data: bytes) -> List[List[str]]:
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        # Excel on Windows saves CSV in the system code page.
         text = data.decode("cp1252", errors="replace")
     try:
         dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
     except csv.Error:
         dialect = csv.excel
-    rows = csv.reader(io.StringIO(text), dialect)
-    name = os.path.splitext(os.path.basename(filename))[0]
-    return _sheet_units(1, name, ((n, r) for n, r in enumerate(rows, start=1)))
+    return list(csv.reader(io.StringIO(text), dialect))
+
+
+def read_tables(data: bytes, filename: str) -> List[Dict[str, Any]]:
+    """Each sheet as {"name", "headers", "rows"}: cells as text, empty sheets left
+    out, rows padded to the headers. Blocking; call it off the event loop."""
+    if filename.lower().endswith(".csv"):
+        sheets = iter([(os.path.splitext(os.path.basename(filename))[0], iter(_csv_rows(data)))])
+    else:
+        sheets = _xlsx_sheets(data)
+    out = []
+    for name, raw in sheets:
+        headers, rows = _sheet_table(name, ((n, r) for n, r in enumerate(raw, start=1)))
+        if headers is not None:
+            out.append({"name": name, "headers": headers,
+                        "rows": [cells + [""] * (len(headers) - len(cells)) for _, cells in rows]})
+    return out
 
 
 def read_spreadsheet(data: bytes, filename: str) -> List[Dict[str, Any]]:

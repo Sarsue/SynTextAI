@@ -951,8 +951,34 @@ prompt. Then driven in the browser: written from the composer with live steps an
 a Stop button, the draft opened in English with its source; a write stopped
 part-way left no draft (5 before, 5 after).
 
-Next: Tidy a spreadsheet (step 5 part 2), once Osas says open or paid and which
-files to measure it on.
+**Tidy a spreadsheet** (step 5 part 2, 2026-12-12, `api/builtin/tidy.py`). Open
+source, in the Tools menu (desktop and tablet), built with the toolbox only.
+Give it a .xlsx or .csv and a purpose in any language; it keeps the columns that
+matter, optionally sorts rows into named groups, and saves "<name> tidied.xlsx"
+with a Tidied sheet (Row, Check, Group, Why, kept columns; Check rows first; a
+first-pass note above) and a Columns sheet (every column, kept or not, why). The
+original is never changed. Osas chose open, and his own files for the measure.
+
+Rules in code, not in the prompt (test_tidy.py): a column is dropped only when
+the model says drop with a reason; no answer keeps it. Always keep beats all;
+always drop beats the model. Card, IBAN and ID-like numbers (9+ digits in most
+rows) are dropped unless always keep, and never reach the grouping prompts. A
+row the model was unsure of, put outside the named groups, or skipped is Check.
+First sheet only (a note says so when there are more); up to 5,000 rows, refused
+above rather than half done; batches of 40 rows per model call.
+
+Toolbox additions it needed: `documents.table` (the upload reader's own parsing,
+now shared through `ingestion/spreadsheet.py` `_sheet_table` / `read_tables`, so a
+tool sees the columns answers see) and `results.save_table` (sheets to .xlsx,
+numbers kept as numbers, leading-zero codes kept as text, " (2)" added when the
+name is taken).
+
+Measured with a scorer that hides an already-categorised column and compares
+(checked first on a hand-made case with a planted miss). Synthetic 120-row
+expense file, 5 groups, real model, 5 runs: no needed column dropped in any run;
+Check rate 0 to 3%; of rows it was sure about, 5 of about 600 wrong (99%). Card
+and phone columns dropped every run. That file is easy (well-known payees), so it
+proves the plumbing, not the product: the real measure is Osas's own files.
 
 ## Measure before believing
 

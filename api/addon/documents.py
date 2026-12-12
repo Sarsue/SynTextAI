@@ -109,3 +109,24 @@ async def original(ctx: Context, file_id: int) -> bytes:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                             detail="That file is too large to open in an add-on")
     return data
+
+
+MAX_TABLE_ROWS = 20000  # the same cap reading for search uses (ingestion/spreadsheet.py)
+
+
+async def table(ctx: Context, file_id: int) -> List[Dict[str, Any]]:
+    """A .xlsx or .csv document as tables: [{"name", "headers", "rows"}], one per
+    sheet, every cell as text. The same reading answers use, so a tool sees
+    the same columns a person asks about."""
+    import asyncio
+    import os as _os
+
+    from api.ingestion.spreadsheet import read_tables
+
+    record = await _file(ctx, file_id)
+    name = record.get("file_name") or ""
+    if _os.path.splitext(name)[1].lower() not in (".xlsx", ".csv"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{name} is not a spreadsheet")
+    data = await original(ctx, file_id)
+    return await asyncio.to_thread(read_tables, data, name)
+

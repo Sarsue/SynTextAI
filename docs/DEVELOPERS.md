@@ -146,11 +146,11 @@ a new contract number, and your label says which one you built for.
 | `addon.signed_in` | Gives a route the `Context` of the person calling it. |
 | `addon.Context` | `user_id`, `language` (the answer language they chose, or None), `device`, and `can()` / `require()`. |
 | `ctx.device` | `kind` (`phone`, `tablet`, `desktop` or `unknown`), `installed` (the installed app or a browser tab), `width`. |
-| `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds) and `original` (the file as uploaded). |
+| `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds), `original` (the file as uploaded) and `table` (a spreadsheet's sheets as headers and rows). |
 | `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
 | `addon.models.ask` | Ask the install's own AI model, the same one its answers use. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. |
 | `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. A chat from another workspace reads as empty. |
-| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched; with the `request` and the `sources` it was written from) and `save_file` (read and searched like an upload). Both count against the plan's document limit. |
+| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched; with the `request` and the `sources` it was written from) and `save_file` (read and searched like an upload). `save_table` writes sheets to a new .xlsx. All count against the plan's document limit. |
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
@@ -262,6 +262,12 @@ button in the composer, as a tool, using nothing but the toolbox. It is the best
 example to copy: search, an optional conversation, a long model answer, a draft
 with its sources, progress and a plain refusal when the documents do not cover
 the request. A test fails if it ever imports anything else from Syntext.
+
+`api/builtin/tidy.py`, Tidy a spreadsheet, is the example for a tool in the
+menu that reads a spreadsheet and saves a new one: a document field, optional
+fields, `documents.table`, the model called in batches with progress between
+them (where Stop takes effect), and `results.save_table`. Its rules that must
+hold whatever the model says are plain code next to the prompt, with tests.
 
 Most add-ons should start here. A tool is a job with a title and a form.
 Syntext draws the form, checks it, runs the job and shows its progress, so you

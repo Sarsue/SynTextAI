@@ -99,6 +99,64 @@ async def save_file(ctx: Context, workspace_id: int, *, filename: str, data: byt
     return file_id
 
 
+def _cell(value: Any) -> Any:
+    # Numbers stay numbers, so an accountant can add up a column; codes with a
+    # leading zero ("00123") stay text, or Excel would drop the zeros.
+    if isinstance(value, str):
+        v = value.strip()
+        if v and (v[0] != "0" or v == "0" or v.startswith("0.")) and v.replace(".", "", 1).lstrip("-").isdigit():
+            try:
+                return int(v) if "." not in v else float(v)
+            except ValueError:
+                return value
+    return value
+
+
+def _xlsx(sheets: List[Dict[str, Any]]) -> bytes:
+    import io
+
+    import openpyxl
+    from openpyxl.styles import Font
+
+    book = openpyxl.Workbook()
+    book.remove(book.active)
+    for sheet in sheets:
+        ws = book.create_sheet(title=(str(sheet.get("name") or "Sheet")[:31]).replace("/", "-") or "Sheet")
+        for line in sheet.get("note_lines", []):
+            ws.append([line])
+            ws.cell(row=ws.max_row, column=1).font = Font(italic=True)
+        ws.append(list(sheet["headers"]))
+        for cell in ws[ws.max_row]:
+            cell.font = Font(bold=True)
+        for row in sheet["rows"]:
+            ws.append([_cell(v) for v in row])
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+async def save_table(ctx: Context, workspace_id: int, *, filename: str, sheets: List[Dict[str, Any]]) -> int:
+    """Save tables as a new .xlsx in the workspace, and return its file id.
+
+    sheets: [{"name", "headers", "rows", "note_lines"?}], as documents.table
+    gives them; note_lines are put above the headers. If the name is taken,
+    " (2)", " (3)" and so on is added rather than refused, since a tool cannot
+    ask. Then it is read and searched like an upload (save_file).
+    """
+    import asyncio
+    import os
+
+    if not sheets or any("headers" not in s or "rows" not in s for s in sheets):
+        raise ValueError("save_table() needs sheets with headers and rows")
+    data = await asyncio.to_thread(_xlsx, sheets)
+    stem = os.path.splitext((filename or "table").strip())[0][:180] or "table"
+    for n in range(1, 50):
+        name = f"{stem}.xlsx" if n == 1 else f"{stem} ({n}).xlsx"
+        if not await ctx.store.file_repo.file_name_exists_in_workspace(int(workspace_id), name):
+            return await save_file(ctx, workspace_id, filename=name, data=data)
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Too many files named {stem}")
+
+
 async def _record(ctx: Context, kind: str, output_id: int) -> None:
     # Inside a job, remember what it made, so a retry or a stop removes it
     # instead of leaving a second copy (api/addon/jobs.py).

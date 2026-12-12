@@ -47,7 +47,7 @@ async def test_write_is_declared_but_not_in_the_tools_menu(store, tenant):
     assert "syntext.write" in tools.declared()
     ws = await tenant.workspace("Menu")
     ctx = addon.Context(user_id=tenant.owner, language=None, device=addon.Device(kind="desktop"), store=store)
-    assert all(t["addon"] != "syntext" for t in await tools.available(ctx, ws)), (
+    assert all((t["addon"], t["name"]) != ("syntext", "write") for t in await tools.available(ctx, ws)), (
         "Write lives in the composer; listing it in the Tools menu puts it in two places"
     )
 

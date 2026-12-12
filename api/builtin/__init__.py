@@ -8,4 +8,4 @@ anything from Syntext except `api.addon`.
 Imported by the app (api/app.py) and the worker (api/workers/worker.py), so the
 tools are declared in both, as an add-on's are.
 """
-from api.builtin import write  # noqa: F401
+from api.builtin import tidy, write  # noqa: F401
