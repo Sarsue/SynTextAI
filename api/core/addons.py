@@ -10,6 +10,17 @@ product, so it lives in a private add-on and never ships to anyone else.
 
 An add-on package provides:
 
+    addon.json, its label, read before any of its code runs:
+        {"name": "supporters",      the folder's own name
+         "version": "1.0.0",        the add-on's version
+         "contract": 1,             the add-on contract it was built for
+         "description": "...",      one plain line
+         "requires": ["ffmpeg"]}    optional: software the server must have
+        No label, a bad label, or a contract this Syntext does not support:
+        the add-on is refused with a log line saying why, and none of its code
+        runs. Reading the label first matters because importing a package runs
+        it; an add-on built for another contract must not half-work.
+
     def register(app) -> None
         Adds its routes, startup work and static files to the FastAPI app.
         Called before the app's own catch-all static mount, so its paths win.
@@ -19,11 +30,17 @@ An add-on package provides:
         <div id="home-addons"> to fill.
 
 An add-on that fails to load is logged and skipped. It never stops the app.
+
+Add-ons are trusted code. Once loaded, an add-on can reach everything the app
+can: every document, user and setting. Nothing here contains it. Only install
+add-ons you wrote or trust as much as Syntext itself (docs/DEVELOPERS.md).
 """
 from __future__ import annotations
 
 import importlib
+import json
 import logging
+import re
 import os
 import sys
 from typing import Any, Dict, List
@@ -32,7 +49,49 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_DIR = "/app/addons"
 
+# The add-on contract versions this Syntext supports. Version 1: trusted
+# add-ons, approved 2026-12-11.
+CONTRACT_VERSIONS = (1,)
+
+_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+
 _home_assets: List[Dict[str, str]] = []
+_installed: List[Dict[str, Any]] = []
+
+
+class LabelError(ValueError):
+    """An add-on's addon.json is missing or wrong; the message says how."""
+
+
+def read_label(folder: str, name: str) -> Dict[str, Any]:
+    """The add-on's label, checked. Raises LabelError saying what is wrong."""
+    path = os.path.join(folder, name, "addon.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            label = json.load(fh)
+    except FileNotFoundError:
+        raise LabelError("it has no addon.json")
+    except (OSError, ValueError) as exc:
+        raise LabelError(f"its addon.json cannot be read ({exc})")
+    if not isinstance(label, dict):
+        raise LabelError("its addon.json is not an object")
+    if label.get("name") != name:
+        raise LabelError(f"addon.json names it {label.get('name')!r}, but its folder is {name!r}")
+    if not isinstance(label.get("version"), str) or not _VERSION.match(label["version"]):
+        raise LabelError("addon.json needs a version like \"1.0.0\"")
+    contract = label.get("contract")
+    if isinstance(contract, bool) or not isinstance(contract, int):
+        raise LabelError("addon.json needs a contract number, like 1")
+    if contract not in CONTRACT_VERSIONS:
+        supported = ", ".join(str(v) for v in CONTRACT_VERSIONS)
+        raise LabelError(f"it was built for add-on contract {contract}; this Syntext supports {supported}")
+    if not isinstance(label.get("description"), str) or not label["description"].strip():
+        raise LabelError("addon.json needs a one-line description")
+    requires = label.get("requires", [])
+    if not isinstance(requires, list) or not all(isinstance(r, str) for r in requires):
+        raise LabelError("addon.json requires must be a list of names")
+    return {"name": name, "version": label["version"], "contract": contract,
+            "description": label["description"].strip(), "requires": requires}
 
 
 def addons_dir() -> str:
@@ -51,6 +110,11 @@ def load(app: Any) -> List[str]:
         if name.startswith((".", "_")) or not os.path.isfile(os.path.join(folder, name, "__init__.py")):
             continue
         try:
+            label = read_label(folder, name)
+        except LabelError as exc:
+            logger.error("Add-on %s refused: %s", name, exc)
+            continue
+        try:
             module = importlib.import_module(name)
             module.register(app)
         except Exception:
@@ -60,9 +124,15 @@ def load(app: Any) -> List[str]:
             if isinstance(asset, dict):
                 _home_assets.append({k: str(v) for k, v in asset.items() if k in ("script", "style")})
         loaded.append(name)
-        logger.info("Add-on loaded: %s", name)
+        _installed.append(label)
+        logger.info("Add-on loaded: %s %s (contract %s)", name, label["version"], label["contract"])
     return loaded
 
 
 def home_assets() -> List[Dict[str, str]]:
     return list(_home_assets)
+
+
+def installed() -> List[Dict[str, Any]]:
+    """The labels of the add-ons that loaded, for the owner's view later."""
+    return [dict(label) for label in _installed]

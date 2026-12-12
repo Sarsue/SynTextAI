@@ -20,7 +20,7 @@ Planned parts are being designed now and may change before they ship.
 | Read a new file format | Change `api/ingestion` in your own copy | An add-on registers a reader |
 | Add a tool people run in a workspace | | A Tools menu add-ons fill |
 | Run long work (video, big files) | | Add-on jobs in the worker |
-| Use software the server does not have | Install it on the server yourself | Declared in the add-on's manifest |
+| Use software the server does not have | Listed in the add-on's label; you install it | |
 
 If what you need would help every Syntext user, consider sending it to the
 project instead. See [Contributing](#contributing).
@@ -89,6 +89,7 @@ syntext/
   docker-compose.selfhost.yml
   addons/                 <- your add-ons, mounted read only at /app/addons
     my_addon/
+      addon.json          <- its label: name, version, contract
       __init__.py         <- register(app), and HOME_ASSETS if it has a home section
       static/
         home.js
@@ -97,6 +98,36 @@ syntext/
 
 The folder is ignored by git, so your add-ons never mix with Syntext's code. Keep
 each add-on in its own repository and clone it here.
+
+### The label
+
+Every add-on has an `addon.json` beside its `__init__.py`. Syntext reads it
+before running any of the add-on's code.
+
+```json
+{
+  "name": "hello",
+  "version": "1.0.0",
+  "contract": 1,
+  "description": "Says hello to whoever is signed in.",
+  "requires": []
+}
+```
+
+- `name` is the add-on's folder name.
+- `version` is your add-on's version, like `1.0.0`.
+- `contract` is the add-on contract you built it for. This Syntext supports
+  contract 1.
+- `description` is one plain line.
+- `requires`, optional, lists software the server must have, such as `ffmpeg`.
+  Syntext does not install it. Your install steps say how.
+
+With no label, a broken label, or a contract this Syntext does not support, the
+add-on is refused and none of its code runs. The log says why:
+
+```
+Add-on hello refused: it was built for add-on contract 2; this Syntext supports 1
+```
 
 ### The smallest add-on
 
@@ -115,8 +146,10 @@ def register(app):
     app.include_router(router)
 ```
 
-Restart the app (`docker compose -f docker-compose.selfhost.yml restart app`) and
-open `/addons/hello/api` while signed in.
+Add the label above as `addons/hello/addon.json`, restart the app
+(`docker compose -f docker-compose.selfhost.yml restart app`) and open
+`/addons/hello/api` while signed in. The log says
+`Add-on loaded: hello 1.0.0 (contract 1)`.
 
 ### A section on the home page
 
@@ -206,13 +239,12 @@ Add-ons import Syntext's internals directly (`api.core.auth`,
 version you tested against. The planned helpers below replace this with one
 stable module.
 
-## Planned: add-on contract, version 1
+## Add-on contract, version 1
 
-This is being designed now. Version 1 is for trusted add-ons only.
+Approved 2026-12-11, and being built in steps. Version 1 is for trusted add-ons
+only.
 
-- **A manifest.** Each add-on declares its name, version, the contract version
-  it was built for, and what it adds. Syntext refuses an add-on built for a
-  contract it does not support, instead of half-loading it.
+- **The label.** Done: see [The label](#the-label).
 - **One helpers module, `syntext.addon`, and nothing else.** An add-on imports
   only this. It covers the user and what they may do, documents and transcripts,
   search, the configured AI model, saving results, jobs, settings and events
@@ -290,17 +322,18 @@ advice.
 ## Rules every add-on follows
 
 1. Trusted code only. Never describe an add-on as sandboxed.
-2. Same permissions as Syntext. Check the user's capability in the workspace for
+2. A label (`addon.json`) that says which contract it was built for.
+3. Same permissions as Syntext. Check the user's capability in the workspace for
    every action. Never read another workspace's data.
-3. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
-4. Fails alone. Never take the app down; show errors in your own part of the
+4. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
+5. Fails alone. Never take the app down; show errors in your own part of the
    page.
-5. Results are ordinary documents. Save what a tool makes as a file or draft, so
+6. Results are ordinary documents. Save what a tool makes as a file or draft, so
    people can search, cite and delete it.
-6. No secrets in code or in the browser. Read keys from the environment on the
+7. No secrets in code or in the browser. Read keys from the environment on the
    server.
-7. Write for people: plain words, and say if your add-on is English only.
-8. Measure what you claim on real data before you call it done.
+8. Write for people: plain words, and say if your add-on is English only.
+9. Measure what you claim on real data before you call it done.
 
 ## Contributing
 
