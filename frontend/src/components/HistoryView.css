@@ -68,6 +68,5 @@
     font-size: 0.9rem;
     line-height: 1.35;
 }
-.history-item.selected .history-title { font-weight: 600; }
 .history-meta { display: block; margin-top: 2px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .history-empty { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; text-align: center; }
