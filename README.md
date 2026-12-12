@@ -17,7 +17,9 @@ sent to us.
 Install once. Use it on every device.
 
 1. **Download.** Install Syntext on one computer or server: download it from
-   [syntextai.com](https://syntextai.com) for Mac, Windows or Linux. It needs
+   [syntextai.com](https://syntextai.com) for Mac, Windows or Linux. For a team,
+   we recommend a Linux server or virtual machine: it stays on, and everyone
+   reaches it at one address. It needs
    [Docker Desktop](https://docs.docker.com/get-started/get-docker/), which is
    free.
 2. **Open.** Double-click it. Syntext opens in your browser. Set up your company

@@ -211,7 +211,7 @@ const Home: React.FC = () => {
                 <h2 className="home-section-heading">Install once. Use it on every device.</h2>
                 <div className="home-steps home-steps--three">
                     {[
-                        { title: '1. Download', body: 'Install Syntext on one computer or server.', oses: SERVER_OSES },
+                        { title: '1. Download', body: 'Install Syntext on one computer or server. For a team, we recommend a Linux server or virtual machine.', oses: SERVER_OSES },
                         { title: '2. Open', body: 'It opens in your browser. Set up your company and invite your team.', oses: null },
                         { title: '3. Pin', body: 'Everyone opens it in their browser and pins it to their phone or computer, like an app.', oses: DEVICE_OSES },
                     ].map(step => (
