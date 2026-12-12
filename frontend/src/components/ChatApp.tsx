@@ -806,7 +806,13 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         });
 
         if (!response?.ok) {
-            addToast(t('Could not send your message.'), 'error');
+            // A 422 says why in plain words, such as the privacy filter refusing
+            // a card number (api/privacy.py check_words). Show that, not a
+            // generic failure that leaves the person guessing.
+            const reason = response?.status === 422
+                ? await response.json().then(b => (typeof b?.detail === 'string' ? b.detail : null)).catch(() => null)
+                : null;
+            addToast(reason ? t(reason) : t('Could not send your message.'), 'error');
             return;
         }
 

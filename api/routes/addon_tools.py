@@ -29,3 +29,34 @@ async def run_tool(workspace_id: int, addon: str, name: str,
                    inputs: Dict[str, Any] = Body(default_factory=dict), ctx: Context = signed_in):
     """Check the form and start the tool. Watch it at /api/v1/addon-jobs/{id}."""
     return {"job_id": await tools.run(ctx, workspace_id, addon, name, inputs)}
+
+
+@addon_tools_router.get("/tools/{addon}/{name}/settings")
+async def get_tool_settings(workspace_id: int, addon: str, name: str, ctx: Context = signed_in):
+    """The tool's settings here, and whether this person may change them."""
+    return await tools.get_settings(ctx, workspace_id, addon, name)
+
+
+@addon_tools_router.put("/tools/{addon}/{name}/settings")
+async def put_tool_settings(workspace_id: int, addon: str, name: str,
+                            values: Dict[str, Any] = Body(default_factory=dict), ctx: Context = signed_in):
+    """Change the tool's settings for this workspace. Checked against its schema."""
+    return {"values": await tools.put_settings(ctx, workspace_id, addon, name, values)}
+
+
+@addon_tools_router.get("/tools/{addon}/{name}/recipes")
+async def list_tool_recipes(workspace_id: int, addon: str, name: str, ctx: Context = signed_in):
+    """Saved, named forms for this tool."""
+    return {"recipes": await tools.recipes(ctx, workspace_id, addon, name)}
+
+
+@addon_tools_router.post("/tools/{addon}/{name}/recipes", status_code=201)
+async def save_tool_recipe(workspace_id: int, addon: str, name: str,
+                           body: Dict[str, Any] = Body(default_factory=dict), ctx: Context = signed_in):
+    """Save a filled-in form under a name, without its document fields."""
+    return {"recipe": await tools.save_recipe(ctx, workspace_id, addon, name, body.get("title"), body.get("inputs"))}
+
+
+@addon_tools_router.delete("/tools/{addon}/{name}/recipes/{recipe_id}", status_code=204)
+async def delete_tool_recipe(workspace_id: int, addon: str, name: str, recipe_id: str, ctx: Context = signed_in):
+    await tools.delete_recipe(ctx, workspace_id, addon, name, recipe_id)

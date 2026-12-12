@@ -227,6 +227,9 @@ def get_repository_manager():
         database_url = get_database_url()
         _store = RepositoryManager(database_url=database_url)
         logger.info("Created new RepositoryManager instance for worker")
+        from api import privacy
+
+        privacy.use_store(_store)  # the privacy filter reads its settings here
     else:
         logger.debug("Reusing existing RepositoryManager instance")
 

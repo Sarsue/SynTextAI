@@ -1119,3 +1119,19 @@ modules are done. Turn it back on with the command above.
 - One document is read at a time per worker, so a long one (a 300-page tax
   publication with dozens of big tables) holds everyone else's uploads behind
   it. Table decoding is now faster (above); there is no per-document time limit.
+
+**Step 6: behaviour is a setting, not code** (2026-12-12). Tools declare
+`settings=` (per workspace) and people save filled-in forms as recipes (no
+documents). New list field kind. Privacy filter (`api/privacy.py`) hides card,
+bank, ID numbers, emails, phones and admin words before text leaves the install,
+and puts them back in answers; admins tune and test it in Settings > Privacy.
+Measured: all 21 known details caught, none of 21 lookalikes; on 8,888 real
+passages it hid something in 2.1% (0.061% of characters, mostly public
+helplines); a live model restored 3 of 3 once unmask accepted placeholders
+without brackets. Answer benchmarks were not rerun with it on.
+Tidy now runs exact rules ("Amount below 0 means remove"), a Removed sheet, and
+always-drop columns from settings. AI sorting by business was built and
+measured on a real 164-row card statement: 83% and 79% of sure rows right, under
+the 9-in-10 bar, so it is off (TIDY_AI_SORTING=1 to measure). The model files
+local businesses it does not know, sure, every run. "medium" effort was worse:
+whole batches came back empty.

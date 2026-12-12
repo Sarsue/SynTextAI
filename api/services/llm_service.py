@@ -304,7 +304,28 @@ async def gradient_chat(
     reasoning_effort: Optional[str] = None,
     model: Optional[str] = None,
 ) -> str:
-    """Generate text using OpenAI-compatible chat completions over HTTP."""
+    """Generate text using OpenAI-compatible chat completions over HTTP.
+
+    Personal details are hidden before the prompt is sent and put back in the
+    reply, as the install's privacy settings say (api/privacy.py).
+    """
+    from api import privacy
+
+    masker = await privacy.for_chat()
+    reply = await _chat_once(masker.prompt(prompt) if masker else prompt, max_tokens, reasoning_effort, model)
+    if masker is None:
+        return reply
+    await privacy.count(masker.counts)
+    return masker.unmask(reply)
+
+
+async def _chat_once(
+    prompt: str,
+    max_tokens: int = 800,
+    reasoning_effort: Optional[str] = None,
+    model: Optional[str] = None,
+) -> str:
+    """One chat completion, as sent. Callers go through gradient_chat."""
     if not MODEL_ACCESS_KEY:
         logger.error("MODEL_ACCESS_KEY not configured for chat")
         return ""
@@ -375,6 +396,30 @@ async def stream_chat(
 ) -> str:
     """gradient_chat, with the answer handed to `sink` as it is written.
 
+    The privacy filter hides details before sending and restores them in what
+    the reader sees, even when a placeholder arrives split across two pieces.
+    """
+    from api import privacy
+
+    masker = await privacy.for_chat()
+    if masker is None:
+        return await _stream_once(prompt, sink, max_tokens, reasoning_effort, model)
+    wrapped = privacy.UnmaskingSink(sink, masker)
+    text = await _stream_once(masker.prompt(prompt), wrapped, max_tokens, reasoning_effort, model)
+    wrapped.flush()
+    await privacy.count(masker.counts)
+    return masker.unmask(text)
+
+
+async def _stream_once(
+    prompt: str,
+    sink: "TextSink",
+    max_tokens: int = 800,
+    reasoning_effort: Optional[str] = None,
+    model: Optional[str] = None,
+) -> str:
+    """One streamed completion, as sent. Callers go through stream_chat.
+
     Returns the whole text, exactly as gradient_chat would, so callers treat
     the result the same way; the sink is only for showing it early.
 
@@ -437,7 +482,8 @@ async def stream_chat(
         return text
     if parts:
         sink.reset()
-    return await gradient_chat(prompt, max_tokens=max_tokens, reasoning_effort=reasoning_effort, model=model)
+    # _chat_once, not gradient_chat: the prompt is already filtered.
+    return await _chat_once(prompt, max_tokens=max_tokens, reasoning_effort=reasoning_effort, model=model)
 
 
 def token_count(content: str, model: str = None) -> int:
@@ -531,6 +577,13 @@ async def get_text_embedding(text: str) -> List[float]:
         logger.warning("Empty text provided for embedding")
         return []
 
+    from api import privacy
+
+    hiding = await privacy.for_indexing()
+    if hiding is not None:
+        counts: Dict[str, int] = {}
+        text = privacy.mask_plain(text, hiding, counts)
+        await privacy.count(counts)
     url, headers, data = _embedding_request(text)
     body = await _post_json(url, headers, data)
     if not body:
@@ -563,6 +616,15 @@ async def get_text_embeddings_in_batches(
     if not inputs:
         return []
 
+    from api import privacy
+
+    # The text stored and searched by exact words is the original; only what
+    # goes to the embedding service is filtered.
+    hiding = await privacy.for_indexing()
+    if hiding is not None:
+        counts: Dict[str, int] = {}
+        inputs = [privacy.mask_plain(t, hiding, counts) for t in inputs]
+        await privacy.count(counts)
     batches = [inputs[i:i + batch_size] for i in range(0, len(inputs), batch_size)]
     semaphore = asyncio.Semaphore(EMBED_CONCURRENCY)
 

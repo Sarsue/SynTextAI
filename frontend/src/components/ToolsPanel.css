@@ -55,3 +55,38 @@
 
 .tools-spin { margin-left: auto; animation: tools-spin 1s linear infinite; color: var(--text-muted, #666); }
 @keyframes tools-spin { to { transform: rotate(360deg); } }
+
+/* Step 6: recipes and settings */
+.tools-form textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 0.8125rem;
+    padding: 6px 8px;
+    border: 1px solid var(--border, #e5e5e5);
+    border-radius: 8px;
+    background: var(--background, #fff);
+    color: inherit;
+    resize: vertical;
+}
+.tools-recipe-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.tools-recipe-row select,
+.tools-recipe-row input { flex: 1; min-width: 0; }
+.tools-settings {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border, #e5e5e5);
+}
+.tools-settings-body { margin-top: 8px; }
+.privacy-preview {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.8125rem;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--muted, #f5f5f5);
+    margin: 0 0 6px;
+}

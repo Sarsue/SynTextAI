@@ -75,6 +75,15 @@ tools, see [Building on Syntext](docs/DEVELOPERS.md).
 - **Hybrid search.** Finds passages by meaning and by exact words, including
   identifiers such as error codes, part numbers and figures, then ranks them
   together.
+- **Tools.** Write turns your documents into a new one, such as an SOP, as a
+  draft to check. Tidy a spreadsheet keeps the columns that matter for what you
+  need and applies your own rules, such as "Amount below 0 means remove". Save
+  a filled-in tool as a recipe and run it again next month. Add-ons add their
+  own tools to the same menu.
+- **Privacy filter.** Before text goes to an AI service outside your install,
+  card, bank and ID numbers, emails, phone numbers and your own words are
+  hidden, then put back in the answer. Admins tune it in Settings > Privacy,
+  with a box to test it.
 - **Answers across documents.** A coordinator plans the search, a worker reads
   each relevant document, a writer composes the answer, and a verifier checks
   that each cited page says what the answer claims.

@@ -8,6 +8,7 @@ import './SettingsPage.css'; // Import the CSS file
 import { useUserContext } from '../UserContext';
 import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
+import PrivacyPanel from './PrivacyPanel';
 import ChangePasswordForm from './ChangePasswordForm';
 import LanguageSetting, { InterfaceLanguageSetting } from './LanguageSetting';
 import { useT } from '../i18n';
@@ -40,6 +41,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         { id: 'team', label: t('Team'), when: !!orgContext?.can_manage_members },
         { id: 'usage', label: t('Usage'), when: !!orgContext?.can_manage_members },
         { id: 'connections', label: t('Connections'), when: !!orgContext?.can_manage_members },
+        { id: 'privacy', label: t('Privacy'), when: !!orgContext?.can_manage_members },
         { id: 'language', label: t('Language'), when: true },
         { id: 'password', label: t('Password'), when: true },
         { id: 'theme', label: t('Theme'), when: true },
@@ -285,6 +287,13 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                                     <ConnectionsPanel />
                                 </div>
                         </>
+                    )}
+
+                    {active === 'privacy' && (
+                            <div className="settings-section">
+                                <h2 className="section-title">{t('Privacy')}</h2>
+                                <PrivacyPanel />
+                            </div>
                     )}
 
                     {active === 'language' && (

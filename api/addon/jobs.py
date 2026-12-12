@@ -129,9 +129,11 @@ class Job(Context):
     job_id         the run's id
     workspace_id   the workspace it was started in, fixed
     device         the device it was started from, for shaping the result
+    settings       the tool's settings when the run started (tools.settings_for)
     """
     job_id: str = ""
     workspace_id: int = 0
+    settings: Dict[str, Any] = field(default_factory=dict)
     _outputs: List[Dict[str, Any]] = field(default_factory=list, repr=False)
 
     async def progress(self, done: int, total: Optional[int] = None, message: str = "") -> None:
@@ -197,7 +199,8 @@ async def _tell(user_id: int, job_id: str, state: str, progress: Optional[Dict[s
 
 # --- Starting, watching, stopping (the app side) -----------------------------
 
-async def start(ctx: Context, addon: str, name: str, workspace_id: int, inputs: Dict[str, Any]) -> str:
+async def start(ctx: Context, addon: str, name: str, workspace_id: int, inputs: Dict[str, Any],
+                *, settings: Optional[Dict[str, Any]] = None) -> str:
     """Queue a job for the worker and return its id."""
     spec = _jobs.get(f"{addon}.{name}")
     if spec is None:
@@ -217,6 +220,9 @@ async def start(ctx: Context, addon: str, name: str, workspace_id: int, inputs: 
     run_id = await ctx.store.agent_run_repo.enqueue_run(
         run_type=RUN_TYPE, agent_name=f"addon:{addon}", agent_version=None,
         payload={"addon": addon, "job": name, "inputs": json.loads(encoded),
+                 # Fixed when the run starts, so a setting changed mid-run
+                 # does not change a half-done job, and a retry runs the same.
+                 "settings": settings or {},
                  "device": {"kind": ctx.device.kind, "installed": ctx.device.installed,
                             "width": ctx.device.width},
                  "language": ctx.language},
@@ -362,7 +368,8 @@ async def run_job(store, job_id: str) -> str:
     ctx = Job(user_id=int(user_id), language=payload.get("language"),
               device=Device(kind=device.get("kind", "unknown"), installed=bool(device.get("installed")),
                             width=device.get("width")),
-              store=store, job_id=str(job_id), workspace_id=int(workspace_id))
+              store=store, job_id=str(job_id), workspace_id=int(workspace_id),
+              settings=dict(payload.get("settings") or {}))
     try:
         await ctx.require(spec.needs, workspace_id)
         await _tell(user_id, job_id, "running")

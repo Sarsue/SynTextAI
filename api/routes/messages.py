@@ -87,6 +87,10 @@ async def create_message(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="message and history_id are required",
             )
+        # Before anything is saved or sent: a detail the company refuses to
+        # send to the AI model stops the question here (api/privacy.py).
+        from api import privacy
+        await privacy.check_words(message)
 
         user_id = user_data["user_id"]
 

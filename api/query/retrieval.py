@@ -63,10 +63,19 @@ async def rerank(query: str, passages: List[Dict[str, Any]]) -> List[Dict[str, A
     """The same passages, best answer first. Unchanged if the reranker fails."""
     if not RERANK_URL or len(passages) < 2:
         return passages
+    from api import privacy
+
+    documents = [(p.get("content") or "")[:RERANK_CHARS] for p in passages]
+    hiding = await privacy.policy()
+    if hiding is not None and hiding.chat:
+        # Question time: the same switch as the chat model. Nothing is read
+        # back from a reranker but scores, so details become [CARD], [EMAIL].
+        query = privacy.mask_plain(query, hiding)
+        documents = [privacy.mask_plain(d, hiding) for d in documents]
     body = await _post_json(
         RERANK_URL,
         {"Content-Type": "application/json", "Authorization": f"Bearer {RERANK_API_KEY}"},
-        {"queries": [query], "documents": [(p.get("content") or "")[:RERANK_CHARS] for p in passages]},
+        {"queries": [query], "documents": documents},
         attempts=2,
     )
     scores = (body or {}).get("scores")

@@ -155,7 +155,8 @@ async def test_the_routes(store, tenant, client):
 
 
 @pytest.mark.parametrize("form, problem", [
-    ({"type": "object", "properties": {"x": {"type": "array"}}}, "must be a string"),
+    ({"type": "object", "properties": {"x": {"type": "object"}}}, "must be a string"),
+    ({"type": "object", "properties": {"x": {"type": "array"}}}, "list holds text"),
     ({"type": "object", "properties": {"x": {"type": "string", "pattern": "a+"}}}, "cannot draw"),
     ({"type": "object", "properties": {"x": {"type": "integer", "format": "email"}}}, "only format"),
     ({"type": "object", "properties": {"x": {"type": "integer", "format": "document", "accept": ["xlsx"]}}}, "accept"),

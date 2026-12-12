@@ -62,7 +62,9 @@ const SUPPORT = [
     },
     {
         title: 'Capabilities',
-        items: ['Questions and answers', 'Cited sources', 'Embedding', 'Hybrid search', 'Reranking (optional)', 'Speech to text', 'Text to speech (next)'],
+        // Tools (Osas, 2026-12-12): shown as a capability. Write and Tidy are
+        // built-in tools (api/builtin); add-ons add more to the same menu.
+        items: ['Questions and answers', 'Cited sources', 'Write documents from your files', 'Tools, like tidying a spreadsheet', 'Your own tools', 'Privacy filter', 'Hybrid search', 'Reranking (optional)', 'Speech to text', 'Text to speech (next)'],
     },
 ];
 
@@ -240,7 +242,7 @@ const Home: React.FC = () => {
             <section className="home-section">
                 <h2 className="home-section-heading">Make it yours.</h2>
                 <p className="home-section-sub">
-                    Syntext is open source. Fork it to add tools to a workspace, connect your own apps, or run it as a service for others.
+                    Syntext is open source. Add your own tools to the Tools menu, connect your own apps, or run it as a service for others.
                 </p>
                 <div className="home-actions">
                     <Button asChild variant="outline" className="home-btn-outline home-btn-lg">

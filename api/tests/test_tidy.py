@@ -71,11 +71,51 @@ def test_unsure_unknown_and_missing_rows_are_marked_check():
         {"row": 3, "group": "Software", "why": "Design tool", "sure": False},
         {"row": 4, "group": "Gifts", "why": "Shop", "sure": True},
     ]}
-    got = tidy.read_groups(answer, ["Travel", "Software"], [2, 3, 4, 5])
-    assert got[2] == ("Travel", "Airline", False)
-    assert got[3] == ("Software", "Design tool", True)
+    got = tidy.read_decisions(answer, "rows", "row", [2, 3, 4, 5], ["Travel", "Software"], "", False)
+    assert got[2] == ("Travel", "Airline", False, False)
+    assert got[3] == ("Software", "Design tool", True, False)
     assert got[4][0] == "" and got[4][2] is True
     assert got[5][2] is True
+
+
+def test_nothing_is_removed_on_a_guess_and_unknown_businesses_are_checked():
+    answer = {"businesses": [
+        {"n": 1, "known": True, "remove": True, "why": "A card payment", "sure": True},
+        {"n": 2, "known": True, "remove": True, "why": "Maybe personal", "sure": False},
+        {"n": 3, "known": False, "group": "Meals", "remove": False, "why": "Sounds like a diner", "sure": True},
+    ]}
+    got = tidy.read_decisions(answer, "businesses", "n", [1, 2, 3], ["Meals"], "payments", True)
+    assert got[1][3] is True and got[1][2] is False
+    assert got[2][3] is False and got[2][2] is True and got[2][1].startswith("Might be a row to remove")
+    assert got[3][2] is True and "recognises" in got[3][1]
+    # The setting off: an unknown business is taken at its word.
+    assert tidy.read_decisions(answer, "businesses", "n", [3], ["Meals"], "", False)[3][2] is False
+
+
+def test_business_names_lose_their_store_numbers_and_codes():
+    for raw, name in [("MCDONALD'S #40391", "MCDONALD'S"), ("AMAZON.CA*N421X9JM1", "AMAZON.CA"),
+                      ("WAL-MART 3065 3065", "WAL-MART"), ("VIA RAIL/E8W3HW         MONT", "VIA RAIL"),
+                      ("PETRO-CANADA 33646", "PETRO-CANADA"), ("ESSO CIRCLE K 0330", "ESSO CIRCLE K"),
+                      ("TURO* NIKHIL MAR22", "TURO"), ("Paid to Flexible Payment Opt", "PAID TO FLEXIBLE PAYMENT OPT"),
+                      ("BURGER KING #12978      CUMB", "BURGER KING")]:
+        assert tidy.business_key(raw) == name, raw
+
+
+def test_exact_rules_are_read_and_refused_plainly():
+    headers = ["Date", "Description", "Amount"]
+    assert tidy.parse_rule("Amount below 0 means remove", headers, []) == (2, "<", "0", "remove")
+    assert tidy.parse_rule("description contains PRIME means software", headers, ["Software"]) == \
+        (1, "contains", "PRIME", "Software")
+    assert tidy.parse_rule("Amount > 1,000 means keep", headers, []) == (2, ">", "1,000", "keep")
+    for bad, problem in [("Amount below 0", "write it as"), ("Price below 0 means remove", "no column"),
+                         ("Amount below ten means remove", "not a number"),
+                         ("Amount below 0 means Gifts", "not one of your groups"),
+                         ("Amount around 0 means remove", "use below")]:
+        with pytest.raises(ValueError, match=problem):
+            tidy.parse_rule(bad, headers, ["Software"])
+    assert tidy.rule_matches("<", "0", "-$62.65") and tidy.rule_matches("<", "0", "(62.65)")
+    assert not tidy.rule_matches("<", "0", "$16.37") and not tidy.rule_matches("<", "0", "n/a")
+    assert tidy.rule_matches("starts", "paid", "Paid to Flexible Payment")
 
 
 def test_column_names_are_found_below_a_statements_title_and_totals():
@@ -186,6 +226,92 @@ async def test_a_whole_tidy_keeps_what_matters_sorts_rows_and_never_touches_the_
     assert _book(await addon.documents.original(ctx, second["id"]))["Tidied"][1] == ("Row", "Date", "Payee", "Amount")
 
 
+async def test_a_recipe_removes_rows_sorts_by_business_and_applies_rules(store, tenant, monkeypatch):
+    ws = await tenant.workspace("Tidy recipe")
+    ctx = _ctx(store, tenant.owner)
+    statement = (
+        "Date,Description,Amount\n"
+        "2025-01-03,MCDONALD'S #40391,12.50\n"
+        "2025-01-04,MCDONALD'S #40596,9.10\n"
+        "2025-01-05,MARY J'S - ORLEANS,40.00\n"
+        "2025-01-06,Paid to Flexible Payment,-62.65\n"
+        "2025-01-07,AMAZON PRIME*2N1455Y,11.29\n"
+        "2025-01-08,ROGERS,80.00\n"
+    ).encode()
+    source = await addon.results.save_file(ctx, ws, filename="card.csv", data=statement)
+    asked = []
+
+    async def fake_chat(prompt, max_tokens=800, reasoning_effort=None, model=None):
+        asked.append(prompt)
+        if "COLUMNS (number, name" in prompt:
+            return json.dumps({"columns": [{"n": 1, "keep": True, "why": "When."}, {"n": 2, "keep": True, "why": "Who."},
+                                           {"n": 3, "keep": True, "why": "How much."}], "business": 2})
+        names = [line.split(". ", 1)[1].split(" (")[0] for line in prompt.split("BUSINESSES:\n")[1].split("\n\n")[0].splitlines()]
+        reply = []
+        for n, name in enumerate(names, start=1):
+            if name == "MCDONALD'S":
+                reply.append({"n": n, "known": True, "group": "Meals", "remove": False, "why": "Fast food", "sure": True})
+            elif name.startswith("MARY J"):
+                reply.append({"n": n, "known": False, "group": "Meals", "remove": False, "why": "Sounds like a diner", "sure": True})
+            elif name == "ROGERS":
+                reply.append({"n": n, "known": True, "group": "Phone", "remove": True, "why": "Personal phone bill", "sure": True})
+        return json.dumps({"businesses": reply})
+
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_chat)
+    # The AI steps are off in the form until they meet their bar (tidy.AI_SORTING),
+    # so this starts the job directly, as TIDY_AI_SORTING=1 would allow.
+    job_id = await jobs.start(ctx, "syntext", "tidy", ws, {
+        "sheet": source, "purpose": "Expenses for my accountant", "groups": "Meals, Software, Phone",
+        "remove": "Personal bills", "rules": ["Amount below 0 means remove", "Description contains PRIME means Software"]},
+        settings={"unknown_is_check": True})
+    assert await jobs.run_job(store, job_id) == "succeeded"
+    job = await jobs.get(ctx, job_id)
+
+    business_prompts = [p for p in asked if "BUSINESSES:" in p]
+    assert len(business_prompts) == 1
+    listed = business_prompts[0]
+    # Each business once; rows a rule decided are never sent.
+    assert listed.count("MCDONALD'S") == 3 and "Paid to Flexible" not in listed and "PRIME" not in listed.split("BUSINESSES:")[1]
+    book = _book(await addon.documents.original(ctx, job["outputs"][0]["id"]))
+    tidied = {r[0]: r for r in book["Tidied"][2:]}
+    assert book["Tidied"][1] == ("Row", "Check", "Group", "Why", "Date", "Description", "Amount")
+    assert book["Tidied"][2][0] == 4 and tidied[4][1] == "Check"                 # Mary J's: unknown, first
+    assert tidied[2][1:3] == (None, "Meals") and tidied[3][1:3] == (None, "Meals")  # both McDonald's rows
+    assert tidied[6][2] == "Software" and "Your rule" in tidied[6][3]
+    removed = {r[0]: r for r in book["Removed"][1:]}
+    assert set(removed) == {5, 7}
+    assert "Your rule" in removed[5][1] and removed[7][1] == "Personal phone bill"
+
+
+async def test_with_ai_sorting_off_rules_still_group_and_remove(store, tenant, monkeypatch):
+    assert tidy.AI_SORTING is False
+    assert "groups" not in tidy.FORM["properties"] and "remove" not in tidy.FORM["properties"]
+    ws = await tenant.workspace("Tidy rules only")
+    ctx = _ctx(store, tenant.owner)
+    source = await addon.results.save_file(ctx, ws, filename="rules-only.csv", data=(
+        "Date,Description,Amount\n2025-01-03,MARY J'S - ORLEANS,40.00\n"
+        "2025-01-06,Paid to Flexible Payment,-62.65\n2025-01-07,TIM HORTONS #12,3.10\n").encode())
+    asked = []
+
+    async def fake_chat(prompt, max_tokens=800, reasoning_effort=None, model=None):
+        asked.append(prompt)
+        return json.dumps({"columns": [{"n": 1, "keep": True, "why": "."}, {"n": 2, "keep": True, "why": "."},
+                                       {"n": 3, "keep": True, "why": "."}], "business": 2})
+
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_chat)
+    with pytest.raises(HTTPException):
+        await addon.tools.run(ctx, ws, "syntext", "tidy", {"sheet": source, "purpose": "x", "groups": "Meals"})
+    job_id = await addon.tools.run(ctx, ws, "syntext", "tidy", {
+        "sheet": source, "purpose": "Expenses for my accountant",
+        "rules": ["Amount below 0 means remove", "Description contains MARY J means Shopping"]})
+    assert await jobs.run_job(store, job_id) == "succeeded"
+    assert len(asked) == 1  # columns only: no AI sorting
+    book = _book(await addon.documents.original(ctx, (await jobs.get(ctx, job_id))["outputs"][0]["id"]))
+    assert book["Tidied"][1] == ("Row", "Group", "Why", "Date", "Description", "Amount")
+    assert book["Tidied"][2][:2] == (2, "Shopping") and book["Tidied"][3][:2] == (4, None)
+    assert [r[0] for r in book["Removed"][1:]] == [3]
+
+
 async def test_tidy_refuses_what_it_cannot_do_well(store, tenant, monkeypatch):
     ws = await tenant.workspace("Tidy refusals")
     ctx = _ctx(store, tenant.owner)
@@ -207,6 +333,11 @@ async def test_tidy_refuses_what_it_cannot_do_well(store, tenant, monkeypatch):
     large = await addon.results.save_file(ctx, ws, filename="large.csv", data=big)
     state, job = await _run(store, ctx, ws, {"sheet": large, "purpose": "Expenses"})
     assert state == "failed" and "5,000" in job["error"]
+
+    bad_rule = await addon.results.save_file(ctx, ws, filename="rules.csv", data=EXPENSES)
+    state, job = await _run(store, ctx, ws, {"sheet": bad_rule, "purpose": "Expenses",
+                                             "rules": ["Price below 0 means remove"]})
+    assert state == "failed" and "no column" in job["error"]
 
     text_file = await addon.results.save_file(ctx, ws, filename="notes.txt", data=b"hello there")
     with pytest.raises(HTTPException) as wrong_type:
