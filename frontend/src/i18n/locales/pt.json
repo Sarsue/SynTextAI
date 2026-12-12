@@ -649,5 +649,8 @@
   "Fill in {field}.": "Preencha {field}.",
   "Could not start the tool.": "Não foi possível iniciar a ferramenta.",
   "Run by {name}": "Executado por {name}",
-  "That file is no longer here.": "Esse arquivo não está mais aqui."
+  "That file is no longer here.": "Esse arquivo não está mais aqui.",
+  "Finding what your documents say": "Procurando nos seus documentos",
+  "Saving": "Salvando",
+  "Stopped. Nothing was saved.": "Parado. Nada foi salvo."
 }

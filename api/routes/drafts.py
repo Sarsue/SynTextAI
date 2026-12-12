@@ -16,62 +16,27 @@ than by a flag somebody remembers to check.
 """
 import asyncio
 import logging
-import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
-from ..language.answer_language import document_language_instruction
 from ..core.auth import authenticate_user, get_store
 from ..core.limits import assert_can_create_doc
 from ..core.permissions import Capability, assert_workspace_capability
 from ..core.rate_limit import limiter, UPLOAD_RATE_LIMIT
 from ..core.utils import add_document_bytes
 from ..core.websocket_manager import websocket_manager
-from ..search import SearchUnavailable
 from ..repositories.repository_manager import RepositoryManager
 from ..services.document_export import markdown_to_docx, markdown_to_pdf, safe_filename
-from ..query.retrieval import retrieve
-from ..services.llm_service import gradient_chat
 
 logger = logging.getLogger(__name__)
 
 drafts_router = APIRouter(prefix="/api/v1/drafts", tags=["drafts"])
 
-# How many retrieved pages a draft is written from. Higher than a chat answer's
-# working set on purpose: a question wants the few pages that answer it, and a
-# document wants the breadth of what the workspace says on the subject.
-DRAFT_TOP_K = 30
-
-# A document is several times longer than an answer, and this is NOT the chat
-# path's budget.
-#
-# Drafting went through generate_explanation first, which hardcodes 1500
-# completion tokens because that is right for an answer. Reasoning is spent from
-# the SAME allowance as the output, so a two-page SOP with a table sometimes
-# reasoned its way through the whole budget and returned an empty string: the
-# request succeeded, `_has_content` rejected it, all three attempts failed, and
-# the customer got "Could not write the document. Try again." on roughly one
-# attempt in four. The same trap is recorded in llm_service beside
-# reasoning_effort, where raising the answer path to medium silently broke query
-# expansion.
-DRAFT_MAX_TOKENS = int(os.getenv("DRAFT_MAX_TOKENS", "4000"))
-# And spend that allowance writing rather than thinking. The grounding rules are
-# explicit instructions to follow, not a problem to reason about.
-DRAFT_REASONING_EFFORT = os.getenv("DRAFT_REASONING_EFFORT", "low").strip().lower()
-
-
-class GenerateRequest(BaseModel):
-    workspace_id: int
-    prompt: str = Field(..., min_length=3, max_length=2000)
-    # No title field. A draft names itself from its own opening heading, and the
-    # document view renames it afterwards, so a third way to set it was an
-    # argument nothing could pass.
-    # Whether the conversation so far is part of what this is written from.
-    # Off by default: most drafts are written from documents, and silently
-    # folding in an unrelated chat is a surprising way to get a wrong document.
-    history_id: Optional[int] = None
+# Writing a draft is the built-in Write tool (api/builtin/write.py), a job on
+# the worker since 2026-12-12. These routes read, edit, export, approve and
+# delete what it wrote.
 
 
 class UpdateRequest(BaseModel):
@@ -124,100 +89,6 @@ async def _authorized_draft(
     if not draft:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Draft not found")
     await assert_workspace_capability(store, user_id, draft["workspace_id"], capability)
-    return draft
-
-
-@drafts_router.post("/generate", status_code=status.HTTP_201_CREATED)
-@limiter.limit(UPLOAD_RATE_LIMIT)
-async def generate_draft(
-    request: Request,
-    body: GenerateRequest = None,
-    user_data: Dict = Depends(authenticate_user),
-    store: RepositoryManager = Depends(get_store),
-):
-    """Write a document from this workspace's documents, and keep it out of the corpus.
-
-    Rate limited like an upload rather than like a question. One call runs a
-    retrieval and a generation over a wide context, so it costs meaningfully
-    more than a chat turn and is a paid endpoint in the sense that matters.
-    """
-    user_id = user_data["user_id"]
-    # Writing a document into a workspace is adding to it.
-    await assert_workspace_capability(
-        store, user_id, body.workspace_id, Capability.UPLOAD_DOCUMENT
-    )
-    await assert_can_create_doc(store, user_id, workspace_id=body.workspace_id)
-
-    try:
-        passages = await retrieve(
-            store,
-            user_id=user_id,
-            query=body.prompt,
-            workspace_id=body.workspace_id,
-            top_k=DRAFT_TOP_K,
-        )
-    except SearchUnavailable:
-        # Not "nothing matched": the search did not run. See hybrid_search.
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Search is unavailable right now. Try again in a minute.",
-        )
-    if not passages:
-        # The same refusal a question gets. Writing a document from nothing is
-        # the failure this whole product is built against: it would be fluent,
-        # confident and sourced from the model's training data, and the customer
-        # would have no way to tell.
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="There are no documents in this workspace that cover that. "
-                   "Upload the source material first.",
-        )
-
-    history_text = ""
-    if body.history_id is not None:
-        # Authorized by the same workspace the draft is being written into, so
-        # a history id from another tenant cannot be read through this.
-        history_text = await _history_for_workspace(
-            store, body.history_id, user_id, body.workspace_id
-        )
-
-    numbered, sources = _context_and_sources(passages)
-    content = await gradient_chat(
-        _draft_prompt(
-            body.prompt, numbered, history_text,
-            await store.user_repo.get_answer_language(user_id),
-        ),
-        max_tokens=DRAFT_MAX_TOKENS,
-        reasoning_effort=DRAFT_REASONING_EFFORT,
-    )
-    if not content or not content.strip():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not write the document. Try again.",
-        )
-
-    draft = await store.draft_repo.create(
-        workspace_id=body.workspace_id,
-        created_by=user_id,
-        # The document names itself better than its request does. "A hand
-        # hygiene quick reference for new staff. Use a table for when to..." is
-        # what somebody typed; "Hand Hygiene Quick Reference" is what they
-        # wanted, and it is also the filename of the .docx they download.
-        title=(_heading_of(content) or _title_from(body.prompt)),
-        prompt=body.prompt,
-        content=content.strip(),
-        sources=sources,
-    )
-    if not draft:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not save the document",
-        )
-    logger.info(
-        {"event": "draft.generated", "draft_id": draft["id"],
-         "workspace_id": body.workspace_id, "passages": len(passages)}
-    )
-    await _announce(store, body.workspace_id, "created", draft["id"])
     return draft
 
 
@@ -428,131 +299,6 @@ async def delete_draft(
 
 
 # --- helpers -----------------------------------------------------------------
-
-async def _history_for_workspace(
-    store: RepositoryManager, history_id: int, user_id: int, workspace_id: int
-) -> str:
-    """The conversation, only if it belongs to the workspace being written into.
-
-    Without this check a history id from another tenant would be read straight
-    into a draft, which is that tenant's conversation leaving their company.
-    """
-    try:
-        # accessible_workspace_ids is the repository's own tenant boundary, and
-        # passing the single workspace being written into is tighter than a
-        # check written here: a conversation from another workspace returns
-        # nothing rather than being caught afterwards.
-        messages = await store.chat_repo.get_messages_for_chat_history(
-            history_id, user_id, accessible_workspace_ids=[int(workspace_id)]
-        )
-    except Exception as e:
-        logger.warning(f"Could not read history {history_id}: {e}")
-        return ""
-    if not messages:
-        return ""
-    lines = []
-    for m in messages[-20:]:
-        sender = m.get("sender") or m.get("role") or "user"
-        text = (m.get("content") or "").strip()
-        if text:
-            lines.append(f"{sender}: {text}")
-    return "\n".join(lines)
-
-
-def _context_and_sources(passages: List[Dict[str, Any]]):
-    """Numbered segments for the model, and a provenance list for the customer."""
-    numbered_parts = []
-    sources = []
-    for i, p in enumerate(passages, start=1):
-        content = (p.get("content") or "").strip()
-        if not content:
-            continue
-        numbered_parts.append(f"[Segment {i}]\n{content}")
-        sources.append({
-            "segment": i,
-            "file_id": p.get("file_id"),
-            "file_name": p.get("file_name"),
-            "page_number": p.get("page_number"),
-        })
-    return "\n\n".join(numbered_parts), sources
-
-
-def _draft_prompt(
-    request_text: str, numbered_context: str, history_text: str, language: Optional[str] = None
-) -> str:
-    """The grounding contract first, the formatting after.
-
-    Same order and the same reason as the chat prompt: retrieval returns its
-    best pages because a search ranks, it does not judge, so the instruction not
-    to fill gaps has to come before anything about headings. A document is more
-    dangerous than an answer here, because it is longer, it looks official, and
-    somebody will hand it to staff.
-    """
-    history_block = (
-        f"\n\nCONVERSATION THIS WAS ASKED IN:\n{history_text}\n" if history_text else ""
-    )
-    return (
-        "You are writing a document for a small business, using ONLY the "
-        "numbered segments below, which come from that business's own "
-        "documents.\n\n"
-        "GROUNDING, BEFORE ANYTHING ELSE:\n"
-        "Write only what the segments support. Do not add steps, figures, "
-        "deadlines, legal requirements or best practices from your own "
-        "knowledge, however standard they seem. If the segments do not cover "
-        "part of what was asked for, write that section as a single line "
-        "reading: TO BE COMPLETED: <what is missing>. A gap the reader can see "
-        "is useful; a gap filled with something plausible is dangerous, because "
-        "staff will follow it.\n\n"
-        "NEVER REFER TO THE SEGMENTS IN THE DOCUMENT:\n"
-        "The numbering is scaffolding for you, not content. Do not write "
-        "\"[Segment 4]\", \"(Segment 9)\", \"per the segments\" or anything like "
-        "them. This document is going to be printed and handed to staff who "
-        "have never heard of a segment, and a procedure that cites one reads as "
-        "broken.\n\n"
-        "FORM:\n"
-        "Write in Markdown. Open with a single # title, then short sections "
-        "under ## headings. Use numbered lists for anything performed in order. "
-        "Use the business's own terms, figures and dates exactly as the "
-        "segments give them. Write plainly, for somebody doing the job, not for "
-        "a manager reading about it. No preamble, no closing summary, no note "
-        "about being an AI: output the document itself and nothing else. "
-        f"{document_language_instruction(language)}\n\n"
-        f"WHAT TO WRITE:\n{request_text}\n"
-        f"{history_block}\n"
-        f"SEGMENTS:\n{numbered_context}\n"
-    )
-
-
-def _heading_of(content: str) -> str:
-    """The document's own H1, if it opened with one.
-
-    Only the first non-empty line is considered: a heading further down is a
-    section, not the document's name.
-    """
-    for line in (content or "").split("\n"):
-        stripped = line.strip()
-        if not stripped:
-            continue
-        if stripped.startswith("# "):
-            return stripped[2:].strip()[:200]
-        return ""
-    return ""
-
-
-def _title_from(prompt: str) -> str:
-    """A usable title when nobody gave one, rather than an LLM call for six words."""
-    text = " ".join((prompt or "").split())
-    for lead in ("write a ", "write an ", "write ", "create a ", "create an ",
-                 "create ", "draft a ", "draft an ", "draft ", "generate a ",
-                 "generate an ", "generate ", "make a ", "make an ", "make "):
-        if text.lower().startswith(lead):
-            text = text[len(lead):]
-            break
-    text = text.rstrip(" .?!")
-    if len(text) > 80:
-        text = text[:77].rsplit(" ", 1)[0] + "..."
-    return (text[:1].upper() + text[1:]) if text else "Untitled document"
-
 
 def _markdown_with_provenance(draft: Dict[str, Any]) -> str:
     """What actually gets stored when a draft is approved.

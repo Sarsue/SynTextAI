@@ -18,6 +18,7 @@ What it offers:
     addon.Context                 who, their language, their device, and can()/require()
     addon.documents               list, read by page, transcripts, the original file
     addon.search                  search a workspace, passages with their sources
+    addon.conversations           read a chat in the workspace
     addon.models                  ask the install's own AI model
     addon.results                 save a draft or a file into a workspace
     addon.settings                the add-on's own settings, per install or workspace
@@ -52,7 +53,7 @@ from api.addon.context import (
     signed_in,
     static,
 )
-from api.addon import database, documents, jobs, models, results, search, settings, tools
+from api.addon import conversations, database, documents, jobs, models, results, search, settings, tools
 from api.addon.jobs import Job, Stopped, job, on_document_deleted, on_document_ready
 from api.addon.tools import tool
 
@@ -68,6 +69,7 @@ __all__ = [
     "EDIT_WORKSPACE",
     "READ",
     "UPLOAD",
+    "conversations",
     "database",
     "documents",
     "job",

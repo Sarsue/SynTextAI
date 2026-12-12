@@ -1,5 +1,8 @@
 """The language a person's answers and written documents come back in.
 
+Write's own sentence lives with its prompt in api/builtin/write.py, which uses
+only the add-on toolbox and gets the person's language from the job.
+
 Each person picks it in Settings > Language (users.answer_language). Unset means
 "the same language as the question", which is the default: somebody who asks in
 Spanish gets a Spanish answer without setting anything.
@@ -38,8 +41,3 @@ def answer_language_instruction(language: Optional[str]) -> str:
     return "Respond in the same language as the user's question."
 
 
-def document_language_instruction(language: Optional[str]) -> str:
-    """The same rule for a document written from the Write mode."""
-    if language:
-        return f"Write the document in {language}."
-    return "Write the document in the language the request is written in."

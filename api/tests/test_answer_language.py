@@ -11,10 +11,9 @@ import pytest_asyncio
 
 from api.language.answer_language import (
     answer_language_instruction,
-    document_language_instruction,
     normalize_language,
 )
-from api.routes.drafts import _draft_prompt
+from api.builtin.write import prompt as write_prompt
 
 GOOD_PASSWORD = "correct-horse-battery"
 
@@ -22,8 +21,6 @@ GOOD_PASSWORD = "correct-horse-battery"
 def test_unset_follows_the_question_and_a_choice_is_named():
     assert answer_language_instruction(None) == "Respond in the same language as the user's question."
     assert answer_language_instruction("French") == "Respond in French."
-    assert document_language_instruction(None) == "Write the document in the language the request is written in."
-    assert document_language_instruction("Yoruba") == "Write the document in Yoruba."
 
 
 def test_only_listed_languages_are_accepted():
@@ -34,10 +31,13 @@ def test_only_listed_languages_are_accepted():
 
 
 def test_the_write_prompt_carries_the_language_rule():
-    assert "Write the document in Spanish." in _draft_prompt("A checklist", "[1] x", "", "Spanish")
-    assert "Write the document in the language the request is written in." in _draft_prompt(
-        "A checklist", "[1] x", ""
-    )
+    passages = [{"text": "x"}]
+    assert "Write the document in Spanish." in write_prompt("A checklist", passages, "", "Spanish")
+    # Unset follows the request, and names English, because "the language the
+    # request is written in" sent some English requests to Dutch on gpt-oss-20b.
+    unset = write_prompt("A checklist", passages, "", None)
+    assert "same language as the words under WHAT TO WRITE" in unset
+    assert "If those words are English, write in English." in unset
 
 
 @pytest_asyncio.fixture(loop_scope="session")

@@ -589,5 +589,8 @@
   "Fill in {field}.": "{field}을(를) 입력하세요.",
   "Could not start the tool.": "도구를 시작할 수 없습니다.",
   "Run by {name}": "{name}님이 실행",
-  "That file is no longer here.": "그 파일은 더 이상 여기에 없습니다."
+  "That file is no longer here.": "그 파일은 더 이상 여기에 없습니다.",
+  "Finding what your documents say": "문서에서 찾는 중",
+  "Saving": "저장 중",
+  "Stopped. Nothing was saved.": "중지됨. 저장된 내용이 없습니다."
 }

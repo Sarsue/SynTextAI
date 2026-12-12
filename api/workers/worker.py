@@ -78,6 +78,7 @@ logging.basicConfig(
 from api.core import install
 from api.core import addons
 from api.addon import jobs as addon_jobs
+import api.builtin  # noqa: F401  Syntext's own tools (Write) run here as jobs
 from api.addon.jobs import RUN_TYPE as ADDON_RUN_TYPE
 from api.services import llm_service
 logger = logging.getLogger('syntextai-worker')

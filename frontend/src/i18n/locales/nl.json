@@ -649,5 +649,8 @@
   "Fill in {field}.": "Vul {field} in.",
   "Could not start the tool.": "Kon het hulpmiddel niet starten.",
   "Run by {name}": "Uitgevoerd door {name}",
-  "That file is no longer here.": "Dat bestand is er niet meer."
+  "That file is no longer here.": "Dat bestand is er niet meer.",
+  "Finding what your documents say": "Uw documenten worden doorzocht",
+  "Saving": "Opslaan",
+  "Stopped. Nothing was saved.": "Gestopt. Er is niets opgeslagen."
 }

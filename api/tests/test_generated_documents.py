@@ -16,6 +16,29 @@ import pytest_asyncio
 
 from api.core import utils as core_utils  # approval stores through core.utils.add_document_bytes
 from api.routes import drafts as drafts_route
+from api.addon import jobs as addon_jobs
+from api.builtin import write as write_tool
+from api.services import llm_service
+
+
+async def _write(store, client, user, workspace_id, request, conversation=None):
+    """Write a document the way the composer does: start the Write tool, then
+    run its job as the worker would. Returns (status code, job or error)."""
+    body = {"request": request}
+    if conversation is not None:
+        body["conversation"] = conversation
+    res = await client.as_(user).post(
+        f"/api/v1/workspaces/{workspace_id}/tools/syntext/write/runs", json=body)
+    if res.status_code != 202:
+        return res.status_code, res.json()
+    job_id = res.json()["job_id"]
+    await addon_jobs.run_job(store, job_id)
+    return 202, (await client.as_(user).get(f"/api/v1/addon-jobs/{job_id}")).json()
+
+
+async def _written(store, job):
+    assert job["status"] == "done", job
+    return await store.draft_repo.get(job["outputs"][0]["id"])
 
 
 # Drafting embeds the request to find passages. These tests stubbed the model
@@ -285,12 +308,11 @@ async def test_generating_refuses_when_no_document_covers_the_request(
         return QUERY_VEC
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write a fire safety policy"},
-    )
-    assert res.status_code == 422
-    assert "no documents" in res.json()["detail"].lower()
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write a fire safety policy")
+    assert code == 202
+    assert job["status"] == "failed"
+    assert "no documents" in job["error"].lower()
+    assert job["outputs"] == []
 
 
 async def test_a_generated_draft_is_saved_but_not_retrievable(
@@ -301,16 +323,15 @@ async def test_a_generated_draft_is_saved_but_not_retrievable(
     async def fake_generate(prompt, max_tokens=None, reasoning_effort=None):
         return "# Fire Safety\n\nExtinguishers are checked every 77 months."
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write a sterilisation SOP"},
-    )
-    assert res.status_code == 201, res.text
-    body = res.json()
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write a sterilisation SOP")
+    assert code == 202, job
+    body = await _written(store, job)
     assert body["status"] == "draft"
+    assert body["prompt"] == "write a sterilisation SOP"
     assert body["sources"], "a draft with no recorded sources cannot be checked"
+    assert body["sources"][0]["file_id"] == workspace["file_id"]
 
     hits = await store.search_index.search(
         user_id=tenant.owner,
@@ -324,17 +345,14 @@ async def test_a_generated_draft_is_saved_but_not_retrievable(
 
 async def test_staff_cannot_generate(store, tenant, workspace, client):
     member = await tenant.member(scope="workspace", workspaces=[workspace["id"]])
-    res = await client.as_(member).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write a sterilisation SOP"},
-    )
-    assert res.status_code == 403
+    code, _ = await _write(store, client, member, workspace["id"], "write a sterilisation SOP")
+    assert code == 403
 
 
 def test_a_title_is_made_from_the_request_without_an_llm_call():
-    assert drafts_route._title_from("write a sterilisation SOP") == "Sterilisation SOP"
-    assert drafts_route._title_from("Create an onboarding checklist") == "Onboarding checklist"
-    assert drafts_route._title_from("") == "Untitled document"
+    assert write_tool.title_from("write a sterilisation SOP") == "Sterilisation SOP"
+    assert write_tool.title_from("Create an onboarding checklist") == "Onboarding checklist"
+    assert write_tool.title_from("") == "Untitled document"
 
 
 async def test_a_draft_can_be_approved_again_if_the_document_was_deleted(
@@ -510,16 +528,13 @@ async def test_the_title_comes_from_the_document_not_the_request(
     async def fake_generate(prompt, max_tokens=None, reasoning_effort=None):
         return "# Hand Hygiene Quick Reference\n\n## When to wash\n\nWhen visibly soiled."
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"],
-              "prompt": "A hand hygiene quick reference for new staff. Use a table "
-                        "for when to wash versus when to use alcohol rub."},
-    )
-    assert res.status_code == 201, res.text
-    assert res.json()["title"] == "Hand Hygiene Quick Reference"
+    code, job = await _write(store, client, tenant.owner, workspace["id"],
+                             "A hand hygiene quick reference for new staff. Use a table "
+                             "for when to wash versus when to use alcohol rub.")
+    assert code == 202, job
+    assert (await _written(store, job))["title"] == "Hand Hygiene Quick Reference"
 
 
 async def test_the_document_name_is_not_printed_twice(
@@ -549,7 +564,7 @@ def test_the_prompt_forbids_citing_segment_numbers_in_the_output():
     reads as broken to the person following it, who has never heard of a
     segment.
     """
-    built = drafts_route._draft_prompt("write an SOP", "[Segment 1]\nsome text", "")
+    built = write_tool.prompt("write an SOP", [{"text": "some text"}], "", None)
     assert "Segment 4" in built or "Segment 9" in built, (
         "the instruction no longer shows the model what not to write"
     )
@@ -773,11 +788,7 @@ def test_a_list_still_ends_when_the_document_moves_on():
 async def test_the_conversation_reaches_the_prompt_when_asked_for(
     store, tenant, paying, workspace, client, monkeypatch
 ):
-    """A document written "from this conversation" has to actually see it.
-
-    The capability shipped with no way to reach it from the app and no test, so
-    it worked by inspection only. This is the test that says it works.
-    """
+    """A document written "from this conversation" has to actually see it."""
     history_id = await store.chat_repo.add_chat_history(
         "Sterilisation", tenant.owner, workspace_id=workspace["id"]
     )
@@ -795,14 +806,10 @@ async def test_the_conversation_reaches_the_prompt_when_asked_for(
         return "# SOP\n\nSomething."
 
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write an SOP",
-              "history_id": history_id},
-    )
-    assert res.status_code == 201, res.text
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write an SOP", history_id)
+    assert code == 202 and job["status"] == "done", job
     assert "autoclave at 134 for 3 minutes" in seen["prompt"], (
         "the conversation was asked for and did not reach the model"
     )
@@ -829,13 +836,10 @@ async def test_the_conversation_is_left_out_unless_asked_for(
         return "# SOP\n\nSomething."
 
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write an SOP"},
-    )
-    assert res.status_code == 201, res.text
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write an SOP")
+    assert code == 202 and job["status"] == "done", job
     assert "coffee machine" not in seen["prompt"]
 
 
@@ -866,14 +870,10 @@ async def test_a_conversation_from_another_workspace_is_not_read(
         return "# SOP\n\nSomething."
 
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write an SOP",
-              "history_id": history_id},
-    )
-    assert res.status_code == 201, res.text
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write an SOP", history_id)
+    assert code == 202 and job["status"] == "done", job
     assert "45000" not in seen["prompt"], (
         "a conversation from another workspace was read into the document"
     )
@@ -882,18 +882,12 @@ async def test_a_conversation_from_another_workspace_is_not_read(
 def test_drafting_asks_for_more_room_than_a_chat_answer():
     """The budget is the whole reason drafting stopped failing intermittently.
 
-    generate_explanation hardcodes 1500 completion tokens, which is right for an
-    answer. Reasoning is spent from the same allowance as the output, so a
-    two-page SOP with a table sometimes reasoned through the entire budget and
-    came back empty: the request succeeded, the content check rejected it, and
-    the customer saw "Could not write the document" on roughly one attempt in
-    four. If a refactor routes drafting back through the chat helper, this fails
-    rather than the customer finding out.
+    Reasoning is spent from the same allowance as the output, so with a chat
+    answer's budget a two-page SOP with a table sometimes reasoned through all
+    of it and came back empty, about one attempt in four.
     """
-    assert drafts_route.DRAFT_MAX_TOKENS >= 3000, (
-        "a document does not fit in a chat answer's budget"
-    )
-    assert drafts_route.DRAFT_REASONING_EFFORT in ("low", "none", ""), (
+    assert write_tool.MAX_TOKENS >= 3000, "a document does not fit in a chat answer's budget"
+    assert write_tool.EFFORT in ("low", "none", None), (
         "reasoning is spent from the same allowance as the writing"
     )
 
@@ -901,7 +895,8 @@ def test_drafting_asks_for_more_room_than_a_chat_answer():
 async def test_the_budget_actually_reaches_the_model(
     store, tenant, paying, workspace, client, monkeypatch
 ):
-    """Asserting the constant is not the same as asserting it is passed."""
+    """Asserting the constant is not the same as asserting it is passed,
+    through the toolbox's models.ask."""
     seen = {}
 
     async def fake_embedding(text):
@@ -913,15 +908,12 @@ async def test_the_budget_actually_reaches_the_model(
         return "# SOP\n\nSomething."
 
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write an SOP"},
-    )
-    assert res.status_code == 201, res.text
-    assert seen["max_tokens"] == drafts_route.DRAFT_MAX_TOKENS
-    assert seen["reasoning_effort"] == drafts_route.DRAFT_REASONING_EFFORT
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write an SOP")
+    assert code == 202 and job["status"] == "done", job
+    assert seen["max_tokens"] == write_tool.MAX_TOKENS
+    assert seen["reasoning_effort"] == write_tool.EFFORT
 
 
 # --- the list going live ------------------------------------------------------
@@ -931,18 +923,19 @@ async def test_everyone_in_the_workspace_is_told_when_a_document_changes(
 ):
     """The colleague who did NOT act is the point.
 
-    The list was fetched once per mount, so a document written on one screen
-    stayed invisible on another until a reload. Reloading on open and on tab
-    focus covered the common case and still left two people working side by side
-    out of step.
+    Write now runs on the worker, which holds no sockets, so the toolbox tells
+    people through notify_client, the path the worker uses for everything else.
     """
+    from api.core import events
+
     member = await tenant.member(scope="workspace", workspaces=[workspace["id"]])
     sent = []
 
     async def capture(user_id, event_type, data):
         sent.append((str(user_id), event_type, data))
+        return True
 
-    monkeypatch.setattr(drafts_route.websocket_manager, "send_message", capture)
+    monkeypatch.setattr(events, "notify_client", capture)
 
     async def fake_embedding(text):
         return QUERY_VEC
@@ -951,13 +944,10 @@ async def test_everyone_in_the_workspace_is_told_when_a_document_changes(
         return "# SOP\n\nSomething."
 
     monkeypatch.setattr("api.query.retrieval.get_text_embedding", fake_embedding)
-    monkeypatch.setattr(drafts_route, "gradient_chat", fake_generate)
+    monkeypatch.setattr(llm_service, "gradient_chat", fake_generate)
 
-    res = await client.as_(tenant.owner).post(
-        "/api/v1/drafts/generate",
-        json={"workspace_id": workspace["id"], "prompt": "write an SOP"},
-    )
-    assert res.status_code == 201, res.text
+    code, job = await _write(store, client, tenant.owner, workspace["id"], "write an SOP")
+    assert code == 202 and job["status"] == "done", job
 
     told = {u for u, e, _ in sent if e == "draft_changed"}
     assert str(tenant.owner) in told

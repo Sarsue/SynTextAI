@@ -5,7 +5,8 @@ a file that is read, searched and cited like an upload. Never a side store.
 """
 from __future__ import annotations
 
-from typing import Optional
+import logging
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
 
@@ -14,27 +15,56 @@ from api.core.limits import assert_can_create_doc
 from api.core.utils import add_document_bytes
 from api.ingestion import SUPPORTED_EXTENSIONS
 
+logger = logging.getLogger(__name__)
+
 MAX_FILE_BYTES = 100 * 1024 * 1024  # the upload limit for documents (routes/files.py)
 
 
-async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: str, made_by: str) -> int:
+async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: str, made_by: str,
+                     request: Optional[str] = None, sources: Optional[List[Dict[str, Any]]] = None) -> int:
     """Save Markdown as a draft in the workspace, and return its id.
 
-    made_by names the add-on or tool, so people can see where a draft came
-    from. A draft is not searched until a person approves it, as with Write.
+    made_by    the add-on or tool, so people can see where a draft came from
+    request    what the person asked for, shown with the draft; defaults to
+               "Made by <made_by>"
+    sources    the passages it was written from, as addon.search returns
+               them, so a reader can check it
+
+    A draft is not searched until a person approves it, as with Write. Everyone
+    looking at the workspace sees it appear.
     """
     await ctx.require(UPLOAD, workspace_id)
     title = (title or "").strip()[:200]
     if not title or not (content or "").strip():
         raise ValueError("save_draft() needs a title and content")
+    # A draft is a document the plan counts, as Write always checked.
+    await assert_can_create_doc(ctx.store, ctx.user_id, workspace_id=int(workspace_id))
     draft = await ctx.store.draft_repo.create(
         workspace_id=int(workspace_id), created_by=ctx.user_id, title=title,
-        prompt=f"Made by {made_by.strip()[:100]}", content=content,
+        prompt=(request or "").strip()[:2000] or f"Made by {made_by.strip()[:100]}",
+        content=content,
+        sources=[{"segment": i, "file_id": s.get("file_id"), "file_name": s.get("file_name"),
+                  "page_number": s.get("page")} for i, s in enumerate(sources or [], start=1)],
     )
     if not draft:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not save the draft")
     await _record(ctx, "draft", int(draft["id"]))
+    await _announce_draft(ctx, int(workspace_id), int(draft["id"]))
     return int(draft["id"])
+
+
+async def _announce_draft(ctx: Context, workspace_id: int, draft_id: int) -> None:
+    # The same draft_changed event the drafts routes send, through
+    # notify_client so it also works from the worker, which holds no sockets.
+    # Never raises: the draft is saved either way.
+    try:
+        from api.core.events import notify_client
+        payload = {"workspace_id": workspace_id, "action": "created", "draft_id": draft_id}
+        for member in await ctx.store.workspace_repo.list_members(workspace_id):
+            if member.get("user_id") is not None:
+                await notify_client(int(member["user_id"]), "draft_changed", payload)
+    except Exception:
+        logger.warning("Could not announce draft %s", draft_id, exc_info=True)
 
 
 async def save_file(ctx: Context, workspace_id: int, *, filename: str, data: bytes,

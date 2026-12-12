@@ -27,6 +27,10 @@ interface InputAreaProps {
      *  meaningfully longer than answering, and a button that says how long it
      *  has been going is the difference between waiting and wondering. */
     elapsedSeconds?: number;
+    /** The step Write is on ("Writing"), from its job. */
+    writeStep?: string | null;
+    /** Stop the document being written. Anything it saved is removed. */
+    onStopWriting?: () => void;
     isSending: boolean;
     onContentAdded: () => Promise<void>;
     mode: ComposerMode;
@@ -41,6 +45,8 @@ const InputArea: React.FC<InputAreaProps> = ({
     onUseConversationChange,
     hasConversation = false,
     elapsedSeconds = 0,
+    writeStep = null,
+    onStopWriting,
     isSending,
     onContentAdded,
     mode,
@@ -387,6 +393,14 @@ const InputArea: React.FC<InputAreaProps> = ({
                         </>
                     )}
                 </div>
+                {isWriting && isSending && onStopWriting && (
+                    <span className="composer-write-status">
+                        {writeStep && <span className="composer-write-step">{t(writeStep)}</span>}
+                        <Button type="button" variant="outline" size="sm" onClick={onStopWriting}>
+                            {t('Stop')}
+                        </Button>
+                    </span>
+                )}
                 <Button
                     onClick={handleSendClick}
                     disabled={

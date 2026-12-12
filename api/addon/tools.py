@@ -75,6 +75,7 @@ class ToolSpec:
     produces: str
     devices: tuple
     translations: Dict[str, Any]
+    listed: bool = True
 
     @property
     def documents(self) -> Dict[str, List[str]]:
@@ -124,8 +125,13 @@ def _check_form(where: str, form: Dict[str, Any]) -> Dict[str, Any]:
 
 def tool(addon: str, name: str, *, title: str, description: str = "", form: Optional[Dict[str, Any]] = None,
          needs: Capability = UPLOAD, produces: str = "draft", devices: Sequence[str] = DEVICE_KINDS,
-         time_limit: int = jobs.DEFAULT_TIME_LIMIT, translations: Optional[Dict[str, Any]] = None):
-    """Declare a tool for the Tools menu. The function is its job: (job, inputs)."""
+         time_limit: int = jobs.DEFAULT_TIME_LIMIT, translations: Optional[Dict[str, Any]] = None,
+         listed: bool = True):
+    """Declare a tool for the Tools menu. The function is its job: (job, inputs).
+
+    listed=False keeps a tool out of the menu when it has its own place in the
+    app, as Write has in the composer. It still runs through the same address.
+    """
     where = f"Tool {addon}.{name}"
     if not title or len(title) > 60:
         raise ValueError(f"{where}: title must be 1 to 60 characters")
@@ -139,7 +145,7 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
     def register(func):
         declare_job(func)
         _tools[f"{addon}.{name}"] = ToolSpec(addon, name, title, description[:300], checked, needs,
-                                            produces, tuple(devices), translations or {})
+                                            produces, tuple(devices), translations or {}, listed)
         return func
     return register
 
@@ -162,7 +168,7 @@ async def available(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
     out = []
     for key in sorted(_tools):
         spec = _tools[key]
-        if _shows_on(spec, ctx) and await ctx.can(spec.needs, workspace_id):
+        if spec.listed and _shows_on(spec, ctx) and await ctx.can(spec.needs, workspace_id):
             out.append(_public(spec))
     return out
 
@@ -212,14 +218,21 @@ async def recent(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
                  "r.attempts, r.created_at, r.finished_at, u.username "
                  "FROM agent_runs r LEFT JOIN users u ON u.id = r.user_id "
                  "WHERE r.run_type = :t AND r.workspace_id = :w ORDER BY r.created_at DESC LIMIT :n"),
-            {"t": jobs.RUN_TYPE, "w": int(workspace_id), "n": RECENT_RUNS})).mappings().all()
+            {"t": jobs.RUN_TYPE, "w": int(workspace_id), "n": RECENT_RUNS * 3})).mappings().all()
     out = []
     for row in rows:
+        payload = row["payload"] or {}
+        spec = _tools.get(f"{payload.get('addon')}.{payload.get('job')}")
+        # Runs of tools with their own place in the app (Write) show there,
+        # not here; otherwise a free install with no tools would grow a Tools
+        # section the first time someone wrote a document.
+        if spec is not None and not spec.listed:
+            continue
         public = jobs._public(dict(row))
         public["started_by_name"] = row["username"]
         public["mine"] = row["user_id"] == ctx.user_id
         out.append(public)
-    return out
+    return out[:RECENT_RUNS]
 
 
 def declared() -> List[str]:

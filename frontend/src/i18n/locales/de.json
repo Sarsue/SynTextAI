@@ -649,5 +649,8 @@
   "Fill in {field}.": "Bitte {field} ausfüllen.",
   "Could not start the tool.": "Das Werkzeug konnte nicht gestartet werden.",
   "Run by {name}": "Ausgeführt von {name}",
-  "That file is no longer here.": "Diese Datei ist nicht mehr hier."
+  "That file is no longer here.": "Diese Datei ist nicht mehr hier.",
+  "Finding what your documents say": "Ihre Dokumente werden durchsucht",
+  "Saving": "Wird gespeichert",
+  "Stopped. Nothing was saved.": "Gestoppt. Nichts wurde gespeichert."
 }

@@ -14,15 +14,27 @@ from api.services import llm_service
 MAX_PROMPT_CHARS = 200_000
 
 
-async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800) -> str:
-    """The model's reply to `prompt`. Refuses (503) when the model gives none."""
+EFFORTS = ("none", "low", "medium", "high")
+
+
+async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str | None = None) -> str:
+    """The model's reply to `prompt`. Refuses (503) when the model gives none.
+
+    max_tokens is the room for the reply, up to 8000: a long document needs
+    several thousand. effort ("none", "low", "medium", "high") is how much a
+    reasoning model may think first; thinking is spent from the same room, so
+    long writing wants "low". Ignored by models that do not reason.
+    """
     prompt = (prompt or "").strip()
     if not prompt:
         raise ValueError("ask() needs a prompt")
     if len(prompt) > MAX_PROMPT_CHARS:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                             detail="That is too much text to send to the AI model at once")
-    reply = await llm_service.gradient_chat(prompt, max_tokens=max(16, min(int(max_tokens), 8000)))
+    if effort is not None and effort not in EFFORTS:
+        raise ValueError(f"effort must be one of {EFFORTS}")
+    reply = await llm_service.gradient_chat(prompt, max_tokens=max(16, min(int(max_tokens), 8000)),
+                                            reasoning_effort=effort)
     if not reply:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="The AI model did not answer. Try again in a moment.")

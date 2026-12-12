@@ -912,8 +912,47 @@ no draft; the menu and the tool's own title in French. Found while driving: the
 document picker asked for 200 files and the files route allows 100, so the
 picker was empty. The picker shows the first 100 documents of a workspace.
 
-Next: expense pre-sort as the reference add-on (step 5), built with the toolbox
-only and measured on a hand-labelled file.
+**Write on the tool system** (step 5 part 1, 2026-12-12, `api/builtin/write.py`).
+Osas asked whether Write was "a tool too"; it was, on its own path inside the web
+request (routes/drafts.py `generate_draft`): no progress, no stop, a dropped
+connection lost the document. It is now the built-in tool `syntext.write`,
+`listed=False` (the composer starts it, so it is not also in the Tools menu, and
+its runs are filtered out of the menu's recent runs so a free install never grows
+a Tools section), run as a job on the worker, written with `api.addon` only
+(`test_builtin_tools.py` reads the imports). `generate_draft`, its constants and
+helpers are deleted; one way to write a document. Gaps it found, now in the
+toolbox for everyone: `addon.conversations.recent`; `models.ask(effort=)`;
+`save_draft(request=, sources=)`; `save_draft` now checks the plan's document
+limit (`assert_can_create_doc`), which Write always did and the toolbox did not;
+and `save_draft` announces `draft_changed` to the workspace through
+`notify_client`, because the worker holds no sockets. `api.builtin` is imported by
+the app and the worker.
+
+Checked the move did not change what the model is told by building both prompts
+from the same passages (old function from git, new one): identical in English and
+French, with and without a conversation, except that the old one skipped a
+segment number when search returned a blank passage. Titles and headings
+identical.
+
+Found while driving it on a throwaway install with the real model: with no
+answer language set, "Write the document in the language the request is written
+in" sent "A one-page sterilisation checklist for new staff" to Dutch, 3 of 3, on
+gpt-oss-20b (temperature low, so it repeats). The prompt was the old one word for
+word, so production has the same bug. Other English requests were fine; French,
+Spanish and German requests were fine. Moving the sentence next to the request
+did not help. Language detection did not either: py3langid's top guess was right
+for 9 of 10 short requests but with low confidence ("Write an SOP" came back as
+Haitian Creole). What worked: "Write the document in the same language as the
+words under WHAT TO WRITE. If those words are English, write in English." Fixed
+that request 3 of 3 and kept French, Spanish, German, Chinese, Vietnamese, Dutch
+and Russian requests in their own language, 2 of 2 each. The unused
+`document_language_instruction` is removed; Write's sentence lives with its
+prompt. Then driven in the browser: written from the composer with live steps and
+a Stop button, the draft opened in English with its source; a write stopped
+part-way left no draft (5 before, 5 after).
+
+Next: Tidy a spreadsheet (step 5 part 2), once Osas says open or paid and which
+files to measure it on.
 
 ## Measure before believing
 

@@ -589,5 +589,8 @@
   "Fill in {field}.": "请填写{field}。",
   "Could not start the tool.": "无法启动该工具。",
   "Run by {name}": "由 {name} 运行",
-  "That file is no longer here.": "该文件已不在这里。"
+  "That file is no longer here.": "该文件已不在这里。",
+  "Finding what your documents say": "正在查找您的文档",
+  "Saving": "正在保存",
+  "Stopped. Nothing was saved.": "已停止。未保存任何内容。"
 }

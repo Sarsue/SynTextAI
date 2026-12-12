@@ -689,5 +689,8 @@
   "Fill in {field}.": "Заполните поле «{field}».",
   "Could not start the tool.": "Не удалось запустить инструмент.",
   "Run by {name}": "Запустил(а) {name}",
-  "That file is no longer here.": "Этого файла здесь больше нет."
+  "That file is no longer here.": "Этого файла здесь больше нет.",
+  "Finding what your documents say": "Поиск в ваших документах",
+  "Saving": "Сохранение",
+  "Stopped. Nothing was saved.": "Остановлено. Ничего не сохранено."
 }

@@ -148,8 +148,9 @@ a new contract number, and your label says which one you built for.
 | `ctx.device` | `kind` (`phone`, `tablet`, `desktop` or `unknown`), `installed` (the installed app or a browser tab), `width`. |
 | `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds) and `original` (the file as uploaded). |
 | `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
-| `addon.models.ask` | Ask the install's own AI model, the same one its answers use. |
-| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched) and `save_file` (read and searched like an upload). |
+| `addon.models.ask` | Ask the install's own AI model, the same one its answers use. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. |
+| `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. A chat from another workspace reads as empty. |
+| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched; with the `request` and the `sources` it was written from) and `save_file` (read and searched like an upload). Both count against the plan's document limit. |
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
@@ -256,6 +257,12 @@ video work does not belong there.
 
 ### A tool in the Tools menu
 
+**Syntext's own Write is built this way.** `api/builtin/write.py` is the Write
+button in the composer, as a tool, using nothing but the toolbox. It is the best
+example to copy: search, an optional conversation, a long model answer, a draft
+with its sources, progress and a plain refusal when the documents do not cover
+the request. A test fails if it ever imports anything else from Syntext.
+
 Most add-ons should start here. A tool is a job with a title and a form.
 Syntext draws the form, checks it, runs the job and shows its progress, so you
 write no screens.
@@ -292,6 +299,8 @@ a form never breaks in front of someone.
 
 - **Who sees it:** people allowed `needs` in that workspace. Staff who can only
   read never see a tool that writes.
+- **Its own place:** `listed=False` keeps a tool out of the menu when your own
+  page starts it, as the composer starts Write. Its runs stay out of the menu too.
 - **Where:** `devices=("desktop",)` hides a tool on phones and tablets. The
   default is every device.
 - **Checked again on the server:** every value against the schema, and a picked

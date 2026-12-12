@@ -589,5 +589,8 @@
   "Fill in {field}.": "Hãy điền {field}.",
   "Could not start the tool.": "Không thể khởi động công cụ.",
   "Run by {name}": "Do {name} chạy",
-  "That file is no longer here.": "Tệp đó không còn ở đây."
+  "That file is no longer here.": "Tệp đó không còn ở đây.",
+  "Finding what your documents say": "Đang tìm trong tài liệu của bạn",
+  "Saving": "Đang lưu",
+  "Stopped. Nothing was saved.": "Đã dừng. Không có gì được lưu."
 }

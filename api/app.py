@@ -351,6 +351,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 from .routes.files import files_router
 from .routes.addon_jobs import addon_jobs_router
 from .routes.addon_tools import addon_tools_router
+from . import builtin  # noqa: F401  Syntext's own tools (Write), declared like an add-on's
 from .routes.setup import setup_router
 from .routes.histories import histories_router
 from .routes.messages import messages_router

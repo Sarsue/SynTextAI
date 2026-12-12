@@ -16,7 +16,7 @@ import { useUserContext , ALL_WORKSPACES } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
 import KnowledgeBaseComponent from './KnowledgeBaseComponent';
 import DraftsPanel from './DraftsPanel';
-import ToolsPanel from './ToolsPanel';
+import ToolsPanel, { ADDON_JOB_EVENT } from './ToolsPanel';
 import DraftView from './DraftView';
 import FileViewerComponent from './FileViewerComponent';
 import { Persona, UploadedFile } from './types';
@@ -109,6 +109,10 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     const [draftsRefreshKey, setDraftsRefreshKey] = useState(0);
     const [useConversationForDraft, setUseConversationForDraft] = useState(false);
     const [writeElapsed, setWriteElapsed] = useState(0);
+    // Write is a tool on the worker since 2026-12-12 (api/builtin/write.py):
+    // the step it is on, and its job, so it can be stopped.
+    const [writeStep, setWriteStep] = useState<string | null>(null);
+    const writeJobRef = useRef<string | null>(null);
 
     // Leaving a conversation clears the offer to write from it, or the next
     // document would carry a history_id belonging to a chat nobody is looking
@@ -518,19 +522,18 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             1000,
         );
         try {
-            const response = await apiFetch('/api/v1/drafts/generate', {
+            const response = await apiFetch(`/api/v1/workspaces/${currentWorkspaceId}/tools/syntext/write/runs`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    workspace_id: currentWorkspaceId,
-                    prompt,
+                    request: prompt,
                     // Only when asked for. Folding the conversation in by
                     // default would let an unrelated chat quietly steer a
                     // document somebody is about to hand to staff.
                     ...(useConversationForDraft && currentHistory !== null
-                        ? { history_id: currentHistory }
+                        ? { conversation: currentHistory }
                         : {}),
                 }),
             });
@@ -542,15 +545,62 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 );
                 return;
             }
-            setDraftsRefreshKey(k => k + 1);
-            setOpenDraftId(data.id);
+            writeJobRef.current = data.job_id;
+            const job = await waitForJob(data.job_id);
+            if (job.status === 'done' && job.outputs?.length) {
+                setDraftsRefreshKey(k => k + 1);
+                setOpenDraftId(job.outputs[0].id);
+            } else if (job.status === 'stopped') {
+                addToast(t('Stopped. Nothing was saved.'), 'info');
+            } else {
+                addToast(job.error || t('Could not write that'), 'error');
+            }
         } catch (error) {
             console.error('Error writing document:', error);
             addToast(t('Could not write that'), 'error');
         } finally {
             clearInterval(tick);
+            writeJobRef.current = null;
+            setWriteStep(null);
             setIsSending(false);
         }
+    };
+
+    /** Follow a tool's job to its end. Live updates arrive on the socket; a
+     *  slow poll covers a socket that dropped, so a write never hangs. */
+    const waitForJob = (jobId: string) => new Promise<{
+        status: string; outputs?: { kind: string; id: number }[]; error?: string | null;
+    }>((resolve) => {
+        let finished = false;
+        const finish = async () => {
+            if (finished) return;
+            const res = await apiFetch(`/api/v1/addon-jobs/${jobId}`).catch(() => null);
+            const job = res?.ok ? await res.json() : null;
+            if (!job || !['done', 'failed', 'stopped'].includes(job.status)) return;
+            finished = true;
+            window.removeEventListener(ADDON_JOB_EVENT, onUpdate);
+            clearInterval(poll);
+            resolve(job);
+        };
+        const onUpdate = (event: Event) => {
+            const update = (event as CustomEvent).detail as { job_id: string; status: string; progress?: { message?: string } };
+            if (update.job_id !== jobId) return;
+            if (update.progress?.message) setWriteStep(update.progress.message);
+            if (['done', 'failed', 'stopped'].includes(update.status)) finish();
+        };
+        window.addEventListener(ADDON_JOB_EVENT, onUpdate);
+        const poll = setInterval(async () => {
+            const res = await apiFetch(`/api/v1/addon-jobs/${jobId}`).catch(() => null);
+            const job = res?.ok ? await res.json() : null;
+            if (job?.progress?.message) setWriteStep(job.progress.message);
+            if (job && ['done', 'failed', 'stopped'].includes(job.status)) finish();
+        }, 3000);
+    });
+
+    const stopWriting = async () => {
+        if (!writeJobRef.current) return;
+        setWriteStep(t('Stopping'));
+        await apiFetch(`/api/v1/addon-jobs/${writeJobRef.current}/stop`, { method: 'POST' }).catch(() => null);
     };
 
     // An upload runs on its own, not inside sending: a 45-minute recording
@@ -1159,6 +1209,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         onUseConversationChange={setUseConversationForDraft}
                         hasConversation={currentHistory !== null}
                         elapsedSeconds={writeElapsed}
+                        writeStep={writeStep}
+                        onStopWriting={stopWriting}
                         workspaceId={typeof currentWorkspaceId === 'number' ? currentWorkspaceId : null}
                         onContentAdded={async () => {
                             // Scoped to the workspace the file was uploaded into.
