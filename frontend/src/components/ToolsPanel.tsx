@@ -18,7 +18,7 @@
  * settings are drawn from its settings schema, in the same way as its form, and
  * a filled-in form can be saved as a named recipe and picked again next time.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Wrench, Square, FileText, Loader2, MessageSquare, Search, PenLine } from 'lucide-react';
 import { apiFetch } from '../api';
@@ -80,6 +80,12 @@ interface ToolsPanelProps {
     canWrite: boolean;
     /** Where the open tool's form and results are drawn. */
     stage: HTMLElement | null;
+    /** A run opened from History: shown first, above the recent runs. */
+    openedRun?: string | null;
+    /** Goes up when someone presses New: the form starts again, empty. */
+    fresh?: number;
+    /** A run was started here. */
+    onStarted?: () => void;
 }
 
 const keyOf = (tool: { addon: string; name: string }) => `${tool.addon}.${tool.name}`;
@@ -87,7 +93,7 @@ const keyOf = (tool: { addon: string; name: string }) => `${tool.addon}.${tool.n
 const FINAL = new Set(['done', 'failed', 'stopped']);
 
 const ToolsPanel: React.FC<ToolsPanelProps> = ({
-    workspaceId, onOpenDraft, onOpenFile, onResults, active, onActivate, canWrite, stage,
+    workspaceId, onOpenDraft, onOpenFile, onResults, active, onActivate, canWrite, stage, openedRun = null, fresh = 0, onStarted,
 }) => {
     const { user } = useUserContext();
     const { t, language } = useT();
@@ -97,6 +103,8 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     const [values, setValues] = useState<Record<string, unknown>>({});
     const [docs, setDocs] = useState<Doc[]>([]);
     const [problem, setProblem] = useState<string | null>(null);
+    const [opened, setOpened] = useState<Run | null>(null);
+    const openedRow = useRef<HTMLLIElement | null>(null);
     const [starting, setStarting] = useState(false);
     const [recipes, setRecipes] = useState<Recipe[]>([]);
     const [recipeId, setRecipeId] = useState('');
@@ -171,6 +179,28 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
         window.addEventListener(ADDON_JOB_EVENT, onUpdate);
         return () => window.removeEventListener(ADDON_JOB_EVENT, onUpdate);
     }, [workspaceId, onResults]);
+
+    // A run from History may be older than the recent ones, so ask for it by id.
+    useEffect(() => {
+        setOpened(null);
+        if (!openedRun) return;
+        let left = false;
+        apiFetch(`/api/v1/addon-jobs/${openedRun}`)
+            .then(res => res.ok ? res.json() : Promise.reject(res))
+            .then(run => { if (!left) setOpened({ ...run, mine: true, started_by_name: null }); })
+            .catch(() => { if (!left) setProblem(t('Could not open that result.')); });
+        return () => { left = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openedRun]);
+
+    useEffect(() => {
+        if (opened) openedRow.current?.scrollIntoView({ block: 'start' });
+    }, [opened]);
+
+    useEffect(() => {
+        if (fresh && picked) void choose(picked);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fresh]);
 
     const documentFields = useMemo(() => picked
         ? Object.entries(picked.form.properties).filter(([, f]) => f.format === 'document')
@@ -285,6 +315,8 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                 setProblem(typeof body.detail === 'string' ? body.detail : t('Could not start the tool.'));
                 return;
             }
+            setOpened(null);
+            onStarted?.();
             await load();
         } catch {
             setProblem(t('Could not start the tool.'));
@@ -300,7 +332,10 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     };
 
     const live = (key: string) => runs.some(r => `${r.addon}.${r.job}` === key && !FINAL.has(r.status));
-    const openRuns = runs.filter(r => `${r.addon}.${r.job}` === active);
+    const isActive = (r: Run) => `${r.addon}.${r.job}` === active;
+    // The live copy of the opened run when it is also a recent one.
+    const first = opened && isActive(opened) ? runs.find(r => r.id === opened.id) || opened : null;
+    const openRuns = [...(first ? [first] : []), ...runs.filter(r => isActive(r) && r.id !== first?.id)];
     const ownScreens = [
         { key: 'chat', title: t('Chat'), icon: MessageSquare },
         { key: 'find', title: t('Find'), icon: Search },
@@ -422,7 +457,8 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                             {openRuns.map((r, i) => {
                                 const live = !FINAL.has(r.status);
                                 return (
-                                    <li key={r.id} className={`tools-run-row is-${r.status}`}>
+                                    <li key={r.id} ref={r.id === first?.id ? openedRow : undefined}
+                                        className={`tools-run-row is-${r.status}`}>
                                         <div className="tools-run-head">
                                             <span className="tools-run-title">{r.text?.title || titleOf(picked)}</span>
                                             <span className="tools-run-status">

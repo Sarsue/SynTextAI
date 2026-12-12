@@ -1,119 +1,73 @@
-/* History container */
+/* History: your own chats, searches and tool runs. Tokens only, from index.css. */
 .history-container {
     display: flex;
     flex-direction: column;
-    height: 100%;
-    padding: clamp(8px, 1vw, 10px);
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+    padding: 10px;
     background-color: var(--bg-surface);
-    transition: background-color 0.3s;
 }
 
-/* History actions (fixed at the top) */
-.history-actions {
+/* Everything, or only the open tool */
+.history-filter {
     display: flex;
-    justify-content: space-between;
-    padding-bottom: clamp(8px, 1vw, 10px);
-}
-
-/* New bottom actions styles */
-.bottom-actions {
-    margin-top: clamp(8px, 1vw, 10px);
-}
-
-/* History list styling */
-.history-list {
-    flex-grow: 1;
-    overflow-y: auto;
-    margin-top: clamp(8px, 1vw, 10px);
-}
-
-.history-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: clamp(8px, 1vw, 10px);
-    margin-bottom: clamp(4px, 0.5vw, 5px);
-    cursor: pointer;
-    background-color: var(--bg);
-    color: var(--text);
+    gap: 2px;
+    padding: 2px;
     border: 1px solid var(--border);
-    border-radius: clamp(3px, 0.5vw, 4px);
-    transition: background-color 0.3s, border-color 0.3s;
+    border-radius: 999px;
+    background: var(--bg);
 }
-
-.history-item:hover {
-    background-color: var(--bg-surface);
-}
-
-.history-item.selected {
-    background-color: var(--accent);
-    color: var(--accent-fg);
-    border-color: var(--accent);
-}
-
-/* Delete button spacing only -- color/background/border come from the
-   shadcn Button (variant="ghost") itself, see HistoryView.tsx. */
-.delete-button {
-    margin-left: clamp(8px, 1vw, 10px);
-}
-
-/* Mobile view optimizations */
-@media (max-width: 768px) {
-    .history-container {
-        padding: clamp(6px, 2vw, 8px);
-    }
-
-    .history-actions {
-        padding-bottom: clamp(6px, 2vw, 8px);
-        flex-direction: column;
-        gap: 6px;
-    }
-
-    .history-list {
-        margin-top: clamp(6px, 2vw, 8px);
-    }
-
-    .history-item {
-        padding: clamp(6px, 2vw, 8px);
-        margin-bottom: clamp(4px, 1vw, 6px);
-        font-size: clamp(0.9rem, 2vw, 1rem);
-    }
-}
-
-@media (max-width: 480px) {
-    .history-container {
-        padding: clamp(4px, 3vw, 6px);
-    }
-
-    .history-actions {
-        padding-bottom: clamp(4px, 3vw, 6px);
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .history-list {
-        margin-top: clamp(4px, 3vw, 6px);
-    }
-
-    .history-item {
-        padding: clamp(4px, 3vw, 6px);
-        margin-bottom: clamp(4px, 2vw, 6px);
-        font-size: clamp(0.8rem, 3vw, 0.9rem);
-    }
-}
-/* Conversation preview label.
- *
- * Removed by the GUI cleanup in f89e924 while the markup kept using it, so the
- * preview rendered as unconstrained inline text and long questions pushed the
- * delete button out of the row. */
-.history-content {
+.history-filter button {
     flex: 1;
     min-width: 0;
+    min-height: 30px;
+    padding: 4px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+}
+.history-filter button[aria-pressed="true"] { background: var(--border); color: var(--text); font-weight: 600; }
+
+.history-list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+
+.history-item { display: flex; align-items: center; border-radius: var(--radius); color: var(--text); }
+.history-item + .history-item { margin-top: 2px; }
+.history-item:hover { background: var(--bg); }
+.history-item.selected { background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+
+.history-open {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+.history-icon { flex: none; margin-top: 3px; color: var(--text-secondary); }
+.history-words { flex: 1; min-width: 0; }
+/* Two lines at most, so a long question never pushes the delete button out. */
+.history-title {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.4;
+    overflow-wrap: anywhere;
     font-size: 0.9rem;
+    line-height: 1.35;
 }
+.history-item.selected .history-title { font-weight: 600; }
+.history-meta { display: block; margin-top: 2px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.history-empty { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; text-align: center; }

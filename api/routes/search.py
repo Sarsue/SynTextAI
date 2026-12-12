@@ -51,6 +51,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
+from ..history import save_search
 from ..core.auth import Principal, authenticate_api_caller, get_store
 from ..core.limits import assert_can_ask
 from ..core.log_safety import safe_text
@@ -125,6 +126,7 @@ async def search_documents(
     q: str = Query(..., min_length=1, max_length=500, description="What to find"),
     workspace_id: Optional[int] = Query(None, description="Workspace to search"),
     file_id: Optional[int] = Query(None, description="Restrict to one document"),
+    remember: bool = Query(True, description="Keep this search in your own history"),
     principal: Principal = Depends(authenticate_api_caller),
     store: RepositoryManager = Depends(get_store),
 ) -> SearchResponse:
@@ -225,6 +227,12 @@ async def search_documents(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Search is unavailable right now. Try again in a minute.",
         )
+
+    # Kept for the person who typed it, and only them (api/history.py). Not for
+    # a connector or an API key: an assistant's searches are not their history.
+    # `remember` is off when an old search is opened again, so it stays put.
+    if principal.is_human and remember and workspace_id is not None:
+        await save_search(store, user_id, workspace_id, query)
 
     # Grouped into pages, keeping the order retrieval gave us. The first chunk
     # of a page is its best-scoring one, so the snippet shown is the passage

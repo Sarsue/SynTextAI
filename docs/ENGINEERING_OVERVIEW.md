@@ -1005,6 +1005,38 @@ from the name, marked sure; one shop alone was 16 rows. The model's "sure" is
 not calibrated for businesses it does not know. Grouping does not meet its bar
 yet; waiting on Osas to confirm the labels and choose.
 
+**Tool history** (2026-12-12, `api/history.py`, `HistoryView.tsx`). Chat history
+became one list for every tool: your own chats, Find searches, documents written,
+summaries, tidied sheets and plug-in runs, newest first. A row opens in the tool
+that made it. The list can show only the open tool. New follows the open tool
+(New chat, New search, New document, New summary, or plain New).
+
+- **Private.** Every query is bound to the caller's user id. Colleagues' runs stay
+  under each tool, as before. Someone else's item answers "not found".
+- **No history table.** A chat is its conversation; a run is its `agent_runs` row;
+  a search is an `agent_runs` row with run_type `search`, finished from the start
+  so the worker never takes it. That is why plug-ins get history for free and why
+  deleting a person or workspace takes their history along.
+- **A search keeps its words, not its results.** Opening it searches again, so it
+  cannot show text from a document deleted or closed since. Same words again move
+  it to the top instead of adding a row; 200 are kept per person and workspace.
+  Searches by API keys and connected assistants are not saved.
+- **Deleting a run** removes its result for the whole workspace (it is the same
+  row colleagues see). Drafts and files it made stay. A run still going must be
+  stopped first.
+- **A removed plug-in's runs** stay listed; what they made still opens.
+
+Two old faults went with it. New chat made an empty conversation each time, and
+made it without a workspace, so a chat begun that way was missing from the list
+after a reload. Now the first question makes the chat, and those older chats are
+listed again (in every workspace, since nobody recorded which). And an answer
+arriving for a chat that was not loaded made that chat open with the answer alone,
+without its question.
+
+Speed, on the local benchmark account with 2,373 chats in one workspace: 0.03 to
+0.2 s. Driven in the browser: all five kinds opened again, a chat continued, New,
+the filter and delete, on a phone, in dark mode and in Chinese.
+
 ## Measure before believing
 
 - `api/evals/run_benchmark.py` asks real questions through the real API and

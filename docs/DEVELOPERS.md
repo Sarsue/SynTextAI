@@ -193,6 +193,9 @@ a form never breaks in front of someone.
   document must be in this workspace and of an accepted type.
 - **Recent runs:** everyone in the workspace sees who ran what and how it went.
   The person who started a run watches it live and can stop it.
+- **History:** a run also appears in that person's own History, with your tool's
+  name, and opens back in your tool. You write nothing for this. Its title is
+  what the run made, or the document it read, or the first text in the form.
 - **Words:** the menu is in every language Syntext speaks. Your tool's title,
   description and field names come from you; add `translations` keyed by
   language code (`fr`, `es`, `zh`, ...), or they show as written.
@@ -200,7 +203,8 @@ a form never breaks in front of someone.
 The same tools answer at `GET /api/v1/workspaces/<id>/tools`,
 `POST /api/v1/workspaces/<id>/tools/<addon>/<name>/runs` (the filled-in form as
 JSON) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
-scripts.
+scripts. `GET /api/v1/workspaces/<id>/history` is the signed-in person's own
+chats, searches and runs.
 
 ### What a tool can hand back
 

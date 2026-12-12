@@ -8,7 +8,7 @@ import ConversationView from './ConversationView';
 import InputArea from './InputArea';
 import QuestionBox, { WordTool } from './QuestionBox';
 import SearchResults, { SearchHit } from './SearchResults';
-import HistoryView from './HistoryView';
+import HistoryView, { HistoryItem } from './HistoryView';
 import { Message, History, MessageFeedback } from '../components/types';
 import './ChatApp.css';
 import { useT } from '../i18n';
@@ -134,8 +134,17 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     // its form and results into the stage.
     const [tool, setTool] = useState<{ key: string; title: string }>({ key: 'chat', title: '' });
     const [stage, setStage] = useState<HTMLDivElement | null>(null);
+    // History (HistoryView.tsx): the item on screen, a run to show in its tool,
+    // and what the question box starts with. `n` gives the box a clean start.
+    const [openedItem, setOpenedItem] = useState<HistoryItem | null>(null);
+    const [box, setBox] = useState({ n: 0, text: '', focus: false });
+    const [freshForm, setFreshForm] = useState(0);
+    const [historyChanged, setHistoryChanged] = useState(0);
+    const touchHistory = useCallback(() => setHistoryChanged(n => n + 1), []);
     const openTool = useCallback((key: string, title = '') => {
         setOpenDraftId(null);
+        setOpenedItem(null);
+        setBox(b => ({ n: b.n, text: '', focus: false }));
         setTool({ key, title });
         setActiveTab('chat');
     }, []);
@@ -143,6 +152,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     const [searchResults, setSearchResults] = useState<SearchHit[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [hasSearched, setHasSearched] = useState(false);
+    const searchCount = useRef(0);
     // isSending only covers the POST, which returns as soon as the question is
     // queued. The answer arrives later over the websocket, so between those two
     // moments the UI had nothing to say and the app looked like it had simply
@@ -231,17 +241,19 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             trace: incomingChatMessage.trace,
         };
 
-        setHistories(prev => ({
-            ...prev,
-            [targetHistoryId]: {
-                ...(prev[targetHistoryId] || { id: targetHistoryId, title: 'New Chat', messages: [] }),
-                messages: [...(prev[targetHistoryId]?.messages || []), botMessage],
-            },
-        }));
+        setHistories(prev => {
+            const open = prev[targetHistoryId];
+            // A chat whose messages are not loaded gets them all when it is
+            // opened. Adding only this one would make it look loaded, and the
+            // question above the answer would be missing.
+            if (!open?.messages?.length) return prev;
+            return { ...prev, [targetHistoryId]: { ...open, messages: [...open.messages, botMessage] } };
+        });
+        touchHistory();
         setIsSending(false);
         stopAwaitingReply();
         clearIncomingChatMessage();
-    }, [incomingChatMessage, currentHistory, clearIncomingChatMessage, stopAwaitingReply]);
+    }, [incomingChatMessage, currentHistory, clearIncomingChatMessage, stopAwaitingReply, touchHistory]);
 
     // Load the conversation list.
     //
@@ -456,18 +468,24 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     /**
      * Find, rather than ask.
      *
-     * One request, answered directly: no conversation is created, nothing is
-     * saved, and no model is called, which is why this returns in well under a
-     * second where an answer takes ten. Scoped to the workspace being looked
+     * One request, answered directly: no conversation is created and no model
+     * is called. The words are kept in your own History, the results are not.
+     * That is why this returns in well under a second where an answer takes
+     * ten. Scoped to the workspace being looked
      * at, the same as everything else on this screen.
      */
-    const handleSearch = async (query: string) => {
+    const handleSearch = async (query: string, remember = true) => {
         // Same reason as sending a message: results render in the main area.
         setOpenDraftId(null);
         const trimmed = query.trim();
         if (!trimmed) return;
 
+        // Opening two searches quickly must not show the first one's results
+        // under the second one's words.
+        const turn = ++searchCount.current;
+        const current = () => turn === searchCount.current;
         setIsSearching(true);
+        setSearchResults([]);
         setSearchQuery(trimmed);
         setHasSearched(true);
         capture(AnalyticsEvents.CHAT_MESSAGE_SENT, createEventProperties({
@@ -476,7 +494,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         }));
 
         try {
-            const params = new URLSearchParams({ q: trimmed });
+            const params = new URLSearchParams({ q: trimmed, ...(remember ? {} : { remember: 'false' }) });
             // Only when a real workspace is selected. currentWorkspaceId is a
             // number here; ALL_WORKSPACES is the sentinel used for the file
             // list, and the backend treats a missing workspace_id as "every
@@ -485,6 +503,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 params.set('workspace_id', String(currentWorkspaceId));
             }
             const response = await callApiWithToken(`api/v1/search?${params.toString()}`, 'GET');
+            if (!current()) return;
             if (!response.ok) {
                 // A refusal is the answer here, not a crash: an unpaid
                 // organization gets 402 and somebody who has run out of their
@@ -498,13 +517,16 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 return;
             }
             const data = await response.json();
+            if (!current()) return;
             setSearchResults(Array.isArray(data?.results) ? data.results : []);
+            if (remember) touchHistory();
         } catch (error) {
+            if (!current()) return;
             console.error('Search failed:', error);
             addToast(t('Could not search right now. Please try again.'), 'error');
             setSearchResults([]);
         } finally {
-            setIsSearching(false);
+            if (current()) setIsSearching(false);
         }
     };
 
@@ -553,6 +575,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 return;
             }
             writeJobRef.current = data.job_id;
+            touchHistory();
             const job = await waitForJob(data.job_id);
             if (job.status === 'done' && job.outputs?.length) {
                 setDraftsRefreshKey(k => k + 1);
@@ -740,7 +763,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
             const messageStartTime = Date.now();
             try {
                 await sendMessage(message);
-                
+                touchHistory();
+
                 // Track successful message send
                 capture(AnalyticsEvents.CHAT_MESSAGE_SENT, {
                     success: true,
@@ -869,93 +893,58 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         startAwaitingReply(target);
     };
 
-    const handleNewChat = async () => {
-        try {
-            trackAction('new_chat', 'navigation');
-            
-            // The route is POST /api/v1/histories?title=... There is no
-            // /api/chat/history endpoint and there never has been, so this
-            // always 404'd and starting a chat from the button silently failed.
-            const response = await callApiWithToken(
-                `api/v1/histories?title=${encodeURIComponent('New Chat')}`,
-                'POST'
-            );
-            if (response && response.ok) {
-                const newHistory = await response.json();
-                
-                // Track successful chat creation
-                capture(AnalyticsEvents.BUTTON_CLICK, {
-                    action: 'new_chart_created',
-                    history_id: newHistory.id,
-                    timestamp: new Date().toISOString(),
-                });
-                
-                // Normalised on arrival rather than trusted. A conversation
-                // without a messages array crashes every component that renders
-                // one, and the server is not the only thing that can produce
-                // this shape.
-                setHistories(prev => ({
-                    ...prev,
-                    [newHistory.id]: { ...newHistory, messages: newHistory.messages ?? [] },
-                }));
-                setCurrentHistory(newHistory.id);
-                
-                addToast(t('New chat started'), 'success');
-            } else {
-                // Track failed chat creation
-                capture(AnalyticsEvents.BUTTON_CLICK, {
-                    action: 'new_chat_failed',
-                    error: response ? await response.text() : 'No response',
-                });
-                
-                addToast(t('Failed to start new chat'), 'error');
-            }
-        } catch (error) {
-            console.error('Error starting new chat:', error);
-            trackError(error as Error, { action: 'new_chat' });
-            addToast(t('Error starting new chat'), 'error');
+    /** New, in whichever tool is open. A new chat is made by its first question
+     *  (sendMessage), so pressing New twice leaves no empty chats behind. */
+    const startNew = () => {
+        trackAction('new_item', 'history', tool.key);
+        openTool(tool.key, tool.title);
+        setBox(b => ({ n: b.n + 1, text: '', focus: true }));
+        if (tool.key === 'chat') {
+            setCurrentHistory(null);
+        } else if (tool.key === 'find') {
+            searchCount.current++;
+            setIsSearching(false);
+            setSearchQuery('');
+            setSearchResults([]);
+            setHasSearched(false);
+        } else if (tool.key !== 'write') {
+            setFreshForm(n => n + 1);
         }
     };
 
-    const handleDeleteHistory = async (historyIdOrObject: number | History) => {
-        const historyId = typeof historyIdOrObject === 'number' ? historyIdOrObject : historyIdOrObject.id;
-        const history = typeof historyIdOrObject === 'object' ? historyIdOrObject : null;
-        
-        // Track delete attempt
-        trackAction('delete_chat', 'history', historyId.toString());
-        
-        try {
-            // The route is DELETE /api/v1/histories?history_id=N. This called a
-            // path that does not exist, so deleting a conversation always failed.
-            const response = await callApiWithToken(
-                `api/v1/histories?history_id=${encodeURIComponent(historyId)}`,
-                'DELETE'
-            );
-            if (response && response.ok) {
-                // Track successful deletion
-                capture(AnalyticsEvents.BUTTON_CLICK, {
-                    action: 'chat_deleted',
-                    history_id: historyId,
-                    message_count: history?.messages?.length || 0,
-                    timestamp: new Date().toISOString(),
-                });
-                
-                setHistories(prev => {
-                    const newHistories = { ...prev };
-                    delete newHistories[historyId];
-                    return newHistories;
-                });
-                if (currentHistory === historyId) {
-                    setCurrentHistory(null); // Or set to the latest, or none
-                }
-                addToast(t('Chat history deleted'), 'success');
-            } else {
-                addToast(t('Failed to delete history'), 'error');
-            }
-        } catch (error) {
-            console.error('Error deleting history:', error);
-            addToast(t('Error deleting history'), 'error');
+    /** Open something from History in the tool that made it. */
+    const openHistoryItem = (item: HistoryItem, title: string) => {
+        trackAction('open_item', 'history', item.tool);
+        const [made] = item.outputs;
+        if (!item.offered) {
+            // Its plug-in is gone, or it does not run on this device. What it
+            // made can still be read.
+            if (made?.kind === 'draft') { setOpenDraftId(made.id); setActiveTab('chat'); }
+            else if (made) void openToolFile(made.id);
+            else addToast(t('That tool is not available here.'), 'info');
+            return;
         }
+        openTool(item.tool, title);
+        setOpenedItem(item);
+        if (item.kind === 'chat') {
+            setCurrentHistory(Number(item.id));
+            return;
+        }
+        if (item.tool !== 'find' && item.tool !== 'write') return; // ToolsPanel shows the run.
+        setBox(b => ({ n: b.n + 1, text: item.words || '', focus: false }));
+        if (item.tool === 'find') void handleSearch(item.words || '', false);
+        else if (made) setOpenDraftId(made.id);
+        else if (item.status === 'done') addToast(t('That document is no longer here.'), 'info');
+    };
+
+    const onHistoryDeleted = (item: HistoryItem) => {
+        trackAction('delete_item', 'history', item.tool);
+        if (item.kind === 'chat') {
+            const id = Number(item.id);
+            setHistories(({ [id]: _gone, ...rest }) => rest);
+            if (currentHistory === id) setCurrentHistory(null);
+        }
+        if (openedItem?.id === item.id) setOpenedItem(null);
     };
 
     const fetchHistories = async () => {
@@ -1142,6 +1131,9 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                             onOpenDraft={(id) => { setOpenDraftId(id); setActiveTab('chat'); }}
                             onOpenFile={openToolFile}
                             onResults={onToolResults}
+                            openedRun={openedItem?.kind === 'run' ? openedItem.id : null}
+                            fresh={freshForm}
+                            onStarted={touchHistory}
                         />
                     </KnowledgeBaseComponent>
                     <DraftsPanel
@@ -1237,8 +1229,10 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                     <div ref={setStage} className="tool-stage" hidden={openDraftId !== null || ['chat', 'find', 'write'].includes(tool.key)} />
                     {['chat', 'find', 'write'].includes(tool.key) && (
                         <QuestionBox
-                            key={tool.key}
+                            key={`${tool.key}-${box.n}`}
                             tool={tool.key as WordTool}
+                            initialText={box.text}
+                            autoFocus={box.focus}
                             onSend={handleSend}
                             isSending={isSending || isSearching}
                             useConversation={useConversationForDraft}
@@ -1257,10 +1251,15 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         <WebSocketStatusIndicator />
                     </div>
                     <HistoryView
-                        histories={Object.values(histories)}
-                        setCurrentHistory={(id) => { setCurrentHistory(id); openTool('chat'); }}
-                        onNewChat={() => { openTool('chat'); void handleNewChat(); }}
-                        onDeleteHistory={handleDeleteHistory}
+                        workspaceId={currentWorkspaceId}
+                        tool={tool}
+                        refreshKey={historyChanged}
+                        selected={tool.key === 'chat'
+                            ? (currentHistory !== null ? `chat:${currentHistory}` : null)
+                            : (openedItem ? `${openedItem.kind}:${openedItem.id}` : null)}
+                        onOpen={openHistoryItem}
+                        onNew={startNew}
+                        onDeleted={onHistoryDeleted}
                     />
                 </aside>
             </div>

@@ -17,6 +17,10 @@ interface QuestionBoxProps {
     tool: WordTool;
     onSend: (text: string) => Promise<void>;
     isSending: boolean;
+    /** What the box starts with: the words of a search or request opened from History. */
+    initialText?: string;
+    /** Put the cursor in the box, after New. */
+    autoFocus?: boolean;
     /** Write only: hand the conversation to the document. Here rather than in a
      *  sidebar because it refers to the conversation on screen. */
     useConversation?: boolean;
@@ -30,11 +34,11 @@ interface QuestionBoxProps {
 }
 
 const QuestionBox: React.FC<QuestionBoxProps> = ({
-    tool, onSend, isSending, useConversation = false, onUseConversationChange, hasConversation = false,
+    tool, onSend, isSending, initialText = '', autoFocus = false, useConversation = false, onUseConversationChange, hasConversation = false,
     elapsedSeconds = 0, writeStep = null, onStopWriting,
 }) => {
     const { t } = useT();
-    const [text, setText] = useState('');
+    const [text, setText] = useState(initialText);
     const writing = tool === 'write';
 
     const words = {
@@ -60,6 +64,7 @@ const QuestionBox: React.FC<QuestionBoxProps> = ({
                 className="composer-input"
                 placeholder={words.hint}
                 aria-label={words.label}
+                autoFocus={autoFocus}
                 value={text}
                 disabled={isSending}
                 onChange={e => setText(e.target.value)}

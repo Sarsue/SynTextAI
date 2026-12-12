@@ -2,10 +2,11 @@
 see its recent runs. Every handler goes through the toolbox, which checks the
 person's role in the workspace on each call.
 """
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Query
 
+from .. import history
 from ..addon import signed_in, tools
 from ..addon.context import Context
 
@@ -22,6 +23,19 @@ async def list_tools(workspace_id: int, ctx: Context = signed_in):
 async def list_tool_runs(workspace_id: int, ctx: Context = signed_in):
     """The latest runs in this workspace."""
     return {"runs": await tools.recent(ctx, workspace_id)}
+
+
+@addon_tools_router.get("/history")
+async def list_history(workspace_id: int, tool: Optional[str] = Query(None, max_length=100),
+                       limit: int = Query(50, ge=1, le=history.MAX_ITEMS), ctx: Context = signed_in):
+    """The caller's own chats, searches and tool runs here, newest first."""
+    return await history.mine(ctx, workspace_id, tool, limit)
+
+
+@addon_tools_router.delete("/history/{kind}/{item_id}", status_code=204)
+async def delete_history_item(workspace_id: int, kind: str, item_id: str, ctx: Context = signed_in):
+    """Delete one of the caller's own items. What it made stays."""
+    await history.remove(ctx, workspace_id, kind, item_id)
 
 
 @addon_tools_router.post("/tools/{addon}/{name}/runs", status_code=202)
