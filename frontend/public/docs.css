@@ -1,6 +1,38 @@
-/* The developer guide. Built on Home.css and the tokens in index.css, so it is
- * the same site and dark mode follows. */
-.docs { background: var(--bg); color: var(--text); }
+/* The developer guide (api/guide.py). A page of its own, outside the app, so it
+ * carries its own copy of the tokens it uses from src/index.css. */
+:root {
+    --bg: #ffffff; --bg-surface: #f8f8f8; --border: #e8e8e8;
+    --text: #111111; --text-secondary: #666666; --radius: 8px;
+    color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+    :root { --bg: #0a0a0a; --bg-surface: #111111; --border: #1e1e1e; --text: #e8e8e8; --text-secondary: #999999; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+}
+
+.docs-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    padding: 0 40px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+}
+
+.docs-logo { font-weight: 700; color: var(--text); text-decoration: none; }
 
 .docs-layout {
     display: grid;
@@ -37,15 +69,24 @@
 /* The menu beside the text needs a wide window; below that it folds into the page. */
 .docs-contents { display: none; }
 
-.docs-language {
-    font: inherit;
-    font-size: 0.9rem;
-    color: var(--text);
+.docs-language { position: relative; font-size: 0.9rem; }
+.docs-language summary { cursor: pointer; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.docs-language ul {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 170px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 6px 10px;
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
+.docs-language a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.docs-language a:hover { background: var(--bg-surface); }
+.docs-language a[aria-current] { font-weight: 600; }
 
 .docs-body { font-size: 1rem; line-height: 1.7; overflow-wrap: break-word; }
 /* Clear of the header that stays at the top. */
@@ -94,6 +135,7 @@
 .docs-scroll th { font-weight: 600; }
 
 @media (max-width: 980px) {
+    .docs-header { padding: 0 20px; }
     .docs-layout { grid-template-columns: minmax(0, 720px); padding: 32px 20px 72px; }
     .docs-menu { display: none; }
     .docs-contents { display: block; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }

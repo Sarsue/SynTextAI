@@ -41,6 +41,12 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // The developer guide, pages the server writes (api/guide.py). Not /docs.css.
+      '^/docs(/.*)?$': {
+        target: process.env.VITE_API_TARGET ?? 'http://localhost:5000',
+        changeOrigin: true,
+        secure: false,
+      },
       '/ws': {
         target: (process.env.VITE_API_TARGET ?? 'http://localhost:5000').replace(/^http/, 'ws'),
         ws: true,

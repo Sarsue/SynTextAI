@@ -1,4 +1,8 @@
-"""The developer guide, as the app shows it at /docs in every interface language.
+"""The developer guide, as the app shows it at /docs/<language>.
+
+Each language is a whole page of its own, written here and not in the browser,
+so a search engine reads the same words a person does and can offer a French
+reader the French page. It needs no script.
 
 One source: docs/DEVELOPERS.md, the file GitHub shows. Nothing here holds a
 second copy of it. docs/translations/developers.<lang>.json holds the other
@@ -27,7 +31,10 @@ import os
 import re
 from collections import Counter
 from functools import lru_cache
+from html import escape
 from typing import Any, Dict, List, NamedTuple, Optional
+
+from markdown_it import MarkdownIt      # comes with Docling
 
 DOCS = os.environ.get("SYNTEXT_DOCS_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "docs"))
@@ -37,6 +44,24 @@ LANGUAGES = {
     "de": "German", "it": "Italian", "nl": "Dutch", "ko": "Korean",
     "vi": "Vietnamese", "ru": "Russian",
 }
+
+# The same names the interface's own language menu uses (i18n/index.ts).
+NAMES = {
+    "en": "English", "zh": "中文（简体）", "es": "Español", "fr": "Français", "pt": "Português",
+    "de": "Deutsch", "it": "Italiano", "nl": "Nederlands", "ko": "한국어", "vi": "Tiếng Việt", "ru": "Русский",
+}
+# Where the guide is published. Every install shows it; search engines are told
+# this one is the original, as the home page does (frontend/index.html).
+SITE = "https://syntextai.com"
+REPO_FILES = "https://github.com/Sarsue/SynTextAI/blob/master/"
+# What the page says around the guide. Translated with it, in the same files.
+CONTENTS, ABOUT, BY_AI, PARTLY, LANGUAGE = PAGE_WORDS = (
+    "Contents",
+    "How to add your own tools, pages and AI models to Syntext.",
+    "Translated by AI. If something is unclear, the English is the original.",
+    "Some parts are still in English.",
+    "Language",
+)
 
 _FENCE = re.compile(r"^\s*```")
 _HEADING = re.compile(r"^(#{1,6}) +(.*)$")
@@ -149,9 +174,13 @@ def missing(language: str, markdown: Optional[str] = None) -> List[str]:
     return _untranslated(markdown if markdown is not None else english(), translations(language))
 
 
+def _texts(markdown: str) -> List[str]:
+    """Everything a language needs, once each: the page's words, then the guide's."""
+    return list(dict.fromkeys([*PAGE_WORDS, *(p.text for p in pieces(markdown) if _words(p.text))]))
+
+
 def _untranslated(markdown: str, known: Dict[str, str]) -> List[str]:
-    found = [p.text for p in pieces(markdown) if _words(p.text) and not faithful(p.text, known.get(p.text, ""))]
-    return list(dict.fromkeys(found))
+    return [text for text in _texts(markdown) if not faithful(text, known.get(text, ""))]
 
 
 def build(markdown: str, known: Dict[str, str]) -> List[Dict[str, Any]]:
@@ -171,16 +200,118 @@ def build(markdown: str, known: Dict[str, str]) -> List[Dict[str, Any]]:
     return sections
 
 
-@lru_cache(maxsize=len(LANGUAGES) + 1)
-def guide(language: str) -> Dict[str, Any]:
-    """What /docs shows. Read once per language; the files ship with the release."""
-    markdown = english()
-    known = translations(language)
-    return {
-        "language": language if known else "en",
-        "untranslated": len(missing(language, markdown)) if known else 0,
-        "sections": build(markdown, known),
-    }
+def _renderer() -> MarkdownIt:
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+
+    def link(tokens, at, options, env):
+        # Written for GitHub: "../README.md" is a file beside the guide.
+        href = tokens[at].attrs.get("href", "")
+        if href.startswith("../"):
+            tokens[at].attrSet("href", REPO_FILES + href[3:])
+        return md.renderer.renderToken(tokens, at, options, env)
+
+    md.renderer.rules["link_open"] = link
+    # Wide tables and code scroll inside themselves, so the page never does.
+    md.renderer.rules["table_open"] = lambda *_: '<div class="docs-scroll" tabindex="0"><table>\n'
+    md.renderer.rules["table_close"] = lambda *_: "</table></div>\n"
+    md.renderer.rules["fence"] = lambda tokens, at, *_: (
+        f'<pre tabindex="0" dir="ltr"><code>{escape(tokens[at].content)}</code></pre>\n')
+    return md
+
+
+def _plain(title: str) -> str:
+    return escape(re.sub(r"[`*]", "", title))
+
+
+def _tag(language: str) -> str:
+    """The language as browsers and search engines write it."""
+    return "zh-Hans" if language == "zh" else language
+
+
+def address(language: str) -> str:
+    return f"{SITE}/docs/{language}"
+
+
+@lru_cache(maxsize=len(NAMES))
+def page(language: str) -> str:
+    """The whole page in one language. Made once; the files ship with the release."""
+    markdown, known = english(), translations(language)
+    sections, md = build(markdown, known), _renderer()
+
+    def say(text: str) -> str:
+        return escape(known.get(text) or text)
+
+    title = _plain(sections[0]["title"])
+    menu = "".join(f'<li><a href="#{s["id"]}">{_plain(s["title"])}</a></li>' for s in sections if s["level"] == 2)
+    picker = "".join(
+        f'<li><a href="/docs/{code}" hreflang="{_tag(code)}" lang="{_tag(code)}"'
+        f'{" aria-current=page" if code == language else ""}>{name}</a></li>' for code, name in NAMES.items())
+    alternates = "".join(f'<link rel="alternate" hreflang="{_tag(code)}" href="{address(code)}">\n' for code in NAMES)
+    note = ""
+    if language != "en":
+        partly = f" {say(PARTLY)}" if _untranslated(markdown, known) else ""
+        note = f'<p class="docs-note">{say(BY_AI)}{partly}</p>\n'
+
+    body = []
+    for n, s in enumerate(sections):
+        level = min(s["level"], 4)
+        contents = f'<details class="docs-contents"><summary>{say(CONTENTS)}</summary><ul>{menu}</ul></details>\n'
+        body.append(
+            f'<section id="{s["id"]}">\n<h{level}>{_plain(s["title"])}</h{level}>\n{note if n == 0 else ""}'
+            f'{md.render(s["body"])}{contents if n == 0 else ""}</section>\n')
+
+    return f"""<!DOCTYPE html>
+<html lang="{_tag(language)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} | Syntext</title>
+<meta name="description" content="{say(ABOUT)}">
+<link rel="canonical" href="{address(language)}">
+{alternates}<link rel="alternate" hreflang="x-default" href="{SITE}/docs">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{say(ABOUT)}">
+<meta property="og:url" content="{address(language)}">
+<meta property="og:image" content="{SITE}/og-image.png">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<header class="docs-header">
+<a class="docs-logo" href="/">Syntext</a>
+<details class="docs-language"><summary aria-label="{say(LANGUAGE)}: {NAMES[language]}">{NAMES[language]}</summary><ul>{picker}</ul></details>
+</header>
+<div class="docs-layout">
+<nav class="docs-menu" aria-label="{say(CONTENTS)}"><ul>{menu}</ul></nav>
+<main class="docs-body">
+{"".join(body)}</main>
+</div>
+</body>
+</html>
+"""
+
+
+def sitemap() -> str:
+    """What search engines should read: the home page and the guide in each language."""
+    others = "".join(f'<xhtml:link rel="alternate" hreflang="{_tag(c)}" href="{address(c)}"/>' for c in NAMES)
+    urls = f"<url><loc>{SITE}/</loc></url>\n" + "".join(
+        f"<url><loc>{address(c)}</loc>{others}</url>\n" for c in NAMES)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+            f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{urls}</urlset>\n')
+
+
+def preferred(accept_language: str) -> str:
+    """The best of the guide's languages for a browser's Accept-Language; English if none."""
+    wanted = []
+    for n, part in enumerate((accept_language or "").split(",")[:20]):
+        tag, _, quality = part.strip().partition(";q=")
+        try:
+            wanted.append((-float(quality or 1), n, tag.lower().split("-")[0]))
+        except ValueError:
+            continue
+    return next((code for weight, _, code in sorted(wanted) if weight < 0 and code in NAMES), "en")
 
 
 # --- Filling in translations -------------------------------------------------
@@ -309,10 +440,9 @@ async def write(language: str, model: Optional[str] = None) -> List[str]:
                                            for n in range(0, len(todo), size))):
             known.update(done)
     # Only what the guide says today, in its order, so an old text never piles up.
-    wanted = dict.fromkeys(p.text for p in pieces(markdown) if _words(p.text))
     os.makedirs(os.path.dirname(_path(language)), exist_ok=True)
     with open(_path(language), "w", encoding="utf-8") as f:
-        json.dump({text: known[text] for text in (_WORDS, *wanted) if text in known}, f, ensure_ascii=False, indent=1)
+        json.dump({text: known[text] for text in (_WORDS, *_texts(markdown)) if text in known}, f, ensure_ascii=False, indent=1)
         f.write("\n")
     return _untranslated(markdown, known)
 

@@ -1,9 +1,8 @@
 import React, { useCallback } from 'react';
-import { HashRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { HashRouter as Router, Route, Routes, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useUserContext } from './UserContext';
 import Home from './Home';
 import Connect from './Connect';
-import Docs from './Docs';
 import Auth, { AuthRef } from './Auth';
 import Setup from './Setup';
 import SignUp from './SignUp';
@@ -28,6 +27,16 @@ const ForcePasswordChange: React.FC = () => {
     if (user?.must_change_password && location.pathname !== '/change-password') {
         return <Navigate to="/change-password" replace />;
     }
+    return null;
+};
+
+/** Leaves the app for the developer guide, in the interface's language. */
+const ToGuide: React.FC = () => {
+    const { section } = useParams();
+    const { language } = useT();
+    React.useEffect(() => {
+        window.location.replace(`/docs/${language}${section ? `#${section}` : ''}`);
+    }, [section, language]);
     return null;
 };
 
@@ -77,10 +86,10 @@ const App: React.FC = () => {
                             this work with the AI we already use" for somebody
                             who has not signed up yet. */}
                         <Route path="/connect" element={<Connect />} />
-                        {/* The developer guide, public. The server sends /docs and
-                            /docs/<section> here (api/routes/guide.py). */}
-                        <Route path="/docs" element={<Docs />} />
-                        <Route path="/docs/:section" element={<Docs />} />
+                        {/* The guide is the server's own page (api/guide.py). These
+                            are its addresses from its first day, 2026-12-12. */}
+                        <Route path="/docs" element={<ToGuide />} />
+                        <Route path="/docs/:section" element={<ToGuide />} />
                         <Route path="/login" element={<Auth ref={authRef} />} />
                         <Route path="/setup" element={<Setup />} />
                         {/* Its own route, not a mode on the sign-in page.

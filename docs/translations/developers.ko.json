@@ -1,5 +1,10 @@
 {
  "_terms": "{\"job\": \"작업\", \"run (one execution of a tool)\": \"실행\", \"label (the plug-in's description file)\": \"레이블\", \"contract\": \"컨트랙트\", \"toolbox\": \"툴박스\", \"helper\": \"헬퍼\", \"starter\": \"스타터\", \"install\": \"설치본\", \"recipe\": \"레시피\", \"plug-in\": \"플러그인\", \"plug-in page\": \"플러그인 페이지\", \"draft\": \"초안\", \"passage\": \"구절\", \"permission\": \"권한\", \"upload\": \"업로드\", \"reader\": \"리더\"}",
+ "Contents": "목차",
+ "How to add your own tools, pages and AI models to Syntext.": "Syntext에 나만의 도구, 페이지, AI 모델을 추가하는 방법.",
+ "Translated by AI. If something is unclear, the English is the original.": "AI가 번역했습니다. 불분명한 부분은 영어 원문을 기준으로 하세요.",
+ "Some parts are still in English.": "일부 내용은 아직 영어로 되어 있습니다.",
+ "Language": "언어",
  "Building on Syntext": "Syntext 확장 개발",
  "Syntext is where a company keeps its documents and asks them questions, on its own server and in its own language. This guide is for people who want it to do more: a clinic that reads its own file format, a studio that cuts clips from recordings, a finance team that tidies expenses for the accountant.": "Syntext는 회사가 문서를 보관하고 문서에 질문하는 곳입니다. 회사 서버에서 회사가 쓰는 언어로 운영됩니다. 이 가이드는 Syntext가 더 많은 일을 하기를 원하는 분을 위한 것입니다. 예를 들어 자체 파일 형식을 읽는 병원, 녹화본에서 클립을 잘라 내는 스튜디오, 회계사에게 보낼 경비를 정리하는 재무팀이 있습니다.",
  "You do not need to fork Syntext. You write a plug-in.": "Syntext를 포크할 필요는 없습니다. 플러그인을 작성하면 됩니다.",

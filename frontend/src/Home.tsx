@@ -256,9 +256,9 @@ const Home: React.FC = () => {
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
-                        <Link to="/docs" onClick={() => posthog.capture('homepage_docs_click')}>
+                        <a href={`/docs/${language}`} onClick={() => posthog.capture('homepage_docs_click')}>
                             {t('Read the guide')}
-                        </Link>
+                        </a>
                     </Button>
                     <Button asChild variant="outline" className="home-btn-outline home-btn-lg">
                         <a href={GITHUB_URL} onClick={() => posthog.capture('homepage_github_click')}>

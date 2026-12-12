@@ -312,10 +312,16 @@ writes, such as "New Chat".
 ### The developer guide at /docs
 
 Built 2026-12-12 at Osas's request. `docs/DEVELOPERS.md` is the only copy of the
-text: GitHub shows it, and every install shows it at `/docs` (`api/guide.py`,
-`api/routes/guide.py`, `frontend/src/Docs.tsx`) for its own version, with no
-internet. `/docs/<section>` links to one part, the same in every language.
+text: GitHub shows it, and every install shows it for its own version, with no
+internet. `/docs/<language>` is a whole page the server writes (`api/guide.py`,
+`api/routes/guide.py`, style in `frontend/public/docs.css`), with no script.
+`/docs` and `/docs/<section>` forward to the browser's language.
 
+- **Why not a page of the app:** it was one for its first hours. The app's
+  addresses live after a `#`, which search engines ignore, so the whole site was
+  one page to them. Now each language has its own address, names the other ten
+  (`hreflang`), and is in `/sitemap.xml`. Every install's copy names
+  syntextai.com as the original. Being listed is up to the search engine.
 - **Translations** are in `docs/translations/developers.<lang>.json`, keyed by
   the English text, one entry per paragraph, list item or table cell. An edited
   paragraph shows in English until it is translated; the rest stays.
@@ -331,8 +337,6 @@ internet. `/docs/<section>` links to one part, the same in every language.
   and permissions, but no native speaker has reviewed it. The page says so.
 - **The framework's automatic API page is off.** It held `/docs`, and loaded
   its script from a CDN our security policy blocks.
-- **Addresses live after a `#`** (HashRouter), so search engines see one page,
-  not the guide. Not solved.
 
 ## Accounts: one company per install, invitation only
 

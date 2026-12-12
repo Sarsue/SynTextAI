@@ -1,5 +1,10 @@
 {
  "_terms": "{\"job\": \"job\", \"run (one execution of a tool)\": \"run\", \"label (the plug-in's description file)\": \"label\", \"contract\": \"contract\", \"toolbox\": \"toolbox\", \"helper\": \"helper\", \"starter\": \"starter\", \"install\": \"installatie\", \"recipe\": \"recept\", \"plug-in\": \"plug-in\", \"plug-in page\": \"plug-inpagina\", \"draft\": \"concept\", \"passage\": \"passage\", \"permission\": \"toestemming\", \"upload\": \"upload\", \"reader\": \"reader\"}",
+ "Contents": "Inhoud",
+ "How to add your own tools, pages and AI models to Syntext.": "Zo voeg je je eigen tools, pagina’s en AI-modellen toe aan Syntext.",
+ "Translated by AI. If something is unclear, the English is the original.": "Vertaald door AI. Is iets onduidelijk, dan is de Engelse tekst het origineel.",
+ "Some parts are still in English.": "Sommige delen zijn nog in het Engels.",
+ "Language": "Taal",
  "Building on Syntext": "Bouwen op Syntext",
  "Syntext is where a company keeps its documents and asks them questions, on its own server and in its own language. This guide is for people who want it to do more: a clinic that reads its own file format, a studio that cuts clips from recordings, a finance team that tidies expenses for the accountant.": "In Syntext bewaart een bedrijf zijn documenten en stelt het er vragen over, op de eigen server en in de eigen taal. Deze gids is voor mensen die meer willen: een kliniek die haar eigen bestandsformaat leest, een studio die clips uit opnames knipt, een financieel team dat declaraties opschoont voor de accountant.",
  "You do not need to fork Syntext. You write a plug-in.": "Je hoeft Syntext niet te forken. Je schrijft een plug-in.",

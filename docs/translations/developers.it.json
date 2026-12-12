@@ -1,5 +1,10 @@
 {
  "_terms": "{\"job\": \"job\", \"run (one execution of a tool)\": \"esecuzione\", \"label (the plug-in's description file)\": \"manifest\", \"contract\": \"contratto\", \"toolbox\": \"toolbox\", \"helper\": \"helper\", \"starter\": \"starter\", \"install\": \"installazione\", \"recipe\": \"ricetta\", \"plug-in\": \"plug-in\", \"plug-in page\": \"pagina del plug-in\", \"draft\": \"bozza\", \"passage\": \"passaggio\", \"permission\": \"permesso\", \"upload\": \"upload\", \"reader\": \"reader\"}",
+ "Contents": "Indice",
+ "How to add your own tools, pages and AI models to Syntext.": "Come aggiungere a Syntext strumenti, pagine e modelli di IA tuoi.",
+ "Translated by AI. If something is unclear, the English is the original.": "Tradotto dall’IA. In caso di dubbi, fa fede il testo inglese.",
+ "Some parts are still in English.": "Alcune parti sono ancora in inglese.",
+ "Language": "Lingua",
  "Building on Syntext": "Costruire su Syntext",
  "Syntext is where a company keeps its documents and asks them questions, on its own server and in its own language. This guide is for people who want it to do more: a clinic that reads its own file format, a studio that cuts clips from recordings, a finance team that tidies expenses for the accountant.": "Syntext è il posto dove un'azienda conserva i suoi documenti e fa domande sui loro contenuti, sul proprio server e nella propria lingua. Questa guida è per chi vuole che faccia di più: una clinica che legge il proprio formato di file, uno studio che ritaglia clip dalle registrazioni, un team finanziario che mette in ordine le spese per il commercialista.",
  "You do not need to fork Syntext. You write a plug-in.": "Non devi fare un fork di Syntext. Scrivi un plug-in.",

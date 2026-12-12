@@ -805,10 +805,5 @@
   "Show more": "Mehr anzeigen",
   "Delete this from your history?": "Aus Ihrem Verlauf löschen?",
   "Could not open that result.": "Dieses Ergebnis konnte nicht geöffnet werden.",
-  "Read the guide": "Anleitung lesen",
-  "Contents": "Inhalt",
-  "How to add your own tools, pages and AI models to Syntext.": "So fügen Sie Syntext eigene Werkzeuge, Seiten und KI-Modelle hinzu.",
-  "The guide could not be loaded. Try again in a moment.": "Die Anleitung konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
-  "Translated by AI. If something is unclear, the English is the original.": "Von KI übersetzt. Im Zweifel gilt der englische Originaltext.",
-  "Some parts are still in English.": "Einige Teile sind noch auf Englisch."
+  "Read the guide": "Anleitung lesen"
 }

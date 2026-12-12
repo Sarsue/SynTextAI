@@ -1,5 +1,10 @@
 {
  "_terms": "{\"job\": \"任务\", \"run (one execution of a tool)\": \"运行记录\", \"label (the plug-in's description file)\": \"清单文件\", \"contract\": \"接口版本\", \"toolbox\": \"工具集\", \"helper\": \"辅助函数\", \"starter\": \"入门模板\", \"install\": \"部署实例\", \"recipe\": \"配方\", \"plug-in\": \"插件\", \"plug-in page\": \"插件页面\", \"draft\": \"草稿\", \"passage\": \"段落\", \"permission\": \"权限\", \"upload\": \"上传\", \"reader\": \"解析器\"}",
+ "Contents": "目录",
+ "How to add your own tools, pages and AI models to Syntext.": "如何为 Syntext 添加您自己的工具、页面和 AI 模型。",
+ "Translated by AI. If something is unclear, the English is the original.": "由 AI 翻译。如有不清楚之处，请以英文原文为准。",
+ "Some parts are still in English.": "部分内容仍为英文。",
+ "Language": "语言",
  "Building on Syntext": "基于 Syntext 开发",
  "Syntext is where a company keeps its documents and asks them questions, on its own server and in its own language. This guide is for people who want it to do more: a clinic that reads its own file format, a studio that cuts clips from recordings, a finance team that tidies expenses for the accountant.": "Syntext 是公司存放文档并向文档提问的地方，部署在公司自己的服务器上，使用公司自己的语言。本指南面向希望扩展它的人，例如读取自有文件格式的诊所、从录音中剪辑片段的工作室，以及为会计整理报销单据的财务团队。",
  "You do not need to fork Syntext. You write a plug-in.": "您不需要复刻 Syntext。您只需编写一个插件。",

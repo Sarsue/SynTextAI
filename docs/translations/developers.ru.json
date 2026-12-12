@@ -1,5 +1,10 @@
 {
  "_terms": "{\"job\": \"задача\", \"run (one execution of a tool)\": \"запуск\", \"label (the plug-in's description file)\": \"манифест\", \"contract\": \"версия интерфейса\", \"toolbox\": \"набор функций\", \"helper\": \"функция\", \"starter\": \"шаблон\", \"install\": \"установка\", \"recipe\": \"рецепт\", \"plug-in\": \"плагин\", \"plug-in page\": \"страница плагина\", \"draft\": \"черновик\", \"passage\": \"фрагмент\", \"permission\": \"разрешение\", \"upload\": \"загрузка\", \"reader\": \"парсер\"}",
+ "Contents": "Содержание",
+ "How to add your own tools, pages and AI models to Syntext.": "Как добавить в Syntext свои инструменты, страницы и модели ИИ.",
+ "Translated by AI. If something is unclear, the English is the original.": "Переведено ИИ. Если что-то неясно, оригиналом считается английский текст.",
+ "Some parts are still in English.": "Некоторые части пока на английском.",
+ "Language": "Язык",
  "Building on Syntext": "Разработка на основе Syntext",
  "Syntext is where a company keeps its documents and asks them questions, on its own server and in its own language. This guide is for people who want it to do more: a clinic that reads its own file format, a studio that cuts clips from recordings, a finance team that tidies expenses for the accountant.": "Syntext — это место, где компания хранит свои документы и задаёт им вопросы. Он работает на собственном сервере компании и на её языке. Это руководство предназначено для тех, кто хочет расширить его возможности: например, клиника, которая читает файлы собственного формата, студия, которая нарезает клипы из записей, или финансовая команда, которая приводит расходы в порядок для бухгалтера.",
  "You do not need to fork Syntext. You write a plug-in.": "Копировать (fork) Syntext не нужно. Достаточно написать плагин.",
