@@ -76,6 +76,9 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 from api.core import install
+from api.core import addons
+from api.addon import jobs as addon_jobs
+from api.addon.jobs import RUN_TYPE as ADDON_RUN_TYPE
 from api.services import llm_service
 logger = logging.getLogger('syntextai-worker')
 
@@ -112,8 +115,17 @@ HEAVY_FILE_BYTES = int(os.getenv("HEAVY_FILE_BYTES", str(8 * 1024 * 1024)))
 # files cannot starve everyone else. Queries and ingests count together.
 MAX_RUNS_PER_USER = int(os.getenv("MAX_RUNS_PER_USER", "3"))
 
+# Add-on jobs (api/addon/jobs.py) get their own lane, one at a time by default,
+# and their own room in MAX_INFLIGHT, so they never take a slot from an upload
+# or an answer. The fetch below also refuses to claim one while the lane is
+# full: a claimed job waiting on the semaphore would still hold an in-flight
+# slot. Heavy work (video) does not belong in this process at all; it shares
+# memory with document reading (overview, Add-ons).
+ADDON_CONCURRENCY = int(os.getenv("ADDON_CONCURRENCY", "1"))
+
 # Total in-flight ceiling across all run types.
-MAX_INFLIGHT = int(os.getenv("MAX_INFLIGHT", str(QUERY_CONCURRENCY + INGEST_CONCURRENCY)))
+MAX_INFLIGHT = int(os.getenv(
+    "MAX_INFLIGHT", str(QUERY_CONCURRENCY + INGEST_CONCURRENCY + ADDON_CONCURRENCY)))
 
 # Idle poll interval. The loop also wakes as soon as any running task finishes,
 # so this only governs how long it sleeps when there is nothing to do.
@@ -147,6 +159,10 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:3000").rstrip("/")
 query_semaphore = asyncio.Semaphore(QUERY_CONCURRENCY)
 ingest_semaphore = asyncio.Semaphore(INGEST_CONCURRENCY)
 heavy_ingest_semaphore = asyncio.Semaphore(1)
+addon_semaphore = asyncio.Semaphore(ADDON_CONCURRENCY)
+
+# Add-on runs this process has claimed and not finished, for the lane check.
+claimed_addon_runs: set = set()
 
 # user_id -> number of runs currently executing, used for the per-tenant cap.
 inflight_by_user: Dict[int, int] = {}
@@ -309,6 +325,11 @@ async def _acquire_slot(run_type: str, payload: Dict[str, Any]):
             yield
         return
 
+    if run_type == ADDON_RUN_TYPE:
+        async with addon_semaphore:
+            yield
+        return
+
     file_bytes = payload.get("file_size_bytes") or 0
     is_heavy = file_bytes >= HEAVY_FILE_BYTES
 
@@ -437,6 +458,11 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
         if shutdown_event.is_set():
             return
 
+        if run_type == ADDON_RUN_TYPE:
+            # run_job writes every ending to the run itself, including a retry.
+            await addon_jobs.run_job(store, str(run_id))
+            return
+
         if run_type == "ingest_file":
             file_id = payload.get("file_id")
             user_id = payload.get("user_id")
@@ -485,6 +511,11 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
                     "processed" if result.get("success", False) else "failed",
                 )
                 await update_file_status(int(file_id), final_status)
+                if final_status == "processed":
+                    try:
+                        await addon_jobs.document_ready(store, user_id=int(user_id), file_id=int(file_id))
+                    except Exception:
+                        logger.exception(f"Add-on document-ready handlers failed for file {file_id}")
 
                 await update_agent_run(
                     run_id,
@@ -782,9 +813,14 @@ async def fetch_pending_runs(limit: int = 10) -> List[Tuple[uuid.UUID, Optional[
             tally = dict(inflight_by_user)
             claimed: List[Tuple[uuid.UUID, Optional[int]]] = []
             deferred = 0
+            addon_tally = len(claimed_addon_runs)
             for run in runs:
                 if len(claimed) >= limit:
                     break
+                if run.run_type == ADDON_RUN_TYPE:
+                    if addon_tally >= ADDON_CONCURRENCY:
+                        continue
+                    addon_tally += 1
                 uid = run.user_id
                 if uid is not None:
                     if tally.get(uid, 0) >= MAX_RUNS_PER_USER:
@@ -799,6 +835,8 @@ async def fetch_pending_runs(limit: int = 10) -> List[Tuple[uuid.UUID, Optional[
                 run.lease_expires_at = now + timedelta(minutes=LEASE_MINUTES)
                 run.updated_at = now
                 claimed.append((run.id, uid))
+                if run.run_type == ADDON_RUN_TYPE:
+                    claimed_addon_runs.add(run.id)
 
             await session.commit()
             if deferred:
@@ -822,6 +860,7 @@ async def _run_tracked(run_id: uuid.UUID, user_id: Optional[int]) -> None:
     finally:
         keepalive.cancel()
         executing_runs.discard(run_id)
+        claimed_addon_runs.discard(run_id)
         if user_id is not None:
             remaining = inflight_by_user.get(user_id, 1) - 1
             if remaining > 0:
@@ -966,6 +1005,13 @@ async def main():
         await install.apply(get_repository_manager())
     except Exception:
         logger.exception("Could not read the install settings; using the environment only")
+
+    # Add-ons declare their jobs and event handlers when imported. A broken one
+    # is skipped with a log line and never stops the worker (core/addons.py).
+    try:
+        addons.load_for_worker()
+    except Exception:
+        logger.exception("Could not load add-ons; running without them")
 
     # Listen for announcements alongside the loop. This is the fast path only:
     # if it never connects, or dies and stays dead, the loop still polls and

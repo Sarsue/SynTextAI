@@ -19,7 +19,7 @@ Planned parts are being designed now and may change before they ship.
 | Add your own pages, routes or a home page section | Add-ons | Pages inside the app, a row in Settings |
 | Read a new file format | Change `api/ingestion` in your own copy | An add-on registers a reader |
 | Add a tool people run in a workspace | | A Tools menu add-ons fill |
-| Run long work (video, big files) | | Add-on jobs in the worker |
+| Run long work in the background | Add-on jobs in the worker | Heavy video work in its own container |
 | Use software the server does not have | Listed in the add-on's label; you install it | |
 
 If what you need would help every Syntext user, consider sending it to the
@@ -153,6 +153,8 @@ a new contract number, and your label says which one you built for.
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
+| `addon.job`, `addon.jobs` | Background work on the worker: declare a job, then `start`, `get` and `stop` it. |
+| `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
 | `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
 
 **Every helper checks permission itself, every time.** Pass it the `Context` and
@@ -202,6 +204,70 @@ async def summarise(workspace_id: int, file_id: int, ctx: addon.Context = addon.
 
 Syntext keeps this exact add-on in `api/tests/addon_fixtures/toolbox_demo`, and a
 test fails if it ever imports anything but the toolbox.
+
+### Long work in the background
+
+Anything that takes more than a few seconds runs as a job on the worker, the
+part of Syntext that reads uploads. The page starts it and gets an id back; the
+person watches it and can stop it.
+
+```python
+@addon.job("hello", "sort", needs=addon.UPLOAD, time_limit=600)
+async def sort(job: addon.Job, inputs: dict):
+    rows = await addon.documents.pages(job, inputs["file_id"])
+    out = []
+    for n, row in enumerate(rows, 1):
+        await job.progress(n, len(rows), f"Sorting sheet {n} of {len(rows)}")
+        out.append(await addon.models.ask(job, f"Categorise:\n{row['text']}"))
+    await addon.results.save_file(job, job.workspace_id, filename="sorted.csv",
+                                  data="\n".join(out).encode())
+
+@router.post("/workspaces/{workspace_id}/sort/{file_id}")
+async def start_sort(workspace_id: int, file_id: int, ctx: addon.Context = addon.signed_in):
+    return {"job_id": await addon.jobs.start(ctx, "hello", "sort", workspace_id, {"file_id": file_id})}
+```
+
+A page follows a job at `GET /api/v1/addon-jobs/<id>` and stops it with
+`POST /api/v1/addon-jobs/<id>/stop`. The person who started it also gets live
+`addon_job` updates. A job is a `Context` too, so it uses the same toolbox, with
+`job.workspace_id` and the `job.device` it was started from.
+
+What Syntext promises about every job:
+
+- **One person, one workspace,** fixed when it starts.
+- **Permission is checked when it runs,** and on every read and save. Remove
+  someone and their job stops at its next step.
+- **Progress** through `job.progress(done, total, message)`.
+- **Stop** takes effect at the next `progress` or `check_stopped()`. Anything the
+  job saved is removed.
+- **A time limit:** 10 minutes by default, 60 at most.
+- **No second copies.** What a job saves through `addon.results` is recorded. If
+  the job runs again, after a passing failure or a crashed worker, that output is
+  removed first.
+- **One retry,** only for a passing problem (the model or storage was down).
+  A refusal or a bug is never retried.
+- **Its own lane** on the worker, one add-on job at a time by default
+  (`ADDON_CONCURRENCY`). Uploads and answers never wait behind add-on jobs.
+- **At most five** waiting or running jobs per person.
+
+The worker shares memory with document reading. Text work fits well; heavy
+video work does not belong there.
+
+### Events
+
+```python
+@addon.on_document_ready("hello")
+async def offer(ctx: addon.Context, document: dict):
+    ...  # document: id, name, workspace_id, type
+
+@addon.on_document_deleted("hello")
+async def tidy(ctx: addon.Context, document: dict):
+    ...
+```
+
+An event runs as the person who added or deleted the document, with their
+permissions. It has 30 seconds; real work starts a job. A failing handler is
+logged and never breaks the upload or the delete.
 
 ### Works on every device
 
@@ -285,18 +351,14 @@ Approved 2026-12-11, and being built in steps. Version 1 is for trusted add-ons
 only.
 
 - **The label.** Done: see [The label](#the-label).
-- **The toolbox.** First half done: see [The toolbox](#the-toolbox). Background
-  jobs and events (such as a document finishing ingestion) come next, with the
-  worker.
+- **The toolbox.** Done: see [The toolbox](#the-toolbox).
 - **Tools, defined by JSON Schema.** A Tools menu in each workspace lists add-on
   tools. Each declares its inputs as JSON Schema (Syntext draws the form and
   checks every value on the server), the capability it needs, whether it writes,
   whether it runs as a job, what it produces, and whether it may be offered over
   MCP.
-- **Jobs with guarantees.** The worker loads add-ons too. A job has a fixed owner
-  and workspace, a permission check when it runs, visible progress,
-  cancellation, a time limit, a retry that replaces its own output instead of
-  copying it, limits per add-on, and cleanup when it fails.
+- **Jobs and events.** Done: see [Long work in the background](#long-work-in-the-background)
+  and [Events](#events).
 - **Pages and home sections,** through a documented frontend API.
 - **Readers.** An add-on registers a reader for a file extension.
 - **Outside software, declared.** An add-on lists software it needs and how to

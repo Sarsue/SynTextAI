@@ -858,10 +858,36 @@ now sends `X-Syntext-Device: kind=phone|tablet|desktop; installed=0|1; width=N`
 desktop). `addon.context.read_device` reads it, falling back to the user agent,
 and never raises. Sound capability comes with the speech features.
 
-Next: step 3, jobs in the worker (fixed owner and workspace, check at run time,
-progress, cancel, time limit, retries that replace their own output) and events;
-then the Tools menu; then expense pre-sort as the reference add-on, measured on a
-hand-labelled file.
+**Jobs and events** (step 3, 2026-12-12, `api/addon/jobs.py`). `@addon.job`
+declares; `addon.jobs.start` checks `needs` and enqueues an `agent_runs` row,
+run_type `addon_job`, priority 300, max_attempts 2. No new queue: the worker's
+claim, lease renewal and sweeper apply unchanged. The worker imports add-ons at
+start (`core.addons.load_for_worker`, label check, no `register`) and runs jobs
+through `run_job` in their own lane: `ADDON_CONCURRENCY` (1), its own room in
+`MAX_INFLIGHT`, and `fetch_pending_runs` will not claim an add-on run while the
+lane is full, because a claimed run waiting on the semaphore would still hold an
+in-flight slot an upload could use. Control and progress live in the run's
+`result` JSON, written with one atomic `||` merge so a stop from the app and
+progress from the worker never overwrite each other. Every attempt first removes
+the outputs the last attempt recorded (drafts and files saved through
+`addon.results` inside a job), which is what makes a retry, a reclaimed run after
+a dead worker, a stop and a timeout all leave one copy or none. Retry only on
+502/503/504 or a connection error; refusals (4xx), bugs and timeouts fail at
+once with a plain message. Five waiting or running jobs per person.
+`GET /api/v1/addon-jobs/{id}` and `POST .../stop` go through the toolbox (404
+outside the workspace; stop by the starter or someone with DELETE). Events:
+`on_document_ready` (worker, after an ingest reaches processed) and
+`on_document_deleted` (app, after the delete), as the person who did it, 30
+seconds each, failures logged and never fatal. `test_addon_jobs.py` covers each
+promise, including the worker's lane check. Run for real on a throwaway worker
+and database: the worker loaded the add-on, live progress steps 1 to 5, the draft
+saved, a second job stopped at step 3.
+
+Heavy video work (lecture clips, video translation) must not run in this
+worker: it shares about 4 GB with Docling. It gets its own container when built.
+
+Next: the Tools menu (step 4), then expense pre-sort as the reference add-on,
+measured on a hand-labelled file.
 
 ## Measure before believing
 

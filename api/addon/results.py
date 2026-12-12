@@ -33,6 +33,7 @@ async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: st
     )
     if not draft:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not save the draft")
+    await _record(ctx, "draft", int(draft["id"]))
     return int(draft["id"])
 
 
@@ -64,4 +65,13 @@ async def save_file(ctx: Context, workspace_id: int, *, filename: str, data: byt
     )
     if not file_id:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not store the file")
+    await _record(ctx, "file", file_id)
     return file_id
+
+
+async def _record(ctx: Context, kind: str, output_id: int) -> None:
+    # Inside a job, remember what it made, so a retry or a stop removes it
+    # instead of leaving a second copy (api/addon/jobs.py).
+    record = getattr(ctx, "record_output", None)
+    if record is not None:
+        await record(kind, output_id)

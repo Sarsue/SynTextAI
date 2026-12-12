@@ -54,6 +54,8 @@ EXEMPT = {
     # Local sign-in. register/login/reset run before there is a session to
     # scope by (they create one or act on an email); me/logout act on the
     # caller's own session alone. None of them reaches another tenant's data.
+    ("addon_jobs.py", "get_addon_job"): "the toolbox's jobs.get checks READ on the job's workspace (api/addon/jobs.py, test_addon_jobs.py)",
+    ("addon_jobs.py", "stop_addon_job"): "the toolbox's jobs.stop checks READ, then starter or DELETE (api/addon/jobs.py, test_addon_jobs.py)",
     ("auth.py", "register"): "creates an invited account; the invite names the tenant it joins",
     ("auth.py", "login"): "verifies a password; names no tenant",
     ("auth.py", "me"): "returns the caller's own identity",

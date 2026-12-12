@@ -98,14 +98,13 @@ def addons_dir() -> str:
     return os.getenv("SYNTEXT_ADDONS_DIR", DEFAULT_DIR)
 
 
-def load(app: Any) -> List[str]:
-    """Register every add-on package in the folder. Returns the names loaded."""
+def _import_all():
+    """Import every add-on with a good label. Yields (name, module, label)."""
     folder = addons_dir()
     if not os.path.isdir(folder):
-        return []
+        return
     if folder not in sys.path:
         sys.path.insert(0, folder)
-    loaded = []
     for name in sorted(os.listdir(folder)):
         if name.startswith((".", "_")) or not os.path.isfile(os.path.join(folder, name, "__init__.py")):
             continue
@@ -116,6 +115,17 @@ def load(app: Any) -> List[str]:
             continue
         try:
             module = importlib.import_module(name)
+        except Exception:
+            logger.exception("Add-on %s failed to load; skipped", name)
+            continue
+        yield name, module, label
+
+
+def load(app: Any) -> List[str]:
+    """Register every add-on package in the folder. Returns the names loaded."""
+    loaded = []
+    for name, module, label in _import_all():
+        try:
             module.register(app)
         except Exception:
             logger.exception("Add-on %s failed to load; skipped", name)
@@ -126,6 +136,20 @@ def load(app: Any) -> List[str]:
         loaded.append(name)
         _installed.append(label)
         logger.info("Add-on loaded: %s %s (contract %s)", name, label["version"], label["contract"])
+    return loaded
+
+
+def load_for_worker() -> List[str]:
+    """Import every add-on for the worker, so its jobs and event handlers exist.
+
+    The worker serves no web pages, so register(app) is not called; importing
+    is what declares jobs (@addon.job) and handlers. Same label check, same
+    rule that a broken add-on is skipped and never stops the worker.
+    """
+    loaded = []
+    for name, module, label in _import_all():
+        loaded.append(name)
+        logger.info("Add-on loaded in worker: %s %s (contract %s)", name, label["version"], label["contract"])
     return loaded
 
 

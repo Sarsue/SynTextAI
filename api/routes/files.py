@@ -756,6 +756,14 @@ async def delete_file(
         # usually that it was wrong.
         await query_cache.bump_document_version(workspace_id)
 
+        # Add-ons that kept something about this document tidy up now, as the
+        # person who deleted it (api/addon/jobs.py). Never fails the delete.
+        try:
+            from ..addon.jobs import document_deleted
+            await document_deleted(store, user_id=user_id, record=file_to_delete)
+        except Exception:
+            logger.exception(f"Add-on document-deleted handlers failed for file {file_id}")
+
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     except HTTPException:

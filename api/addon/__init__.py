@@ -22,6 +22,10 @@ What it offers:
     addon.results                 save a draft or a file into a workspace
     addon.settings                the add-on's own settings, per install or workspace
     addon.database                the add-on's own tables, named addon_<name>_...
+    addon.job(...)                declare a background job; addon.jobs.start/get/stop
+    addon.Job                     the Context a job runs with: progress(), check_stopped()
+    addon.on_document_ready(...)  run when a document finishes reading
+    addon.on_document_deleted(...) run when a document is deleted
     addon.READ, UPLOAD, DELETE, EDIT_WORKSPACE    what a person may do
 
 The rule that makes it safe for a company's data: every helper checks
@@ -33,7 +37,7 @@ What it does not do: contain an add-on. An add-on is trusted code with the
 app's full reach (core/addons.py). The toolbox makes add-ons steady to write
 and keeps them working across releases; it is not a sandbox.
 
-Background jobs and events come with step 3, because they need the worker.
+Background jobs and events: step 3, 2026-12-12 (api/addon/jobs.py).
 """
 from api.addon.context import (
     DELETE,
@@ -46,7 +50,8 @@ from api.addon.context import (
     signed_in,
     static,
 )
-from api.addon import database, documents, models, results, search, settings
+from api.addon import database, documents, jobs, models, results, search, settings
+from api.addon.jobs import Job, Stopped, job, on_document_deleted, on_document_ready
 
 CONTRACT = 1
 
@@ -54,13 +59,19 @@ __all__ = [
     "CONTRACT",
     "Context",
     "Device",
+    "Job",
+    "Stopped",
     "DELETE",
     "EDIT_WORKSPACE",
     "READ",
     "UPLOAD",
     "database",
     "documents",
+    "job",
+    "jobs",
     "models",
+    "on_document_deleted",
+    "on_document_ready",
     "results",
     "router",
     "search",
