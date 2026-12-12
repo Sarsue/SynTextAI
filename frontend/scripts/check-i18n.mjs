@@ -10,7 +10,7 @@
  *   node scripts/check-i18n.mjs          check, exit 1 on any gap
  *   node scripts/check-i18n.mjs --keys   print the source strings as JSON
  *
- * Home.tsx is skipped: the marketing page is English and not wrapped.
+ * The homepage is checked too since 2026-12-12, when it got a language picker.
  * Entries no longer used in the source are reported but do not fail.
  */
 import { readFileSync, readdirSync, statSync } from 'fs';
@@ -19,13 +19,12 @@ import { fileURLToPath } from 'url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const localeDir = join(root, 'i18n', 'locales');
-const SKIP = new Set(['Home.tsx']);
 
 function walk(dir, out = []) {
     for (const name of readdirSync(dir)) {
         const p = join(dir, name);
         if (statSync(p).isDirectory()) walk(p, out);
-        else if (/\.(tsx?|jsx?)$/.test(name) && !SKIP.has(name)) out.push(p);
+        else if (/\.(tsx?|jsx?)$/.test(name)) out.push(p);
     }
     return out;
 }

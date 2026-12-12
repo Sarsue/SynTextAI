@@ -53,7 +53,7 @@ from api.addon.context import (
     signed_in,
     static,
 )
-from api.addon import conversations, database, documents, jobs, models, results, search, settings, tools
+from api.addon import answers, conversations, database, documents, jobs, models, results, search, settings, tools
 from api.addon.jobs import Job, Stopped, job, on_document_deleted, on_document_ready
 from api.addon.tools import tool
 
@@ -69,6 +69,7 @@ __all__ = [
     "EDIT_WORKSPACE",
     "READ",
     "UPLOAD",
+    "answers",
     "conversations",
     "database",
     "documents",

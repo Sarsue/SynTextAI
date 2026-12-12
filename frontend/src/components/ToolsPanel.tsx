@@ -6,21 +6,26 @@
  * tool's JSON Schema, press Run, and watch it. The server checks every value
  * again; the form's own checks are only there to answer faster.
  *
- * With no tools installed, and no runs to show, the panel renders nothing, so a
- * free install looks exactly as it did. On a phone it sits in the Knowledge tab,
- * because it lives in the left column. Live progress arrives on the same socket
- * as upload progress (UserContext, 'addon_job'); the list also reloads on focus.
+ * Step 7 (Osas, 2026-12-12, "layout A"): everything is a tool. Chat, Find and
+ * Write are in this list with the rest; they have their own screens in ChatApp.
+ * Every other tool's form and results are drawn in the main area (`stage`, through
+ * a portal, so the tool keeps its state while its name stays in this list). On a
+ * phone the list is in the Knowledge tab and picking a tool opens the main tab.
+ * Live progress arrives on the same socket as upload progress (UserContext,
+ * 'addon_job'); the list also reloads on focus.
  *
  * Step 6 (2026-12-12): behaviour people tune without code. A tool's saved
  * settings are drawn from its settings schema, in the same way as its form, and
  * a filled-in form can be saved as a named recipe and picked again next time.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wrench, Square, FileText, Loader2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Wrench, Square, FileText, Loader2, MessageSquare, Search, PenLine } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useT } from '../i18n';
 import { useUserContext } from '../UserContext';
 import { SchemaInput, SchemaField, SchemaDoc, SchemaValues, cleanValues } from './SchemaFields';
+import TextResult, { TextAnswer } from './TextResult';
 import './DraftsPanel.css';
 import './ToolsPanel.css';
 
@@ -36,7 +41,7 @@ interface Tool {
     description: string;
     form: { properties: Record<string, Field>; required?: string[] };
     settings: { properties: Record<string, Field> } | null;
-    produces: 'draft' | 'file' | 'nothing';
+    produces: 'draft' | 'file' | 'text' | 'nothing';
     translations: Record<string, Words>;
 }
 
@@ -48,6 +53,7 @@ interface Run {
     stopping: boolean;
     progress: { done: number; total: number | null; message: string } | null;
     outputs: { kind: 'draft' | 'file'; id: number }[];
+    text: TextAnswer | null;
     error: string | null;
     started_by_name: string | null;
     mine: boolean;
@@ -67,16 +73,26 @@ interface ToolsPanelProps {
     onOpenFile: (fileId: number) => void;
     /** A run finished and made something: reload that list. */
     onResults: (kinds: ('draft' | 'file')[]) => void;
+    /** The open tool: 'chat', 'find', 'write' or '<addon>.<name>'. */
+    active: string;
+    onActivate: (key: string, title: string) => void;
+    /** Writing a document needs the same permission as an upload. */
+    canWrite: boolean;
+    /** Where the open tool's form and results are drawn. */
+    stage: HTMLElement | null;
 }
+
+const keyOf = (tool: { addon: string; name: string }) => `${tool.addon}.${tool.name}`;
 
 const FINAL = new Set(['done', 'failed', 'stopped']);
 
-const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpenFile, onResults }) => {
+const ToolsPanel: React.FC<ToolsPanelProps> = ({
+    workspaceId, onOpenDraft, onOpenFile, onResults, active, onActivate, canWrite, stage,
+}) => {
     const { user } = useUserContext();
     const { t, language } = useT();
     const [tools, setTools] = useState<Tool[]>([]);
     const [runs, setRuns] = useState<Run[]>([]);
-    const [open, setOpen] = useState(false);
     const [picked, setPicked] = useState<Tool | null>(null);
     const [values, setValues] = useState<Record<string, unknown>>({});
     const [docs, setDocs] = useState<Doc[]>([]);
@@ -111,6 +127,15 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpe
     }, [user, workspaceId]);
 
     useEffect(() => { setPicked(null); load(); }, [load]);
+
+    // The open tool follows `active`. One this workspace does not offer gives way to Chat.
+    useEffect(() => {
+        if (['chat', 'find', 'write'].includes(active)) { setPicked(null); return; }
+        const tool = tools.find(x => keyOf(x) === active);
+        if (!tool) { if (tools.length) onActivate('chat', t('Chat')); return; }
+        if (!picked || keyOf(picked) !== active) void choose(tool);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [active, tools]);
 
     useEffect(() => {
         const onFocus = () => { if (!document.hidden) load(); };
@@ -260,7 +285,6 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpe
                 setProblem(typeof body.detail === 'string' ? body.detail : t('Could not start the tool.'));
                 return;
             }
-            setPicked(null);
             await load();
         } catch {
             setProblem(t('Could not start the tool.'));
@@ -275,9 +299,13 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpe
         await load();
     };
 
-    if (tools.length === 0 && runs.length === 0) return null;
-
-    const toolFor = (run: Run) => tools.find(x => x.addon === run.addon && x.name === run.job);
+    const live = (key: string) => runs.some(r => `${r.addon}.${r.job}` === key && !FINAL.has(r.status));
+    const openRuns = runs.filter(r => `${r.addon}.${r.job}` === active);
+    const ownScreens = [
+        { key: 'chat', title: t('Chat'), icon: MessageSquare },
+        { key: 'find', title: t('Find'), icon: Search },
+        ...(canWrite ? [{ key: 'write', title: t('Write'), icon: PenLine }] : []),
+    ];
     const statusWord: Record<Run['status'], string> = {
         waiting: t('Waiting'), running: t('Running'), done: t('Done'), failed: t('Failed'), stopped: t('Stopped'),
     };
@@ -290,114 +318,113 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpe
     );
 
     return (
-        <div className="drafts-panel tools-panel">
-            <button type="button" className="drafts-panel-header" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-                <Wrench className="size-4" />
-                <span>{t('Tools')}</span>
-                {runs.some(r => !FINAL.has(r.status)) && <Loader2 className="size-3.5 tools-spin" aria-label={t('Running')} />}
-            </button>
+        <nav className="tools-panel" aria-label={t('Tools')}>
+            <h4 className="tools-heading">{t('Tools')}</h4>
+            <ul className="drafts-list tools-list">
+                {ownScreens.map(({ key, title, icon: Icon }) => (
+                    <li key={key}>
+                        <button type="button" aria-current={active === key} onClick={() => onActivate(key, title)}>
+                            <Icon className="size-3.5" />
+                            <span className="drafts-list-title">{title}</span>
+                        </button>
+                    </li>
+                ))}
+                {tools.map(tool => (
+                    <li key={keyOf(tool)}>
+                        <button type="button" aria-current={active === keyOf(tool)} onClick={() => onActivate(keyOf(tool), titleOf(tool))}>
+                            <Wrench className="size-3.5" />
+                            <span className="drafts-list-title">{titleOf(tool)}</span>
+                            {live(keyOf(tool)) && <Loader2 className="size-3.5 tools-spin" aria-label={t('Running')} />}
+                        </button>
+                    </li>
+                ))}
+            </ul>
 
-            {open && (
-                <div className="drafts-panel-body">
-                    {picked ? (
-                        <form className="tools-form" onSubmit={e => { e.preventDefault(); run(); }}>
-                            <h4>{titleOf(picked)}</h4>
-                            {(words(picked).description || picked.description) &&
-                                <p className="tools-note">{words(picked).description || picked.description}</p>}
-                            {recipes.length > 0 && (
-                                <div className="tools-field tools-recipes">
-                                    <label htmlFor="tool-recipe">{t('Start from a recipe')}</label>
-                                    <div className="tools-recipe-row">
-                                        <select id="tool-recipe" value={recipeId} onChange={e => useRecipe(e.target.value)}>
-                                            <option value="">{t('None')}</option>
-                                            {recipes.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
-                                        </select>
-                                        {canEdit && recipeId && (
-                                            <button type="button" className="tools-link" onClick={deleteRecipe}>{t('Delete')}</button>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-                            {Object.entries(picked.form.properties).map(([key, f]) => (
-                                <div key={key} className={`tools-field${f.type === 'boolean' ? ' tools-field--check' : ''}`}>
-                                    <label htmlFor={`tool-field-${key}`}>{fieldTitle(picked, key)}</label>
-                                    {input(key, f)}
-                                    {(words(picked).fields?.[key]?.description || f.description) &&
-                                        <p className="tools-note">{words(picked).fields?.[key]?.description || f.description}</p>}
-                                </div>
-                            ))}
-                            {problem && <p className="tools-problem" role="alert">{problem}</p>}
-                            <div className="tools-actions">
-                                <button type="submit" className="tools-run" disabled={starting}>{t('Run')}</button>
-                                <button type="button" className="tools-cancel" onClick={() => setPicked(null)}>{t('Cancel')}</button>
-                            </div>
-                            {canEdit && (naming === null ? (
-                                <button type="button" className="tools-link" onClick={() => setNaming(recipes.find(r => r.id === recipeId)?.title || '')}>
-                                    {t('Save as a recipe')}
-                                </button>
-                            ) : (
-                                <div className="tools-field">
-                                    <label htmlFor="tool-recipe-name">{t('Recipe name')}</label>
-                                    <div className="tools-recipe-row">
-                                        <input id="tool-recipe-name" type="text" maxLength={80} value={naming}
-                                            placeholder={t('Monthly card statement for my accountant')}
-                                            onChange={e => setNaming(e.target.value)} />
-                                        <button type="button" className="tools-link" onClick={saveRecipe}>{t('Save')}</button>
-                                        <button type="button" className="tools-link" onClick={() => setNaming(null)}>{t('Cancel')}</button>
-                                    </div>
-                                    <p className="tools-note">{t('Saved without its documents, so you can pick a new file next time.')}</p>
-                                </div>
-                            ))}
-                            {picked.settings && Object.keys(picked.settings.properties).length > 0 && (
-                                <div className="tools-settings">
-                                    <button type="button" className="tools-link" aria-expanded={showSettings}
-                                        onClick={() => { setShowSettings(v => !v); setSettingsNote(null); }}>
-                                        {t('Settings for this workspace')}
-                                    </button>
-                                    {showSettings && (
-                                        <div className="tools-settings-body">
-                                            {!canEdit && <p className="tools-note">{t('Only people who can edit this workspace can change these.')}</p>}
-                                            {Object.entries(picked.settings.properties).map(([key, f]) => (
-                                                <div key={key} className={`tools-field${f.type === 'boolean' ? ' tools-field--check' : ''}`}>
-                                                    <label htmlFor={`tool-setting-${key}`}>{words(picked).fields?.[key]?.title || f.title || key}</label>
-                                                    {input(key, f, settings, setSettings, !canEdit, 'tool-setting')}
-                                                    {(words(picked).fields?.[key]?.description || f.description) &&
-                                                        <p className="tools-note">{words(picked).fields?.[key]?.description || f.description}</p>}
-                                                </div>
-                                            ))}
-                                            {canEdit && (
-                                                <button type="button" className="tools-link" onClick={saveSettings}>
-                                                    {t('Save settings')}
-                                                </button>
-                                            )}
-                                            {settingsNote && <p className="tools-note" role="status">{settingsNote}</p>}
-                                        </div>
+            {picked && stage && createPortal(
+                <div className="tools-stage">
+                    <form className="tools-form" onSubmit={e => { e.preventDefault(); run(); }}>
+                        <h2>{titleOf(picked)}</h2>
+                        {(words(picked).description || picked.description) &&
+                            <p className="tools-note">{words(picked).description || picked.description}</p>}
+                        {recipes.length > 0 && (
+                            <div className="tools-field tools-recipes">
+                                <label htmlFor="tool-recipe">{t('Start from a recipe')}</label>
+                                <div className="tools-recipe-row">
+                                    <select id="tool-recipe" value={recipeId} onChange={e => useRecipe(e.target.value)}>
+                                        <option value="">{t('None')}</option>
+                                        {recipes.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+                                    </select>
+                                    {canEdit && recipeId && (
+                                        <button type="button" className="tools-link" onClick={deleteRecipe}>{t('Delete')}</button>
                                     )}
                                 </div>
-                            )}
-                        </form>
-                    ) : (
-                        <ul className="drafts-list tools-list">
-                            {tools.map(tool => (
-                                <li key={`${tool.addon}.${tool.name}`}>
-                                    <button type="button" onClick={() => choose(tool)}>
-                                        <Wrench className="size-3.5" />
-                                        <span className="drafts-list-title">{titleOf(tool)}</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-
-                    {runs.length > 0 && (
+                            </div>
+                        )}
+                        {Object.entries(picked.form.properties).map(([key, f]) => (
+                            <div key={key} className={`tools-field${f.type === 'boolean' ? ' tools-field--check' : ''}`}>
+                                <label htmlFor={`tool-field-${key}`}>{fieldTitle(picked, key)}</label>
+                                {input(key, f)}
+                                {(words(picked).fields?.[key]?.description || f.description) &&
+                                    <p className="tools-note">{words(picked).fields?.[key]?.description || f.description}</p>}
+                            </div>
+                        ))}
+                        {problem && <p className="tools-problem" role="alert">{problem}</p>}
+                        <div className="tools-actions">
+                            <button type="submit" className="tools-run" disabled={starting}>{t('Run')}</button>
+                        </div>
+                        {canEdit && (naming === null ? (
+                            <button type="button" className="tools-link" onClick={() => setNaming(recipes.find(r => r.id === recipeId)?.title || '')}>
+                                {t('Save as a recipe')}
+                            </button>
+                        ) : (
+                            <div className="tools-field">
+                                <label htmlFor="tool-recipe-name">{t('Recipe name')}</label>
+                                <div className="tools-recipe-row">
+                                    <input id="tool-recipe-name" type="text" maxLength={80} value={naming}
+                                        placeholder={t('Monthly card statement for my accountant')}
+                                        onChange={e => setNaming(e.target.value)} />
+                                    <button type="button" className="tools-link" onClick={saveRecipe}>{t('Save')}</button>
+                                    <button type="button" className="tools-link" onClick={() => setNaming(null)}>{t('Cancel')}</button>
+                                </div>
+                                <p className="tools-note">{t('Saved without its documents, so you can pick a new file next time.')}</p>
+                            </div>
+                        ))}
+                        {picked.settings && Object.keys(picked.settings.properties).length > 0 && (
+                            <div className="tools-settings">
+                                <button type="button" className="tools-link" aria-expanded={showSettings}
+                                    onClick={() => { setShowSettings(v => !v); setSettingsNote(null); }}>
+                                    {t('Settings for this workspace')}
+                                </button>
+                                {showSettings && (
+                                    <div className="tools-settings-body">
+                                        {!canEdit && <p className="tools-note">{t('Only people who can edit this workspace can change these.')}</p>}
+                                        {Object.entries(picked.settings.properties).map(([key, f]) => (
+                                            <div key={key} className={`tools-field${f.type === 'boolean' ? ' tools-field--check' : ''}`}>
+                                                <label htmlFor={`tool-setting-${key}`}>{words(picked).fields?.[key]?.title || f.title || key}</label>
+                                                {input(key, f, settings, setSettings, !canEdit, 'tool-setting')}
+                                                {(words(picked).fields?.[key]?.description || f.description) &&
+                                                    <p className="tools-note">{words(picked).fields?.[key]?.description || f.description}</p>}
+                                            </div>
+                                        ))}
+                                        {canEdit && (
+                                            <button type="button" className="tools-link" onClick={saveSettings}>
+                                                {t('Save settings')}
+                                            </button>
+                                        )}
+                                        {settingsNote && <p className="tools-note" role="status">{settingsNote}</p>}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </form>
+                    {openRuns.length > 0 && (
                         <ul className="tools-runs" aria-label={t('Recent runs')}>
-                            {runs.map(r => {
-                                const tool = toolFor(r);
+                            {openRuns.map((r, i) => {
                                 const live = !FINAL.has(r.status);
                                 return (
                                     <li key={r.id} className={`tools-run-row is-${r.status}`}>
                                         <div className="tools-run-head">
-                                            <span className="tools-run-title">{tool ? titleOf(tool) : r.job}</span>
+                                            <span className="tools-run-title">{r.text?.title || titleOf(picked)}</span>
                                             <span className="tools-run-status">
                                                 {r.stopping && live ? t('Stopping') : statusWord[r.status]}
                                             </span>
@@ -409,6 +436,12 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpe
                                         {r.status === 'failed' && r.error && <p className="tools-problem">{r.error}</p>}
                                         {!r.mine && r.started_by_name && (
                                             <p className="tools-note">{t('Run by {name}', { name: r.started_by_name })}</p>
+                                        )}
+                                        {r.text && (
+                                            <details open={i === 0}>
+                                                <summary className="tools-note">{t('Result')}</summary>
+                                                <TextResult answer={r.text} />
+                                            </details>
                                         )}
                                         <div className="tools-run-actions">
                                             {r.outputs.map(o => (
@@ -429,9 +462,8 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ workspaceId, onOpenDraft, onOpe
                             })}
                         </ul>
                     )}
-                </div>
-            )}
-        </div>
+                </div>, stage)}
+        </nav>
     );
 };
 

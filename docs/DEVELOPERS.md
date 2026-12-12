@@ -18,7 +18,7 @@ Planned parts are being designed now and may change before they ship.
 | Call Syntext from your own software or AI assistant | API keys and the MCP connection | Add-on tools on the MCP connection |
 | Add your own pages, routes or a home page section | Add-ons | Pages inside the app, a row in Settings |
 | Read a new file format | Change `api/ingestion` in your own copy | An add-on registers a reader |
-| Add a tool people run in a workspace | The Tools menu: a form drawn from JSON Schema | Your own page for complex tools |
+| Add a tool people run in a workspace | The Tools list: a form drawn from JSON Schema | Your own page for complex tools |
 | Run long work in the background | Add-on jobs in the worker | Heavy video work in its own container |
 | Use software the server does not have | Listed in the add-on's label; you install it | |
 
@@ -149,12 +149,13 @@ a new contract number, and your label says which one you built for.
 | `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds), `original` (the file as uploaded) and `table` (a spreadsheet's sheets as headers and rows). |
 | `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
 | `addon.models.ask` | Ask the install's own AI model, the same one its answers use. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. |
+| `addon.answers.ask` | Ask the documents a question the way Chat does: the answer and its sources. |
 | `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. A chat from another workspace reads as empty. |
-| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched; with the `request` and the `sources` it was written from) and `save_file` (read and searched like an upload). `save_table` writes sheets to a new .xlsx. All count against the plan's document limit. |
+| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched; with the `request` and the `sources` it was written from) and `save_file` (read and searched like an upload). `save_table` writes sheets to a new .xlsx. `save_text` shows text in the app and saves no document. The others count against the plan's document limit. |
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
-| `addon.tool` | A tool in the workspace's Tools menu: a job with a title and a form. |
+| `addon.tool` | A tool in the workspace's Tools list: a job with a title and a form. |
 | `addon.job`, `addon.jobs` | Background work on the worker: declare a job, then `start`, `get` and `stop` it. |
 | `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
 | `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
@@ -257,11 +258,21 @@ video work does not belong there.
 
 ### A tool in the Tools menu
 
-**Syntext's own Write is built this way.** `api/builtin/write.py` is the Write
-button in the composer, as a tool, using nothing but the toolbox. It is the best
-example to copy: search, an optional conversation, a long model answer, a draft
+Tools are listed in the Knowledge Base column: Chat, Find, Write, Summarize,
+Tidy, then any an add-on brings. The one you pick opens in the main area.
+
+A tool has three parts: the work (your Python), the form and the result. Most
+tools let Syntext draw the form and the result. If yours needs more, such as a
+timeline for cutting clips, give it its own page with `addon.router` and
+`addon.static` and start the same job from there.
+
+**Syntext's own Write is built this way.** `api/builtin/write.py` uses nothing
+but the toolbox. It is the best example to copy: search, an optional conversation, a long model answer, a draft
 with its sources, progress and a plain refusal when the documents do not cover
 the request. A test fails if it ever imports anything else from Syntext.
+
+`api/builtin/summarize.py` is the shortest example, and the one to copy for a
+tool that answers on the screen and asks no AI model.
 
 `api/builtin/tidy.py`, Tidy a spreadsheet, is the example for a tool in the
 menu that reads a spreadsheet and saves a new one: a document field, optional
@@ -299,6 +310,7 @@ The form is JSON Schema, limited to what a form needs:
 | A number | `{"type": "number"}` or `"integer"`, with `minimum`, `maximum` |
 | Yes or no | `{"type": "boolean"}` |
 | A document in this workspace | `{"type": "integer", "format": "document", "accept": [".xlsx"]}` |
+| A list of text, one per line | `{"type": "array", "items": {"type": "string"}, "maxItems": 50}` |
 
 Anything else is refused when the add-on loads, with the reason in the log, so
 a form never breaks in front of someone.
@@ -306,7 +318,19 @@ a form never breaks in front of someone.
 - **Who sees it:** people allowed `needs` in that workspace. Staff who can only
   read never see a tool that writes.
 - **Its own place:** `listed=False` keeps a tool out of the menu when your own
-  page starts it, as the composer starts Write. Its runs stay out of the menu too.
+  page starts it, as Write's own box starts Write. Its runs stay out of the list
+  too.
+- **An answer on the screen:** declare `produces="text"` and call
+  `addon.results.save_text` with `text` (Markdown), `passages` (quoted sentences,
+  each with its file and page) or `tables` (a look at some rows). Syntext draws
+  it with links to the pages. `private=True` shows it only to the person who ran
+  it.
+- **No AI model:** `uses_model=False` promises the tool never asks one, so it
+  costs nothing to run. `addon.models` and `addon.answers` refuse if it tries.
+- **Settings:** `settings=` takes a second form, without documents. People who
+  manage the workspace fill it in once, and each run reads it as `job.settings`.
+- **Recipes:** anyone can save a filled-in form under a name and run it again on
+  another document. You write nothing for this.
 - **Where:** `devices=("desktop",)` hides a tool on phones and tablets. The
   default is every device.
 - **Checked again on the server:** every value against the schema, and a picked

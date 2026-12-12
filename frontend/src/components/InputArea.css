@@ -16,20 +16,25 @@
     gap: 8px;
 }
 
-/* The pasted-link field (InputArea addLink), above the controls. */
-.link-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-}
-
-#file-upload {
-    display: none;
-}
-
-/* Input Area */
+/* Add a file or paste a link. One row when there is room, two in the column. */
 .input-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    border: 1px dashed var(--border-color, #e8e8e8);
+    border-radius: 10px;
+    background-color: var(--background-color);
+    color: var(--text-color);
+    transition: border-color 0.15s ease;
+}
+.input-area.is-over { border-color: var(--text-color, #111); border-style: solid; }
+.input-attach { flex: 1 1 120px; }
+.link-row { display: flex; flex: 4 1 220px; gap: 8px; min-width: 0; }
+.link-row input { min-width: 0; flex: 1; }
+
+/* The box you type a question, a search or a request in. */
+.question-box {
     display: flex;
     flex-direction: column;
     background-color: var(--background-color);
@@ -37,16 +42,8 @@
     padding: clamp(12px, 2vw, 16px);
     border-radius: clamp(6px, 1vw, 8px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    justify-content: space-between;
-    position: relative;
-    transition: background-color 0.3s ease, color 0.3s ease;
 }
-
-/* Dark mode specific styling */
-.dark-mode .input-area {
-    background-color: var(--background-color);
-    color: var(--text-color);
-}
+.question-box .input-controls { justify-content: flex-end; }
 
 /* Text input layout only -- border/padding/focus ring come from shadcn's
    Textarea itself, see InputArea.tsx.
@@ -101,111 +98,6 @@
     }
 }
 
-/* Attached files */
-.attached-files {
-    display: flex;
-    flex-wrap: wrap;
-    margin-top: clamp(6px, 1vw, 8px);
-}
-
-.attached-file {
-    display: flex;
-    align-items: center;
-    background-color: var(--background-color);
-    padding: clamp(4px, 1vw, 6px);
-    border-radius: clamp(4px, 1vw, 6px);
-    margin-right: clamp(6px, 1vw, 8px);
-    margin-bottom: clamp(6px, 1vw, 8px);
-    font-size: clamp(12px, 2vw, 14px);
-}
-
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .input-area {
-        padding: clamp(10px, 2vw, 14px);
-    }
-
-    .attached-file {
-        font-size: clamp(11px, 2vw, 13px);
-    }
-}
-
-@media (max-width: 480px) {
-    .input-area {
-        padding: clamp(8px, 3vw, 12px);
-    }
-
-    .attached-file {
-        font-size: clamp(10px, 3vw, 12px);
-    }
-}
-/* Ask or Find.
- *
- * A segmented control rather than a dropdown or an icon: two options, both
- * worth naming, and the choice changes what the button below does. Sits above
- * the box so the placeholder and the button read as its consequence.
- */
-.composer-modes {
-    display: inline-flex;
-    align-self: flex-start;
-    gap: 2px;
-    padding: 2px;
-    margin-bottom: 8px;
-    border: 1px solid var(--border-color, #e8e8e8);
-    border-radius: 999px;
-    background-color: var(--card-bg, #f8f8f8);
-}
-
-.composer-mode {
-    border: none;
-    background: transparent;
-    color: var(--secondary-color, #777);
-    font: inherit;
-    font-size: 0.82rem;
-    line-height: 1;
-    padding: 6px 14px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.composer-mode:hover {
-    color: var(--text-color, #111);
-}
-
-.composer-mode.is-active {
-    background-color: var(--button-bg, #111);
-    color: var(--button-text-color, #fff);
-}
-
-.composer-mode:focus-visible {
-    outline: 2px solid var(--text-color, #111);
-    outline-offset: 2px;
-}
-
-/* Import from Drive, beside the paperclip. Styled to match it rather than to
- * stand out: they are two ways to do one thing, not a primary and a secondary
- * action. */
-.composer-drive-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius, 8px);
-    background: transparent;
-    color: var(--text-color, #111);
-    cursor: pointer;
-    transition: background-color 0.15s ease, opacity 0.15s ease;
-}
-
-.composer-drive-button:hover:not(:disabled) { background-color: var(--card-bg, #f2f2f2); }
-.composer-drive-button:disabled { opacity: 0.45; cursor: default; }
-.composer-drive-button:focus-visible { outline: 2px solid var(--text-color, #111); outline-offset: 2px; }
-
 /* Write mode: what the document will be written from, said under the box it is
    described in rather than in a panel somewhere else. */
 .composer-write-note {
@@ -232,3 +124,4 @@
 /* Write's step and Stop, beside the button, while a document is being written. */
 .composer-write-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; margin-right: 8px; min-width: 0; }
 .composer-write-step { font-size: 12px; color: var(--text-muted, #666); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dark-mode .input-area input::placeholder, .dark-mode .question-box textarea::placeholder { color: #c4c4c4; opacity: 1; }

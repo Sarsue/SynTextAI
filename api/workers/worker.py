@@ -1028,6 +1028,12 @@ async def main():
             "REDIS_URL is not set, so work is found by polling every %ss", POLL_INTERVAL
         )
 
+    # The homepage demo, when an admin has turned it on. It reads in a process
+    # of its own and gives way to every upload (api/demo.py).
+    from api import demo
+    demo_task = asyncio.create_task(demo.serve(
+        get_repository_manager(), lambda: ingest_semaphore._value < INGEST_CONCURRENCY, shutdown_event))
+
     # Start the worker loop
     try:
         await worker_loop()
@@ -1042,6 +1048,9 @@ async def main():
             await listener
         except asyncio.CancelledError:
             pass
+
+        shutdown_event.set()
+        await asyncio.gather(demo_task, return_exceptions=True)
 
         # Wait for remaining tasks to complete on shutdown
         if running_tasks:

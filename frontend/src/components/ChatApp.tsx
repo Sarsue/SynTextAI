@@ -5,7 +5,8 @@ import { parseServerTime } from '../utils/serverTime';
 
 import { useNavigate, useLocation } from 'react-router-dom';
 import ConversationView from './ConversationView';
-import InputArea, { ComposerMode } from './InputArea';
+import InputArea from './InputArea';
+import QuestionBox, { WordTool } from './QuestionBox';
 import SearchResults, { SearchHit } from './SearchResults';
 import HistoryView from './HistoryView';
 import { Message, History, MessageFeedback } from '../components/types';
@@ -128,10 +129,16 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     const [activeTab, setActiveTab] = useState("chat"); 
     const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
     const [isSending, setIsSending] = useState(false);
-    // Ask or Find. Two different products sharing one box: an answer, or the
-    // page it is on. Held here rather than in InputArea because the results
-    // replace the conversation, so the main panel has to know too.
-    const [composerMode, setComposerMode] = useState<ComposerMode>('ask');
+    // The open tool (ToolsPanel.tsx). Chat is open when you sign in, so asking
+    // stays one step. Chat, Find and Write are drawn here; any other tool draws
+    // its form and results into the stage.
+    const [tool, setTool] = useState<{ key: string; title: string }>({ key: 'chat', title: '' });
+    const [stage, setStage] = useState<HTMLDivElement | null>(null);
+    const openTool = useCallback((key: string, title = '') => {
+        setOpenDraftId(null);
+        setTool({ key, title });
+        setActiveTab('chat');
+    }, []);
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<SearchHit[]>([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -695,32 +702,40 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         }
     };
 
-    const handleSend = async (message: string, files: File[]) => {
-        if (composerMode === 'find') {
+    const addLink = async (url: string): Promise<boolean> => {
+        try {
+            const where = currentWorkspaceId != null ? `?workspace_id=${encodeURIComponent(currentWorkspaceId)}` : '';
+            const res = await apiFetch(`api/v1/files/link${where}`, { method: 'POST', body: JSON.stringify({ url }) });
+            const body = await res.json().catch(() => null);
+            if (!res.ok) {
+                addToast(typeof body?.detail === 'string' ? t(body.detail) : t('Could not add the link.'), 'error');
+                return false;
+            }
+            addToast(t('Added {name}.', { name: body?.files?.[0]?.file_name ?? url }), 'success');
+            // Scoped to this workspace, or the list showed every workspace's documents.
+            await loadUserFiles(1, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
+            return true;
+        } catch {
+            addToast(t('Could not add the link.'), 'error');
+            return false;
+        }
+    };
+
+    const handleSend = async (message: string) => {
+        if (tool.key === 'find') {
             await handleSearch(message);
             return;
         }
-        if (composerMode === 'write') {
+        if (tool.key === 'write') {
             await handleWriteDocument(message);
             return;
         }
+        setOpenDraftId(null);
         try {
             setIsSending(true);
-            
-            capture(AnalyticsEvents.CHAT_MESSAGE_SENT, createEventProperties({
-                message_length: message.length,
-                has_attachments: files.length > 0,
-                file_count: files.length,
-                file_types: files.map(file => file.type),
-            }));
 
-            if (files.length > 0) {
-                void uploadFiles(files);
-                if (!message.trim()) {
-                    setIsSending(false); // Re-enable input if only uploading files
-                    return;
-                }
-            }
+            capture(AnalyticsEvents.CHAT_MESSAGE_SENT, createEventProperties({ message_length: message.length }));
+
             // Track message sending
             const messageStartTime = Date.now();
             try {
@@ -1094,7 +1109,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="mobile-tabs">
                     <TabsList className="w-full">
                         <TabsTrigger value="knowledge">{t('Knowledge')}</TabsTrigger>
-                        <TabsTrigger value="chat">{t('Chat')}</TabsTrigger>
+                        <TabsTrigger value="chat">{tool.title || t('Chat')}</TabsTrigger>
                         <TabsTrigger value="history">{t('History')}</TabsTrigger>
                     </TabsList>
                 </Tabs>
@@ -1109,20 +1124,33 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                         onFileClick={handleFileClick}
                         darkMode={darkMode}
                         onWorkspaceChange={setCurrentWorkspaceId}
-                    />
+                    >
+                        {/* Managing documents is an organization permission. Not
+                            allowed while the context loads: an owner sees the
+                            box a moment late, and nobody else is offered an
+                            action the server will refuse. */}
+                        {orgContext?.can_manage_documents && (
+                            <InputArea onFiles={files => void uploadFiles(files)} onLink={addLink}
+                                disabled={typeof currentWorkspaceId !== 'number'} />
+                        )}
+                        <ToolsPanel
+                            workspaceId={currentWorkspaceId}
+                            active={tool.key}
+                            onActivate={openTool}
+                            canWrite={orgContext?.can_manage_documents ?? false}
+                            stage={stage}
+                            onOpenDraft={(id) => { setOpenDraftId(id); setActiveTab('chat'); }}
+                            onOpenFile={openToolFile}
+                            onResults={onToolResults}
+                        />
+                    </KnowledgeBaseComponent>
                     <DraftsPanel
                         workspaceId={currentWorkspaceId}
                         onOpenDraft={(id) => { setOpenDraftId(id); setActiveTab('chat'); }}
-                        onWrite={() => { setComposerMode('write'); setActiveTab('chat'); }}
+                        onWrite={() => openTool('write', t('Write'))}
                         // Local actions bump draftsRefreshKey; the socket bumps
                         // draftsChangedAt when a colleague acts. Either reloads the list.
                         refreshKey={draftsRefreshKey + draftsChangedAt}
-                    />
-                    <ToolsPanel
-                        workspaceId={currentWorkspaceId}
-                        onOpenDraft={(id) => { setOpenDraftId(id); setActiveTab('chat'); }}
-                        onOpenFile={openToolFile}
-                        onResults={onToolResults}
                     />
                     <div className="settings-button-container">
                         {/* Who am I, and where am I? Both matter once somebody
@@ -1188,7 +1216,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                             }}
                             onDeleted={() => setDraftsRefreshKey(k => k + 1)}
                         />
-                    ) : composerMode === 'find' ? (
+                    ) : tool.key === 'find' ? (
                         <SearchResults
                             query={searchQuery}
                             results={searchResults}
@@ -1196,7 +1224,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                             hasSearched={hasSearched}
                             files={userFiles}
                         />
-                    ) : (
+                    ) : ['chat', 'write'].includes(tool.key) && (
                         <ConversationView
                             files={userFiles}
                             history={currentHistory !== null && histories[currentHistory] ? histories[currentHistory] : null}
@@ -1206,25 +1234,21 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                             onFeedbackChange={handleFeedbackChange}
                         />
                     )}
-                    <InputArea
-                        onSend={handleSend}
-                        isSending={isSending || isSearching}
-                        mode={composerMode}
-                        onModeChange={setComposerMode}
-                        useConversation={useConversationForDraft}
-                        onUseConversationChange={setUseConversationForDraft}
-                        hasConversation={currentHistory !== null}
-                        elapsedSeconds={writeElapsed}
-                        writeStep={writeStep}
-                        onStopWriting={stopWriting}
-                        workspaceId={typeof currentWorkspaceId === 'number' ? currentWorkspaceId : null}
-                        onContentAdded={async () => {
-                            // Scoped to the workspace the file was uploaded into.
-                        // Reloading without it showed every document in the
-                        // organization, including other workspaces'.
-                        await loadUserFiles(1, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
-                        }}
-                    />
+                    <div ref={setStage} className="tool-stage" hidden={openDraftId !== null || ['chat', 'find', 'write'].includes(tool.key)} />
+                    {['chat', 'find', 'write'].includes(tool.key) && (
+                        <QuestionBox
+                            key={tool.key}
+                            tool={tool.key as WordTool}
+                            onSend={handleSend}
+                            isSending={isSending || isSearching}
+                            useConversation={useConversationForDraft}
+                            onUseConversationChange={setUseConversationForDraft}
+                            hasConversation={currentHistory !== null}
+                            elapsedSeconds={writeElapsed}
+                            writeStep={writeStep}
+                            onStopWriting={stopWriting}
+                        />
+                    )}
                 </main>
 
                 <aside className={`sidebar-right history-column ${activeTab === 'history' ? 'active' : ''}`}>
@@ -1234,8 +1258,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                     </div>
                     <HistoryView
                         histories={Object.values(histories)}
-                        setCurrentHistory={setCurrentHistory}
-                        onNewChat={handleNewChat}
+                        setCurrentHistory={(id) => { setCurrentHistory(id); openTool('chat'); }}
+                        onNewChat={() => { openTool('chat'); void handleNewChat(); }}
                         onDeleteHistory={handleDeleteHistory}
                     />
                 </aside>

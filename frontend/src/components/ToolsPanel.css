@@ -1,6 +1,6 @@
 /* The Tools menu. Shares the drafts panel's header and list; tokens only, from index.css. */
 
-.tools-form h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text-color, #111); }
+.tools-form h2 { margin: 0 0 4px; font-size: 1.15rem; font-weight: 600; color: var(--text-color, #111); }
 
 .tools-field { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
 .tools-field label { font-size: 13px; font-weight: 500; color: var(--text-color, #111); }
@@ -90,3 +90,25 @@
     background: var(--muted, #f5f5f5);
     margin: 0 0 6px;
 }
+
+/* Step 7: the list in the Knowledge Base section, the open tool in the main area. */
+.tools-panel { margin: 14px 0; }
+.tools-heading { margin: 0; font-size: 14px; font-weight: 600; }
+.tools-list { margin-top: 6px; }
+.drafts-list.tools-list button { min-height: 36px; }
+.tools-list button[aria-current="true"] {
+    background: var(--button-bg, #111);
+    color: var(--button-text-color, #fff);
+}
+.tools-list button[aria-current="true"] .tools-spin { color: inherit; }
+.tool-stage { flex: 1; overflow-y: auto; }
+.tool-stage[hidden] { display: none; }
+.tools-stage { max-width: 720px; margin: 0 auto; padding: 16px 8px 32px; }
+.tools-stage .tools-run-row { padding: 14px 0; border-top: 1px solid var(--border-color, #e8e8e8); }
+.tools-stage .tools-runs { border-top: none; margin-top: 24px; }
+.tools-stage details > summary { cursor: pointer; }
+.tools-stage .tools-note, .tools-stage .tools-run-status { color: var(--secondary-color, #777); }
+.tools-stage .tools-actions { margin-bottom: 12px; }
+.tools-field--check { flex-wrap: wrap; }
+.tools-field--check label { max-width: calc(100% - 28px); }
+.tools-field--check .tools-note { flex-basis: 100%; }

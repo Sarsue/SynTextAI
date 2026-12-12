@@ -64,7 +64,7 @@ from api.addon import jobs
 from api.addon.context import DEVICE_KINDS, EDIT_WORKSPACE, READ, UPLOAD, Context, check_name, not_found
 from api.core.permissions import Capability
 
-PRODUCES = ("draft", "file", "nothing")
+PRODUCES = ("text", "draft", "file", "nothing")
 DOCUMENT = "document"
 MAX_FIELDS = 20
 RECENT_RUNS = 10
@@ -95,6 +95,7 @@ class ToolSpec:
     translations: Dict[str, Any]
     listed: bool = True
     settings: Optional[Dict[str, Any]] = None
+    uses_model: bool = True
 
     @property
     def documents(self) -> Dict[str, List[str]]:
@@ -154,11 +155,14 @@ def _check_form(where: str, form: Dict[str, Any], documents: bool = True) -> Dic
 def tool(addon: str, name: str, *, title: str, description: str = "", form: Optional[Dict[str, Any]] = None,
          needs: Capability = UPLOAD, produces: str = "draft", devices: Sequence[str] = DEVICE_KINDS,
          time_limit: int = jobs.DEFAULT_TIME_LIMIT, translations: Optional[Dict[str, Any]] = None,
-         listed: bool = True, settings: Optional[Dict[str, Any]] = None):
+         listed: bool = True, settings: Optional[Dict[str, Any]] = None, uses_model: bool = True):
     """Declare a tool for the Tools menu. The function is its job: (job, inputs).
 
     listed=False keeps a tool out of the menu when it has its own place in the
     app, as Write has in the composer. It still runs through the same address.
+
+    uses_model=False promises the tool never asks the AI model, so it costs
+    nothing to run. People see it, and addon.models refuses the job if it tries.
     """
     where = f"Tool {addon}.{name}"
     if not title or len(title) > 60:
@@ -169,13 +173,13 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
         raise ValueError(f"{where}: devices must be from {DEVICE_KINDS}")
     checked = _check_form(where, copy.deepcopy(form or {"type": "object", "properties": {}}))
     checked_settings = _check_form(f"{where} settings", copy.deepcopy(settings), documents=False) if settings else None
-    declare_job = jobs.job(addon, name, needs=needs, time_limit=time_limit)
+    declare_job = jobs.job(addon, name, needs=needs, time_limit=time_limit, uses_model=uses_model)
 
     def register(func):
         declare_job(func)
         _tools[f"{addon}.{name}"] = ToolSpec(addon, name, title, description[:300], checked, needs,
                                             produces, tuple(devices), translations or {}, listed,
-                                            checked_settings)
+                                            checked_settings, uses_model)
         return func
     return register
 
@@ -191,7 +195,8 @@ def _public(spec: ToolSpec) -> Dict[str, Any]:
     settings = ({k: v for k, v in spec.settings.items() if k != "additionalProperties"}
                 if spec.settings else None)
     return {"addon": spec.addon, "name": spec.name, "title": spec.title, "description": spec.description,
-            "form": form, "settings": settings, "produces": spec.produces, "translations": spec.translations}
+            "form": form, "settings": settings, "produces": spec.produces, "translations": spec.translations,
+            "uses_model": spec.uses_model}
 
 
 async def available(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
@@ -328,9 +333,10 @@ async def run(ctx: Context, workspace_id: int, addon: str, name: str, inputs: An
 
     # A person's own words in the form (a Write request, a purpose) go to the
     # AI model; a detail the company refuses to send stops the run here.
-    words = [v for v in inputs.values() if isinstance(v, str)]
-    words += [x for v in inputs.values() if isinstance(v, list) for x in v if isinstance(x, str)]
-    await privacy.check_words("\n".join(words))
+    if spec.uses_model:
+        words = [v for v in inputs.values() if isinstance(v, str)]
+        words += [x for v in inputs.values() if isinstance(v, list) for x in v if isinstance(x, str)]
+        await privacy.check_words("\n".join(words))
     for key, accept in spec.documents.items():
         if key not in inputs:
             continue
@@ -363,7 +369,7 @@ async def recent(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
         # section the first time someone wrote a document.
         if spec is not None and not spec.listed:
             continue
-        public = jobs._public(dict(row))
+        public = jobs._public(dict(row), ctx.user_id)
         public["started_by_name"] = row["username"]
         public["mine"] = row["user_id"] == ctx.user_id
         out.append(public)

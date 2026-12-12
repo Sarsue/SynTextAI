@@ -355,6 +355,7 @@ from .routes.files import files_router
 from .routes.addon_jobs import addon_jobs_router
 from .routes.addon_tools import addon_tools_router
 from .routes.privacy_settings import privacy_router
+from .routes.demo import demo_router
 from . import builtin  # noqa: F401  Syntext's own tools (Write), declared like an add-on's
 from .routes.setup import setup_router
 from .routes.histories import histories_router
@@ -391,6 +392,7 @@ app.include_router(oauth_router)
 app.include_router(addon_jobs_router)
 app.include_router(addon_tools_router)
 app.include_router(privacy_router)
+app.include_router(demo_router)
 
 # Define the build path for React app
 build_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../frontend/build"))

@@ -30,6 +30,22 @@ def test_a_link_into_a_private_network_is_never_fetched(monkeypatch, address):
         safe_get("http://looks-public.example.com/")
 
 
+def test_the_connection_goes_to_the_address_that_was_checked(monkeypatch):
+    """A name that answers public once and private after must not get through."""
+    answers = iter(["93.184.216.34", "127.0.0.1"])
+    monkeypatch.setattr(socket, "getaddrinfo",
+                        lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (next(answers), 80))])
+    dialled = []
+
+    def dial(address, *a, **k):
+        dialled.append(address[0])
+        raise OSError("not in a test")
+    monkeypatch.setattr(socket, "create_connection", dial)
+    with pytest.raises(Exception):
+        safe_get("http://rebinds.example.com/")
+    assert dialled == ["93.184.216.34"]
+
+
 def test_a_web_page_is_kept_as_its_main_text_with_its_source(monkeypatch):
     html = ("<html><head><title>Leave policy</title></head><body><nav>Home | About | Login</nav>"
             "<article><h1>Leave policy</h1><p>" + "Staff get 25 days of paid leave a year. " * 8 +

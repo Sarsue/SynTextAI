@@ -1,0 +1,19 @@
+/* The homepage demo box. Tokens from index.css. */
+.home-demo { text-align: start; width: 100%; max-width: 720px; margin: 0 auto; }
+.home-demo .input-area { padding: 18px; border-radius: 14px; }
+.home-demo-note { text-align: center; margin-top: 10px; }
+.home-demo-status { display: flex; align-items: center; gap: 10px; margin: 20px 0 0; font-variant-numeric: tabular-nums; }
+.home-demo-status .tools-spin { margin: 0; flex: none; }
+.home-demo-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-demo .tools-problem { margin-top: 16px; font-size: 0.9rem; text-align: center; }
+.home-demo-result { margin-top: 20px; padding: 20px 22px; border: 1px solid var(--border-color, #e8e8e8); border-radius: 14px; background: var(--background-color, #fff); }
+.home-demo h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.home-demo-next { margin: 14px 0 0; font-size: 0.85rem; color: var(--text-muted, #666); }
+.home-demo-links { margin-top: 36px; }
+.home-demo-links details { border-top: 1px solid var(--border-color, #e8e8e8); padding: 10px 0; }
+.home-demo-links summary { cursor: pointer; overflow-wrap: anywhere; min-height: 28px; }
+.home-demo-links a { font-size: 0.82rem; text-decoration: underline; }
+.home-language { width: auto; max-width: 150px; padding: 6px 8px; font-size: 0.85rem; border: 1px solid var(--border-color, #e8e8e8); border-radius: 8px; background: transparent; color: inherit; }
+/* The shared muted grey is too faint at this size on the homepage's white. */
+.home-demo .tools-note, .home-demo-next, .home-demo .text-place, .home-demo .text-table-name { color: #666; }
+.dark-mode .home-demo .tools-note, .dark-mode .home-demo-next, .dark-mode .home-demo .text-place, .dark-mode .home-demo .text-table-name { color: #a0a0a0; }

@@ -22,8 +22,9 @@ SAFETY
 The server fetches what a person pastes, so a link must not reach the
 server's own network: only http and https, and every address a host resolves
 to, on the first request and on every redirect, must be public (not loopback,
-private, link-local or reserved). A host whose DNS answer changes between the
-check and the connection could still get through; there is no pinning.
+private, link-local or reserved). The connection is then made to the address
+that was checked, not to the name again, so a host cannot answer with a public
+address for the check and a private one for the connection.
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from pathlib import Path
 from typing import Any, Dict, Tuple
 from urllib.parse import urljoin, urlparse
 
+import httpcore
 import httpx
 
 logger = logging.getLogger(__name__)
@@ -68,16 +70,34 @@ def kind_of(url: str) -> str:
     return "web"
 
 
-def _check_public(host: str, port: int) -> None:
+def _public_address(host: str, port: int) -> str:
+    """An address for `host` that is safe to connect to; all of them must be."""
     try:
         answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except socket.gaierror:
+    except (socket.gaierror, UnicodeError):
         raise LinkRefused(f"Could not find {host}")
     for *_, sockaddr in answers:
-        ip = ipaddress.ip_address(sockaddr[0])
-        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                or ip.is_multicast or ip.is_unspecified):
+        ip = ipaddress.ip_address(sockaddr[0].split("%")[0])
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if not ip.is_global or ip.is_multicast or ip.is_reserved:
             raise LinkRefused("That link points inside a private network")
+    # IPv4 first: a container often has no IPv6 route out.
+    return sorted((a[4][0] for a in answers), key=lambda a: ":" in a)[0]
+
+
+class _CheckedConnections(httpcore.SyncBackend):
+    """Looks a host up once, checks the answer, and connects to that answer."""
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        return super().connect_tcp(_public_address(host, port), port, timeout=timeout,
+                                   local_address=local_address, socket_options=socket_options)
+
+
+def _transport() -> httpx.HTTPTransport:
+    transport = httpx.HTTPTransport()
+    # httpx has no argument for this. test_links.py fails if the attribute moves.
+    transport._pool._network_backend = _CheckedConnections()
+    return transport
 
 
 def safe_get(url: str) -> Tuple[str, bytes, str]:
@@ -86,13 +106,12 @@ def safe_get(url: str) -> Tuple[str, bytes, str]:
     Returns (final url, body, content type). Blocking; call off the loop.
     """
     current = url
-    with httpx.Client(timeout=FETCH_TIMEOUT_S, follow_redirects=False,
+    with httpx.Client(timeout=FETCH_TIMEOUT_S, follow_redirects=False, transport=_transport(), trust_env=False,
                       headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1"}) as client:
         for _ in range(MAX_REDIRECTS + 1):
             parsed = urlparse(current)
             if parsed.scheme not in ("http", "https") or not parsed.hostname:
                 raise LinkRefused("That link redirects somewhere that cannot be read")
-            _check_public(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
             with client.stream("GET", current) as r:
                 if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
                     current = urljoin(current, r.headers["location"])
@@ -129,6 +148,8 @@ def read_web_page(url: str) -> Tuple[str, str]:
                                    include_tables=True, include_links=False, favor_recall=True)
         meta = trafilatura.extract_metadata(html, default_url=final_url)
         title = (meta.title if meta else "") or ""
+        # "disease.<sup>\\[12\\]</sup>": footnote marks, noise to search and to a reader.
+        text = re.sub(r"<sup>\s*\\?\[[^<\]]*\]\s*</sup>", "", text or "")
     if not text or len(text.strip()) < 40:
         raise LinkRefused("No readable text was found on that page")
     host = urlparse(final_url).hostname or "page"

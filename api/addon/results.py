@@ -5,6 +5,7 @@ a file that is read, searched and cited like an upload. Never a side store.
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -14,10 +15,11 @@ from fastapi import HTTPException, status
 from api.addon.context import UPLOAD, Context
 from api.core.limits import assert_can_create_doc
 from api.core.utils import add_document_bytes
-from api.ingestion import SUPPORTED_EXTENSIONS
+from api.ingestion import SUPPORTED_EXTENSIONS, place_label
 
 logger = logging.getLogger(__name__)
 
+MAX_TEXT_BYTES = 200 * 1024
 MAX_FILE_BYTES = 100 * 1024 * 1024  # the upload limit for documents (routes/files.py)
 
 
@@ -66,6 +68,37 @@ async def _announce_draft(ctx: Context, workspace_id: int, draft_id: int) -> Non
                 await notify_client(int(member["user_id"]), "draft_changed", payload)
     except Exception:
         logger.warning("Could not announce draft %s", draft_id, exc_info=True)
+
+
+async def save_text(ctx: Context, *, title: str = "", text: str = "",
+                    passages: Optional[List[Dict[str, Any]]] = None,
+                    sources: Optional[List[Dict[str, Any]]] = None,
+                    tables: Optional[List[Dict[str, Any]]] = None, private: bool = False) -> None:
+    """Answer with text on the screen, with its sources, and save no document.
+
+    text       Markdown, such as a chat answer
+    passages   quoted sentences, each with its own source: {"text", "file_id",
+               "file_name", "page"}
+    sources    the documents the text was written from: {"file_id", "file_name", "page"}
+    tables     a look at some rows: {"name", "headers", "rows", "row_count"}
+    private    only the person who ran it sees the text, as with a conversation
+
+    Only inside a job: the text is kept on the run, for everyone who may read
+    the workspace, and goes when the run does.
+    """
+    record = getattr(ctx, "record_text", None)
+    if record is None:
+        raise ValueError("save_text() works inside a job")
+    if not ((text or "").strip() or passages or tables):
+        raise ValueError("save_text() needs text, passages or tables")
+    def placed(items):
+        return [{"place": place_label(i.get("file_name") or "", i.get("page")), **i} for i in items or []]
+    answer = {"title": (title or "")[:200], "text": text or "", "passages": placed(passages),
+              "sources": placed(sources), "tables": tables or [], "private": private}
+    if len(json.dumps(answer, default=str).encode("utf-8")) > MAX_TEXT_BYTES:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            detail="That result is too long to show. Save it as a document instead.")
+    await record(answer)
 
 
 async def save_file(ctx: Context, workspace_id: int, *, filename: str, data: bytes,

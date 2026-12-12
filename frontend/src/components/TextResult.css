@@ -1,0 +1,15 @@
+/* A tool's text result, in the app and on the homepage. Tokens from index.css. */
+.text-result { color: var(--text-color, #111); font-size: 0.95rem; line-height: 1.6; text-align: start; }
+.text-passages, .text-sources { list-style: none; margin: 0; padding: 0; }
+.text-passages li { padding: 12px 0; border-top: 1px solid var(--border-color, #e8e8e8); }
+.text-passages li:first-child { border-top: none; padding-top: 4px; }
+.text-passages p { margin: 0; overflow-wrap: anywhere; }
+.text-place { display: inline-block; margin-top: 4px; font-size: 0.78rem; color: var(--secondary-color, #777); font-variant-numeric: tabular-nums; }
+a.text-place { text-decoration: underline; text-underline-offset: 2px; }
+.text-table + .text-table { margin-top: 20px; }
+.text-table-name { margin: 0 0 8px; font-size: 0.85rem; color: var(--secondary-color, #777); }
+.text-table-name strong { color: var(--text-color, #111); }
+.text-table-scroll { overflow-x: auto; border: 1px solid var(--border-color, #e8e8e8); border-radius: 10px; }
+.text-table table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+.text-table th, .text-table td { padding: 7px 12px; text-align: start; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--border-color, #e8e8e8); }
+.text-table th { border-top: none; font-weight: 600; }

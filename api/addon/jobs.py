@@ -77,6 +77,7 @@ class JobSpec:
     func: Callable[..., Awaitable[Any]]
     needs: Capability
     time_limit: int
+    uses_model: bool = True
 
 
 _jobs: Dict[str, JobSpec] = {}
@@ -84,7 +85,8 @@ _ready_handlers: List[tuple] = []
 _deleted_handlers: List[tuple] = []
 
 
-def job(addon: str, name: str, *, needs: Capability = UPLOAD, time_limit: int = DEFAULT_TIME_LIMIT):
+def job(addon: str, name: str, *, needs: Capability = UPLOAD, time_limit: int = DEFAULT_TIME_LIMIT,
+        uses_model: bool = True):
     """Declare a job. `needs` is what the person must be allowed to do in the
     workspace, checked when it starts and again when it runs."""
     check_name(addon)
@@ -93,7 +95,7 @@ def job(addon: str, name: str, *, needs: Capability = UPLOAD, time_limit: int = 
         raise ValueError(f"Job {addon}.{name}: time_limit must be 1 to {MAX_TIME_LIMIT} seconds")
 
     def register(func):
-        _jobs[f"{addon}.{name}"] = JobSpec(addon, name, func, needs, int(time_limit))
+        _jobs[f"{addon}.{name}"] = JobSpec(addon, name, func, needs, int(time_limit), uses_model)
         return func
     return register
 
@@ -130,10 +132,12 @@ class Job(Context):
     workspace_id   the workspace it was started in, fixed
     device         the device it was started from, for shaping the result
     settings       the tool's settings when the run started (tools.settings_for)
+    uses_model     False when the tool promised not to ask the AI model
     """
     job_id: str = ""
     workspace_id: int = 0
     settings: Dict[str, Any] = field(default_factory=dict)
+    uses_model: bool = True
     _outputs: List[Dict[str, Any]] = field(default_factory=list, repr=False)
 
     async def progress(self, done: int, total: Optional[int] = None, message: str = "") -> None:
@@ -153,6 +157,11 @@ class Job(Context):
         """Called by addon.results, so a retry or stop can remove what this made."""
         self._outputs.append({"kind": kind, "id": int(output_id)})
         await _merge(self.store, self.job_id, {"outputs": self._outputs})
+
+    async def record_text(self, text: Dict[str, Any]) -> None:
+        """Called by addon.results.save_text: the text this run answers with.
+        Kept on the run, so it lives and dies with it."""
+        await _merge(self.store, self.job_id, {"text": text})
 
 
 # --- Run rows ----------------------------------------------------------------
@@ -233,8 +242,11 @@ async def start(ctx: Context, addon: str, name: str, workspace_id: int, inputs: 
     return str(run_id)
 
 
-def _public(row: Dict[str, Any]) -> Dict[str, Any]:
+def _public(row: Dict[str, Any], viewer: Optional[int] = None) -> Dict[str, Any]:
     result = row.get("result") or {}
+    answer = result.get("text") if row["status"] == "succeeded" else None
+    if answer and answer.get("private") and row["user_id"] != viewer:
+        answer = None
     payload = row.get("payload") or {}
     return {
         "id": str(row["id"]),
@@ -245,6 +257,8 @@ def _public(row: Dict[str, Any]) -> Dict[str, Any]:
         "stopping": bool(result.get("stop")) and row["status"] in ("queued", "running"),
         "progress": result.get("progress"),
         "outputs": result.get("outputs", []) if row["status"] == "succeeded" else [],
+        # Text with its sources, for a tool that produces text (Chat, Summarize).
+        "text": answer,
         "error": result.get("error") if row["status"] == "failed" else None,
         "started_by": row["user_id"],
         "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
@@ -263,7 +277,7 @@ async def _visible(ctx: Context, job_id: str) -> Dict[str, Any]:
 
 async def get(ctx: Context, job_id: str) -> Dict[str, Any]:
     """A job's status, progress, and what it made. Anyone who may read its workspace."""
-    return _public(await _visible(ctx, job_id))
+    return _public(await _visible(ctx, job_id), ctx.user_id)
 
 
 async def stop(ctx: Context, job_id: str) -> Dict[str, Any]:
@@ -351,7 +365,7 @@ async def run_job(store, job_id: str) -> str:
     # Whatever an earlier attempt saved goes first, so this attempt's output is
     # the only copy, whether the last one crashed, timed out or was reclaimed.
     await _remove_outputs(store, result.get("outputs"))
-    await _merge(store, job_id, {"outputs": [], "progress": None})
+    await _merge(store, job_id, {"outputs": [], "progress": None, "text": None})
 
     if result.get("stop"):
         await _finish(store, job_id, "cancelled")
@@ -369,7 +383,7 @@ async def run_job(store, job_id: str) -> str:
               device=Device(kind=device.get("kind", "unknown"), installed=bool(device.get("installed")),
                             width=device.get("width")),
               store=store, job_id=str(job_id), workspace_id=int(workspace_id),
-              settings=dict(payload.get("settings") or {}))
+              settings=dict(payload.get("settings") or {}), uses_model=spec.uses_model)
     try:
         await ctx.require(spec.needs, workspace_id)
         await _tell(user_id, job_id, "running")

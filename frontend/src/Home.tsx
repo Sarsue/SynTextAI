@@ -6,12 +6,14 @@ import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Button } from '@/components/ui/button';
 import { installNeedsSetup } from './api';
+import HomeDemo from './components/HomeDemo';
+import { LANGUAGES, N_, setInterfaceLanguage, useT } from './i18n';
 
 const RELEASES = 'https://github.com/Sarsue/SynTextAI/releases/latest/download';
 const DOWNLOADS = [
-    { os: 'mac', label: 'Download for Mac', url: `${RELEASES}/Syntext-mac.zip` },
-    { os: 'windows', label: 'Download for Windows', url: `${RELEASES}/Syntext.exe` },
-    { os: 'linux', label: 'Download for Linux', url: `${RELEASES}/syntext-linux-amd64.tar.gz` },
+    { os: 'mac', label: N_('Download for Mac'), url: `${RELEASES}/Syntext-mac.zip` },
+    { os: 'windows', label: N_('Download for Windows'), url: `${RELEASES}/Syntext.exe` },
+    { os: 'linux', label: N_('Download for Linux'), url: `${RELEASES}/syntext-linux-amd64.tar.gz` },
 ];
 
 // Logo paths from Simple Icons (CC0); Windows is drawn here.
@@ -53,18 +55,19 @@ function OsIcon({ os }: { os: string }) {
 // Capabilities: a note marks what is optional or not built yet.
 const SUPPORT = [
     {
-        title: 'Files',
-        items: ['PDF and scans', 'Word', 'Excel and CSV', 'Markdown and text', 'MP3, M4A, WAV', 'MP4, MOV, WebM', 'YouTube links', 'Web pages'],
+        title: N_('Files'),
+        items: [N_('PDF and scans'), 'Word', N_('Excel and CSV'), N_('Markdown and text'), 'MP3, M4A, WAV', 'MP4, MOV, WebM', N_('YouTube links'), N_('Web pages')],
     },
     {
-        title: 'Languages',
-        items: ['English', 'Chinese', 'Spanish', 'French', 'Portuguese', 'German', 'Italian', 'Dutch', 'Korean', 'Vietnamese', 'Russian'],
+        title: N_('Languages'),
+        // By their own names, so people find theirs whatever the page is in.
+        items: LANGUAGES.map(l => l.name),
     },
     {
-        title: 'Capabilities',
+        title: N_('Capabilities'),
         // Tools (Osas, 2026-12-12): shown as a capability. Write and Tidy are
         // built-in tools (api/builtin); add-ons add more to the same menu.
-        items: ['Questions and answers', 'Cited sources', 'Write documents from your files', 'Tools, like tidying a spreadsheet', 'Your own tools', 'Privacy filter', 'Hybrid search', 'Reranking (optional)', 'Speech to text', 'Text to speech (next)'],
+        items: [N_('Questions and answers'), N_('Cited sources'), N_('Write documents from your files'), N_('Tools, like tidying a spreadsheet'), N_('Your own tools'), N_('Privacy filter'), N_('Hybrid search'), N_('Reranking (optional)'), N_('Speech to text'), N_('Text to speech (next)')],
     },
 ];
 
@@ -80,6 +83,7 @@ const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
 // any language, across your documents, with the source. Then how to run it,
 // and how to reach us. Scores live in the README and the eval files.
 const Home: React.FC = () => {
+    const { t, language } = useT();
     // Load what add-ons want on the home page (api/core/addons.py). Each asset
     // is added once, from this server only.
     useEffect(() => {
@@ -127,8 +131,12 @@ const Home: React.FC = () => {
             <header className="home-header">
                 <span className="home-logo">Syntext</span>
                 <div className="home-header-actions">
+                    <select className="home-language" value={language} aria-label={t('Interface language')}
+                        onChange={e => void setInterfaceLanguage(e.target.value)}>
+                        {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+                    </select>
                     <Link to="/login" className="home-link" onClick={() => posthog.capture('homepage_sign_in_click')}>
-                        Sign in
+                        {t('Sign in')}
                     </Link>
                 </div>
             </header>
@@ -138,12 +146,12 @@ const Home: React.FC = () => {
                 what the code does today: SUPPORTED_EXTENSIONS in
                 api/ingestion (audio and video since 2026-12-10). */}
             <section className="home-hero">
-                <p className="home-label">Free and open source</p>
+                <p className="home-label">{t('Free and open source')}</p>
                 <h1 className="home-headline">
-                    Ask anything. In any language.
+                    {t('Ask anything. In any language.')}
                 </h1>
                 <p className="home-subtext">
-                    Across all your company's documents. Every answer shows where it came from.
+                    {t('Across all your company\'s documents. Every answer shows where it came from.')}
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
@@ -152,20 +160,22 @@ const Home: React.FC = () => {
                             document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' });
                             posthog.capture('homepage_download_jump');
                         }}>
-                            Download Syntext
+                            {t('Download Syntext')}
                         </a>
                     </Button>
                 </div>
             </section>
 
             <section className="home-shot home-shot--hero">
-                <img
-                    src="/product/answer.png"
-                    alt="A question about a cancellation fee, answered with the exact figures and a link to page 4 of the source document."
-                    width={1200}
-                    height={1030}
-                    loading="eager"
-                />
+                <HomeDemo>
+                    <img
+                        src="/product/answer.png"
+                        alt={t('A question about a cancellation fee, answered with the exact figures and a link to page 4 of the source document.')}
+                        width={1200}
+                        height={1030}
+                        loading="eager"
+                    />
+                </HomeDemo>
             </section>
 
             <div className="home-divider" />
@@ -173,13 +183,13 @@ const Home: React.FC = () => {
             <section className="home-section">
                 <div className="home-steps home-steps--three">
                     {[
-                        { title: 'Any language', body: 'Ask in one language. Get answers from documents written in another.' },
-                        { title: 'Any document', body: 'Files, recordings, YouTube videos and web pages.' },
-                        { title: 'Every answer cited', body: 'Each answer links to the page it came from, so you can check it.' },
+                        { title: N_('Any language'), body: N_('Ask in one language. Get answers from documents written in another.') },
+                        { title: N_('Any document'), body: N_('Files, recordings, YouTube videos and web pages.') },
+                        { title: N_('Every answer cited'), body: N_('Each answer links to the page it came from, so you can check it.') },
                     ].map(f => (
                         <div key={f.title} className="home-step">
-                            <h3 className="home-step-title">{f.title}</h3>
-                            <p className="home-step-body">{f.body}</p>
+                            <h3 className="home-step-title">{t(f.title)}</h3>
+                            <p className="home-step-body">{t(f.body)}</p>
                         </div>
                     ))}
                 </div>
@@ -188,13 +198,13 @@ const Home: React.FC = () => {
             <div className="home-divider" />
 
             <section className="home-section">
-                <h2 className="home-section-heading">What it supports</h2>
+                <h2 className="home-section-heading">{t('What it supports')}</h2>
                 <div className="home-steps home-steps--three">
                     {SUPPORT.map(group => (
                         <div key={group.title} className="home-step">
-                            <h3 className="home-step-title">{group.title}</h3>
+                            <h3 className="home-step-title">{t(group.title)}</h3>
                             <ul className="home-chips">
-                                {group.items.map(item => <li key={item} className="home-chip">{item}</li>)}
+                                {group.items.map(item => <li key={item} className="home-chip">{t(item)}</li>)}
                             </ul>
                         </div>
                     ))}
@@ -210,16 +220,16 @@ const Home: React.FC = () => {
                 public/service-worker.js). Not signed yet; README says how to
                 get past the first-open warning. */}
             <section className="home-section" id="download">
-                <h2 className="home-section-heading">Install once. Use it on every device.</h2>
+                <h2 className="home-section-heading">{t('Install once. Use it on every device.')}</h2>
                 <div className="home-steps home-steps--three">
                     {[
-                        { title: '1. Download', body: 'Install Syntext on one computer or server. For a team, we recommend a Linux server or virtual machine.', oses: SERVER_OSES },
-                        { title: '2. Open', body: 'It opens in your browser. Set up your company and invite your team.', oses: null },
-                        { title: '3. Pin', body: 'Everyone opens it in their browser and pins it to their phone or computer, like an app.', oses: DEVICE_OSES },
+                        { title: N_('1. Download'), body: N_('Install Syntext on one computer or server. For a team, we recommend a Linux server or virtual machine.'), oses: SERVER_OSES },
+                        { title: N_('2. Open'), body: N_('It opens in your browser. Set up your company and invite your team.'), oses: null },
+                        { title: N_('3. Pin'), body: N_('Everyone opens it in their browser and pins it to their phone or computer, like an app.'), oses: DEVICE_OSES },
                     ].map(step => (
                         <div key={step.title} className="home-step">
-                            <h3 className="home-step-title">{step.title}</h3>
-                            <p className="home-step-body">{step.body}</p>
+                            <h3 className="home-step-title">{t(step.title)}</h3>
+                            <p className="home-step-body">{t(step.body)}</p>
                             {step.oses && <OsRow items={step.oses} />}
                         </div>
                     ))}
@@ -229,25 +239,25 @@ const Home: React.FC = () => {
                         <Button key={d.os} asChild variant="outline" className="home-btn-outline home-btn-lg">
                             <a href={d.url} onClick={() => posthog.capture('homepage_download_click', { os: d.os })}>
                                 <OsIcon os={d.os} />
-                                {d.label}
+                                {t(d.label)}
                             </a>
                         </Button>
                     ))}
                 </div>
-                <p className="home-footnote">Needs Docker Desktop, which is free.</p>
+                <p className="home-footnote">{t('Needs Docker Desktop, which is free.')}</p>
             </section>
 
             <div className="home-divider" />
 
             <section className="home-section">
-                <h2 className="home-section-heading">Make it yours.</h2>
+                <h2 className="home-section-heading">{t('Make it yours.')}</h2>
                 <p className="home-section-sub">
-                    Syntext is open source. Add your own tools to the Tools menu, connect your own apps, or run it as a service for others.
+                    {t('Syntext is open source. Add your own tools to the Tools menu, connect your own apps, or run it as a service for others.')}
                 </p>
                 <div className="home-actions">
                     <Button asChild variant="outline" className="home-btn-outline home-btn-lg">
                         <a href={GITHUB_URL} onClick={() => posthog.capture('homepage_github_click')}>
-                            View on GitHub
+                            {t('View on GitHub')}
                         </a>
                     </Button>
                 </div>
@@ -259,19 +269,19 @@ const Home: React.FC = () => {
             <div id="home-addons" />
 
             <section className="home-section">
-                <h2 className="home-section-heading">Questions, or want to help?</h2>
+                <h2 className="home-section-heading">{t('Questions, or want to help?')}</h2>
                 <p className="home-section-sub">
-                    Need help setting it up, or want to support the project? Get in touch.
+                    {t('Need help setting it up, or want to support the project? Get in touch.')}
                 </p>
                 <div className="home-actions">
                     <Button asChild className="home-btn-primary home-btn-lg">
                         <a href={CONTACT_MAIL} onClick={() => posthog.capture('homepage_contact_click')}>
-                            Contact me
+                            {t('Contact me')}
                         </a>
                     </Button>
                     <Button asChild variant="outline" className="home-btn-outline home-btn-lg">
                         <a href={SUPPORT_MAIL} onClick={() => posthog.capture('homepage_support_click')}>
-                            Support us
+                            {t('Support us')}
                         </a>
                     </Button>
                 </div>

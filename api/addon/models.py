@@ -25,6 +25,8 @@ async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str |
     reasoning model may think first; thinking is spent from the same room, so
     long writing wants "low". Ignored by models that do not reason.
     """
+    if getattr(ctx, "uses_model", True) is False:
+        raise ValueError("This tool is declared uses_model=False, so it may not ask the AI model")
     prompt = (prompt or "").strip()
     if not prompt:
         raise ValueError("ask() needs a prompt")

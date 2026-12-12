@@ -44,6 +44,8 @@ interface KnowledgeBaseComponentProps {
     onFileClick: (file: UploadedFile) => void;
     darkMode?: boolean;
     onWorkspaceChange?: (workspaceId: number | null) => void;
+    /** The input area and the tools, between the heading and the files. */
+    children?: React.ReactNode;
 }
 
 interface FileStatus {
@@ -54,7 +56,7 @@ interface FileStatus {
     };
 }
 
-const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileClick, darkMode = false, onWorkspaceChange }) => {
+const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileClick, darkMode = false, onWorkspaceChange, children }) => {
     const {
         files, // Renamed from userFiles
         loadUserFiles,
@@ -285,13 +287,14 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
             <div className="knowledgebase-header">
                 <h3><Library className="size-4" /> {t('Knowledge Base')}</h3>
             </div>
+            {children}
+            <div className="kb-header">
+                <h4>{t('Your Files')}</h4>
+            </div>
             <div className="file-status-legend">
                 <p><span className="status-indicator processing"></span> {t('Processing')}</p>
                 <p><span className="status-indicator ready"></span> {t('Ready')}</p>
                 <p><span className="status-indicator failed"></span> {t('Failed')}</p>
-            </div>
-            <div className="kb-header">
-                <h4>{t('Your Files')}</h4>
             </div>
             {error && (
                 <div className="error-message">
@@ -473,7 +476,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
             <div className="kb-help-text">
                 {canManageDocuments ? (
                     <>
-                        <p>{t('Upload PDF, DOCX, TXT or MD files with the 📎 button in the chat.')}</p>
+                        <p>{t('Add documents, recordings or links at the top of this column.')}</p>
                         <p>{t('Processing happens automatically in the background.')}</p>
                         <p>{t('Files are ready when marked with a ✓.')}</p>
                     </>

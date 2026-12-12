@@ -63,3 +63,15 @@ async def test_write_runs_do_not_appear_in_the_tools_list(store, tenant):
         assert await tools.recent(ctx, ws) == []
     finally:
         await jobs.stop(ctx, job_id)
+
+
+async def test_listed_tools_speak_every_interface_language():
+    """Their titles sit in the same list as Chat and Find, which are translated."""
+    # The files in frontend/src/i18n/locales, which the API image does not carry.
+    locales = ("de", "es", "fr", "it", "ko", "nl", "pt", "ru", "vi", "zh")
+    for key in ("syntext.summarize", "syntext.tidy"):
+        spec = tools._tools[key]
+        fields = set(spec.form["properties"]) | set((spec.settings or {}).get("properties", {}))
+        for language in locales:
+            words = spec.translations[language]
+            assert words["title"] and words["description"] and fields <= set(words["fields"]), (key, language)

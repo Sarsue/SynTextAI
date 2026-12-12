@@ -1135,3 +1135,36 @@ measured on a real 164-row card statement: 83% and 79% of sure rows right, under
 the 9-in-10 bar, so it is off (TIDY_AI_SORTING=1 to measure). The model files
 local businesses it does not know, sure, every run. "medium" effort was worse:
 whole batches came back empty.
+
+**Step 7: every ability is a tool, and the homepage shows our reading**
+(2026-12-12). The input area only adds files and links. Chat, Find, Write,
+Summarize, Tidy and add-on tools are listed in the Knowledge Base column and
+open in the main area. Chat is also the tool `syntext.chat` (`addon.answers`,
+same pipeline), but in the app it keeps its own box and its streaming lane; the
+tool is for recipes and other callers, so it is not listed twice.
+
+*Summarize* (`api/builtin/summarize.py`) picks whole sentences by TF-IDF and
+keeps their page. No AI model, so it cannot invent anything. Read by eye on 26
+real documents in 11 languages: on topic, right page. Weaker on equipment
+service manuals, where it picks narrow sentences. Tried and removed: keywords
+(form labels and part numbers won every time).
+
+*The homepage demo* (`api/demo.py`, Settings > Homepage demo, OFF by default).
+A visitor adds one file or link and sees the same summary. Limits are per five
+minutes across everyone (3 documents, 5 pages, 1 spreadsheet, 1 recording, 1
+video) and 3 per visitor. Files are deleted once read; only public links are
+listed, the last 10, and an admin can remove one. The reader is a separate
+process with no keys and no database password, stopped the moment a customer
+uploads. Measured: the visitor's file went back in line within 6 s, both
+customer files finished, then the visitor's finished. It costs about 1.5 GB
+while warm and 50 s to start, so it stays up for 10 idle minutes.
+
+What driving it found: an 18 MB service manual took over 7 minutes for 20 pages
+and failed on the time limit, so a PDF is now read 3 pages at a time for about a
+minute and the page says how far it got. Wikipedia's footnote marks reached
+customers' added pages as `<sup>` text; the link reader now drops them.
+No bot check: the limits cap the cost whoever is asking.
+
+The link reader now connects to the exact address it checked, which closes the
+DNS rebinding gap (a name that answers with a public address, then a private
+one). It ignores proxy environment variables as a result.
