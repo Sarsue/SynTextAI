@@ -39,12 +39,20 @@ def test_is_app_page():
 
 
 def test_the_installable_app_files_always_revalidate(tmp_path):
-    # service-worker.js and manifest.json keep their names across builds, so a
-    # cached copy would pin an installed app to an old version.
+    # These keep their names across builds, so a cached copy would pin an
+    # installed app, or the docs, to an old version.
     (tmp_path / "service-worker.js").write_text("// sw")
     (tmp_path / "manifest.json").write_text("{}")
+    (tmp_path / "theme.js").write_text("//")
+    (tmp_path / "docs.css").write_text("")
     c = _client(tmp_path)
-    for path in ("/service-worker.js", "/manifest.json"):
+    for path in ("/service-worker.js", "/manifest.json", "/theme.js", "/docs.css"):
         r = c.get(path)
         assert r.status_code == 200, path
         assert r.headers["Cache-Control"] == "no-cache, must-revalidate", path
+
+
+def test_a_missing_file_is_not_remembered(tmp_path):
+    # During a release the old version is asked for files only the new one has.
+    r = _client(tmp_path).get("/theme.js")
+    assert r.status_code == 404 and r.headers["Cache-Control"] == "no-store"

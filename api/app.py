@@ -413,6 +413,9 @@ def _is_app_page(path: str) -> bool:
     return first not in ("api", "assets", "health") and "." not in last
 
 
+_SAME_NAME_EVERY_BUILD = ("", ".", "index.html", "service-worker.js", "manifest.json", "theme.js", "docs.css")
+
+
 class SPAStaticFiles(StaticFiles):
     """Static files with cache headers that match how the build works.
 
@@ -437,14 +440,19 @@ class SPAStaticFiles(StaticFiles):
             # password-reset link and shared citation (found 2026-12-09, on
             # production too). They get index.html and the app routes them.
             # The API and missing files (anything with an extension) still 404.
-            if e.status_code != 404 or not _is_app_page(path):
+            if e.status_code != 404:
                 raise
+            if not _is_app_page(path):
+                # Not to be remembered. During a release the old version can be
+                # asked for a file only the new one has, and Cloudflare told
+                # browsers to keep that "Not Found" for four hours (2026-12-13).
+                raise StarletteHTTPException(404, e.detail, headers={"Cache-Control": "no-store"})
             path = "index.html"
             response = await super().get_response(path, scope)
-        # The service worker and the manifest keep their names across builds,
-        # like index.html, so they must revalidate too or an install keeps an
-        # old copy.
-        if path in ("", ".", "index.html", "service-worker.js", "manifest.json") or path.endswith("/index.html"):
+        # These keep their names across builds, like index.html, so they must
+        # revalidate too or a browser, or Cloudflare in front of production,
+        # keeps an old copy for hours.
+        if path in _SAME_NAME_EVERY_BUILD or path.endswith("/index.html"):
             response.headers["Cache-Control"] = "no-cache, must-revalidate"
         elif "/assets/" in f"/{path}":
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
