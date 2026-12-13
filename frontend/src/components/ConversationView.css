@@ -16,7 +16,7 @@
 
 /* Dark mode styles */
 .dark-mode .conversation-view {
-    background-color: #1a1a1a;
+    background-color: var(--bg);
 }
 
 /* Chat message styling */

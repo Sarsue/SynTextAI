@@ -4,8 +4,6 @@
 body {
     margin: 0;
     font-family: var(--font);
-    background: #fff;
-    color: #111;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -176,7 +174,7 @@ body {
     margin: 0 0 24px;
 }
 
-.dark-mode .home-label { color: #666; }
+.dark-mode .home-label { color: #999; }
 
 .home-headline {
     font-size: clamp(2.4rem, 6vw, 4rem);
@@ -218,7 +216,7 @@ body {
     color: #777;
 }
 
-.dark-mode .home-footnote { color: #555; }
+.dark-mode .home-footnote { color: #999; }
 
 /* ─── Divider ──────────────────────────────────────────────────────────── */
 .home-divider {
@@ -411,7 +409,7 @@ body {
     margin-bottom: 14px;
 }
 
-.dark-mode .home-step-n { color: #444; }
+.dark-mode .home-step-n { color: #999; }
 
 .home-step-title {
     font-size: 1rem;
@@ -429,7 +427,7 @@ body {
     margin: 0;
 }
 
-.dark-mode .home-step-body { color: #666; }
+.dark-mode .home-step-body { color: #999; }
 
 /* The one command, copyable. */
 .home-code {
@@ -468,7 +466,7 @@ body {
     color: #111;
 }
 
-.dark-mode .home-reads dt { color: #666; }
+.dark-mode .home-reads dt { color: #999; }
 .dark-mode .home-reads dd { color: #e8e8e8; }
 
 /* ─── Features ─────────────────────────────────────────────────────────── */
@@ -494,7 +492,7 @@ body {
     margin: 0;
 }
 
-.dark-mode .home-feature-body { color: #666; }
+.dark-mode .home-feature-body { color: #999; }
 
 /* ─── Use cases ────────────────────────────────────────────────────────── */
 .home-usecases {
@@ -519,7 +517,7 @@ body {
     margin: 0;
 }
 
-.dark-mode .home-usecase-body { color: #666; }
+.dark-mode .home-usecase-body { color: #999; }
 
 /* ─── Pricing ──────────────────────────────────────────────────────────── */
 .home-pricing {
@@ -617,7 +615,7 @@ body {
     color: #ccc;
 }
 
-.dark-mode .home-plan-features li::before { color: #444; }
+.dark-mode .home-plan-features li::before { color: #999; }
 
 /* ─── FAQ ──────────────────────────────────────────────────────────────── */
 .home-faq {
@@ -671,7 +669,7 @@ body {
     margin: 4px 0 0;
 }
 
-.dark-mode .home-faq-a { color: #666; }
+.dark-mode .home-faq-a { color: #999; }
 
 /* ─── Bottom CTA ───────────────────────────────────────────────────────── */
 .home-cta {
@@ -712,7 +710,7 @@ body {
     color: #bbb;
 }
 
-.dark-mode .home-footer { border-color: #1e1e1e; color: #444; }
+.dark-mode .home-footer { border-color: #1e1e1e; color: #888; }
 
 /* ─── Responsive ───────────────────────────────────────────────────────── */
 @media (max-width: 768px) {

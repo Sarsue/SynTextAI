@@ -324,7 +324,7 @@ shows, with no second copy of any text:
 
 Every install shows them for its own version, with no internet. Each is a whole
 page the server writes (`api/guide.py`, `api/routes/guide.py`, style in
-`frontend/public/docs.css`), with no script. `/docs` and `/docs/<section>` forward
+`frontend/public/docs.css`). The words need no script. `/docs` and `/docs/<section>` forward
 to the browser's language and the page that has the section.
 
 - **Which README section goes where** is the `PAGES` list in `api/guide.py`, by
@@ -337,6 +337,13 @@ to the browser's language and the page that has the section.
   people with the source. The backup script is in the image, so they copy it out
   once. Checked 2026-12-12 on a Mac with a fresh, empty install: backup, then
   restore. Not checked on Windows, where it needs a WSL terminal.
+- **Light and dark are one setting** for the home page, the app and the docs:
+  `frontend/public/theme.js`, loaded first by all of them. It follows the device
+  until somebody picks in Settings, and keeps the pick in that browser. Before
+  2026-12-13 the app always started light and forgot the pick on reload, while
+  the docs followed the device, so the two could clash. It is a file because the
+  security policy refuses scripts written inside a page. It puts `dark-mode` on
+  the page itself, so sign-in, dialogs and messages go dark too.
 - **Why not a page of the app:** it was one for its first hours. The app's
   addresses live after a `#`, which search engines ignore, so the whole site was
   one page to them. Now each language has its own address, names the other ten

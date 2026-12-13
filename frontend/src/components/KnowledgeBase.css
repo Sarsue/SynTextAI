@@ -189,24 +189,24 @@
 
 /* Additional Dark Mode Styles */
 .dark-mode .knowledgebase-container {
-    background-color: #1a202c;
-    color: #e2e8f0;
+    background-color: var(--bg-surface);
+    color: var(--text);
 }
 
 .dark-mode .knowledgebase-header h3 {
-    color: #e2e8f0;
+    color: var(--text);
 }
 
 .dark-mode .file-item {
-    background-color: #2d3748;
+    background-color: #1a1a1a;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    border-left-color: #4a5568;
+    border-left-color: #444;
 }
 
 .dark-mode .file-link,
 .dark-mode .file-name,
 .dark-mode .file-status {
-    color: #cbd5e0;
+    color: #ccc;
 }
 
 .dark-mode .file-item.processed-file .file-link {
@@ -218,8 +218,8 @@
 }
 
 .dark-mode .kb-help-text {
-    color: #a0aec0;
-    border-top-color: #4a5568;
+    color: #999;
+    border-top-color: var(--border);
 }
 
 /* Import from Drive. Sits with the document list rather than in the composer,

@@ -41,7 +41,6 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
         user,
         setUser,
         darkMode,
-        toggleDarkMode,
         setDarkMode: setContextDarkMode,
 
         isPollingMessages,

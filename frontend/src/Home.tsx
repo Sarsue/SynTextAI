@@ -181,6 +181,9 @@ const Home: React.FC = () => {
                         </div>
                     ))}
                 </div>
+                <p className="home-footnote home-more">
+                    <a href={`/docs/${language}`} onClick={() => posthog.capture('homepage_learn_more_click')}>{t('Learn more')}</a>
+                </p>
                 <div className="home-actions home-actions--start">
                     {DOWNLOADS.map(d => (
                         <Button key={d.os} asChild variant="outline" className="home-btn-outline home-btn-lg">

@@ -169,7 +169,7 @@
     padding: 6px 12px;
     font-family: inherit;
     font-size: 0.82rem;
-    color: #b91c1c;
+    color: var(--danger);
     background-color: transparent;
     border: 1px solid var(--border-color, #e8e8e8);
     border-radius: var(--radius, 8px);
@@ -177,5 +177,5 @@
 }
 
 .connections-revoke:hover {
-    border-color: #b91c1c;
+    border-color: var(--danger);
 }

@@ -9,3 +9,8 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Window {
+  /** Set by public/theme.js, which loads before the app. */
+  syntextPickTheme?: (dark: boolean) => void;
+}

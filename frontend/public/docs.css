@@ -1,12 +1,9 @@
 /* The developer guide (api/guide.py). A page of its own, outside the app, so it
  * carries its own copy of the tokens it uses from src/index.css. */
 :root {
-    --bg: #ffffff; --bg-surface: #f8f8f8; --border: #e8e8e8;
-    --text: #111111; --text-secondary: #666666; --radius: 8px;
-    color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-    :root { --bg: #0a0a0a; --bg-surface: #111111; --border: #1e1e1e; --text: #e8e8e8; --text-secondary: #999999; }
+    --bg: light-dark(#ffffff, #0a0a0a); --bg-surface: light-dark(#f8f8f8, #111111); --border: light-dark(#e8e8e8, #1e1e1e);
+    --text: light-dark(#111111, #e8e8e8); --text-secondary: light-dark(#666666, #999999); --radius: 8px;
+    color-scheme: light dark; /* the device's, unless public/theme.js says otherwise */
 }
 
 *, *::before, *::after { box-sizing: border-box; }

@@ -8,6 +8,7 @@ import React, {
     SetStateAction,
     ReactNode,
     useContext,
+    useSyncExternalStore,
 } from 'react';
 import { UploadedFile, PaginationState } from './components/types';
 import { useToast } from './contexts/ToastContext';
@@ -99,7 +100,6 @@ interface UserContextType {
     user: AuthUser | null;
     setUser: (user: AuthUser | null) => void;
     darkMode: boolean;
-    toggleDarkMode: () => void;
     setDarkMode: (darkMode: boolean) => void;
     userSettings: UserSettings;
     setUserSettings: (settings: UserSettings) => void;
@@ -182,6 +182,15 @@ interface UserContextType {
 }
 
 // Create the UserContext with initial values
+// public/theme.js decides light or dark before the app starts, keeps the pick,
+// and is shared with the docs. The app only reads it and reports a pick.
+const onThemeChange = (changed: () => void) => {
+    window.addEventListener('syntext-theme', changed);
+    return () => window.removeEventListener('syntext-theme', changed);
+};
+const isDark = () => document.documentElement.classList.contains('dark-mode');
+const pickTheme = (dark: boolean) => window.syntextPickTheme?.(dark);
+
 const UserContext = createContext<UserContextType>({} as UserContextType);
 
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -190,7 +199,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const { addToast } = useToast();
     const [user, setUser] = useState<AuthUser | null>(null);
     const [authLoading, setAuthLoading] = useState(true);
-    const [darkMode, setDarkMode] = useState<boolean>(false);
+    const darkMode = useSyncExternalStore(onThemeChange, isDark);
     const [userSettings, setUserSettings] = useState<UserSettings>({ comprehensionLevel: 'Beginner', selectedLanguage: 'English' });
     const [isPollingMessages, setIsPollingMessages] = useState<boolean>(false);
     const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
@@ -249,8 +258,6 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // updated before the handlers run is the same guarantee without the loop.
     const userRef = useRef<AuthUser | null>(null);
     const currentUser = () => user ?? userRef.current;
-
-    const toggleDarkMode = () => setDarkMode((prev) => !prev);
 
     const _callApiWithTokenInternal = useCallback(async (url: string, method: string, body?: any) => {
         const user = currentUser();
@@ -757,8 +764,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         user,
         setUser,
         darkMode,
-        toggleDarkMode,
-        setDarkMode,
+        setDarkMode: pickTheme,
         userSettings,
         setUserSettings,
         isPollingMessages,

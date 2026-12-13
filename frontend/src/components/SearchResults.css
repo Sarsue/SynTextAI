@@ -29,7 +29,7 @@
 .search-error {
     margin: 0 0 12px;
     font-size: 0.85rem;
-    color: #b00020;
+    color: var(--danger);
 }
 
 .search-hits {
@@ -114,8 +114,7 @@
     border-radius: 2px;
 }
 
-.dark-mode .search-hit-snippet mark,
-:root[data-theme='dark'] .search-hit-snippet mark {
+.dark-mode .search-hit-snippet mark {
     background-color: #6b5b12;
     color: #ffffff;
 }

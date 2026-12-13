@@ -97,9 +97,11 @@ def test_an_edited_paragraph_shows_in_english_and_the_rest_stays():
 
 @EVERY_PAGE
 @pytest.mark.parametrize("language", list(guide.NAMES))
-def test_a_page_is_whole_without_any_script(language, page):
+def test_a_page_is_whole_without_its_script(language, page):
     html = guide.html(language, page)
-    assert "<script" not in html and "**" not in re.sub(r"<(pre|code).*?</\1>", "", html, flags=re.S)
+    # The one script only picks light or dark; the words are all in the page.
+    assert re.findall(r"<script[^>]*>", html) == ['<script src="/theme.js">']
+    assert "**" not in re.sub(r"<(pre|code).*?</\1>", "", html, flags=re.S)
     assert html.count("<h1>") == 1
     # Search engines want every language to name all of them, itself included.
     for code in guide.NAMES:

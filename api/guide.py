@@ -2,7 +2,8 @@
 
 Each language is a whole page of its own, written here and not in the browser,
 so a search engine reads the same words a person does and can offer a French
-reader the French page. It needs no script.
+reader the French page. Nothing on it needs a script; the one it loads,
+frontend/public/theme.js, only picks light or dark the way the app does.
 
 Three pages, from the two files GitHub shows, so nothing here holds a second
 copy of the text:
@@ -362,6 +363,7 @@ def html(language: str, page: Page) -> str:
 <meta property="og:url" content="{address(language, page)}">
 <meta property="og:image" content="{SITE}/og-image.png">
 <link rel="icon" href="/favicon.ico">
+<script src="/theme.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap">
 <link rel="stylesheet" href="/docs.css">
 </head>
