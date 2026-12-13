@@ -147,7 +147,8 @@ ENV HF_HUB_OFFLINE=1 \
 # Copy the rest of the backend files
 COPY api/ ./api/
 
-# The developer guide and its translations, shown at /docs (api/guide.py).
+# What /docs shows, and its translations (api/guide.py).
+COPY README.md ./
 COPY docs/DEVELOPERS.md ./docs/
 COPY docs/translations/ ./docs/translations/
 

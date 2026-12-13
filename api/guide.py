@@ -1,21 +1,27 @@
-"""The developer guide, as the app shows it at /docs/<language>.
+"""The docs, as every install shows them at /docs/<language>.
 
 Each language is a whole page of its own, written here and not in the browser,
 so a search engine reads the same words a person does and can offer a French
 reader the French page. It needs no script.
 
-One source: docs/DEVELOPERS.md, the file GitHub shows. Nothing here holds a
-second copy of it. docs/translations/developers.<lang>.json holds the other
-languages, keyed by the English text, the same way the interface is translated
-(frontend/src/i18n). So when somebody rewrites one paragraph, only that
-paragraph goes back to English until it is translated again; the rest stays.
+Three pages, from the two files GitHub shows, so nothing here holds a second
+copy of the text:
 
-The guide is cut into small pieces: a heading, a paragraph, one list item, one
+    /docs/fr            Install and use     sections of README.md
+    /docs/fr/run        Run it              sections of README.md
+    /docs/fr/build      Build on it         docs/DEVELOPERS.md
+
+docs/translations/<lang>.json holds the other languages, keyed by the English
+text, the same way the interface is translated (frontend/src/i18n). So when
+somebody rewrites one paragraph, only that paragraph goes back to English until
+it is translated again; the rest stays.
+
+The text is cut into small pieces: a heading, a paragraph, one list item, one
 table cell. Code blocks are never translated. A translation is used only if it
 keeps every `code` word, link and placeholder of the English (`faithful`), so a
 command can never be wrong in one language and right in another.
 
-After changing the guide, from a checkout:
+After changing README.md or docs/DEVELOPERS.md, from a checkout:
 
     python -m api.guide                           says what is missing
     python -m api.guide --write --model <name>    translates it
@@ -54,14 +60,38 @@ NAMES = {
 # this one is the original, as the home page does (frontend/index.html).
 SITE = "https://syntextai.com"
 REPO_FILES = "https://github.com/Sarsue/SynTextAI/blob/master/"
-# What the page says around the guide. Translated with it, in the same files.
-CONTENTS, ABOUT, BY_AI, PARTLY, LANGUAGE = PAGE_WORDS = (
+# What the pages say around the text. Translated with it, in the same files.
+CONTENTS, BY_AI, PARTLY, LANGUAGE = _AROUND = (
     "Contents",
-    "How to add your own tools, pages and AI models to Syntext.",
     "Translated by AI. If something is unclear, the English is the original.",
     "Some parts are still in English.",
     "Language",
 )
+
+
+class Page(NamedTuple):
+    path: str                       # after /docs/<language>
+    name: str                       # in the menu, and the heading of a README page
+    about: str                      # for search engines
+    sections: Optional[tuple]       # README.md's, by address; None is all of DEVELOPERS.md
+
+
+# README sections left out are about the project, not the product: how the code
+# works, contributing, the license.
+PAGES = (
+    Page("", "Install and use",
+         "Install Syntext, pin it to your phone or computer, and see what it reads and does.",
+         ("get-started", "if-your-computer-warns-you", "pinning-it", "what-it-does", "requirements",
+          "limitations", "support-and-sponsorship")),
+    Page("/run", "Run it",
+         "Reach Syntext from anywhere, use your own AI models, back it up and keep it up to date.",
+         ("two-ways-to-run-it", "reach-it-from-anywhere", "audio-and-video", "configuration",
+          "roles-and-security", "backup-and-restore", "nightly-backups-automatically", "updating",
+          "for-developers-run-from-source")),
+    Page("/build", "Build on it",
+         "How to add your own tools, pages and AI models to Syntext.", None),
+)
+PAGE_WORDS = (*_AROUND, *(p.name for p in PAGES), *(p.about for p in PAGES))
 
 _FENCE = re.compile(r"^\s*```")
 _HEADING = re.compile(r"^(#{1,6}) +(.*)$")
@@ -135,8 +165,13 @@ def faithful(english: str, translated: str) -> bool:
     if "|" not in english and "|" in translated:
         return False
     # Markdown shows these asterisks instead of making the words bold (found in Korean).
-    if re.search(r"\*\*[^*]*[^\w\s*]\*\*\w|\w\*\*[^\w\s*][^*]*\*\*", translated):
-        return False
+    parts = translated.split("**")
+    for n in range(1, len(parts) - 1, 2):
+        before, bold, after = parts[n - 1], parts[n], parts[n + 1]
+        if re.search(r"[^\w\s]$", bold) and re.match(r"\w", after):
+            return False
+        if re.match(r"[^\w\s]", bold) and re.search(r"\w$", before):
+            return False
     return (
         Counter(_CODE.findall(english)) == Counter(_CODE.findall(translated))
         and Counter(_LINK.findall(english)) == Counter(_LINK.findall(translated))
@@ -150,13 +185,37 @@ def slug(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
-def english() -> str:
-    with open(os.path.join(DOCS, "DEVELOPERS.md"), encoding="utf-8") as f:
+def _read(*path: str) -> str:
+    with open(os.path.join(DOCS, *path), encoding="utf-8") as f:
         return f.read()
 
 
+def english(page: Page) -> str:
+    """The English Markdown of one page."""
+    if page.sections is None:
+        return _read("DEVELOPERS.md")
+    # Cut README.md at its headings, outside code, and take this page's parts.
+    parts: Dict[str, str] = {}
+    current, above, fenced = "", "", False
+    for line in _read("..", "README.md").splitlines():
+        fenced ^= bool(_FENCE.match(line))
+        if not fenced and (found := _HEADING.match(line)):
+            current = slug(found[2])
+            # A part standing apart from the heading it was under moves up a level.
+            parent = len(found[1]) == 2
+            above = current if parent else above
+            level = "##" if parent or above not in page.sections else found[1]
+            line = f"{level} {found[2]}"
+        parts[current] = parts.get(current, "") + line + "\n"
+    return f"# {page.name}\n\n" + "\n".join(parts[name] for name in page.sections)
+
+
+def all_english() -> str:
+    return "\n".join(english(page) for page in PAGES)
+
+
 def _path(language: str) -> str:
-    return os.path.join(DOCS, "translations", f"developers.{language}.json")
+    return os.path.join(DOCS, "translations", f"{language}.json")
 
 
 def translations(language: str) -> Dict[str, str]:
@@ -170,8 +229,8 @@ def translations(language: str) -> Dict[str, str]:
 
 
 def missing(language: str, markdown: Optional[str] = None) -> List[str]:
-    """Pieces of the guide with no usable translation, in reading order."""
-    return _untranslated(markdown if markdown is not None else english(), translations(language))
+    """Pieces with no usable translation, in reading order; of every page by default."""
+    return _untranslated(markdown if markdown is not None else all_english(), translations(language))
 
 
 def _texts(markdown: str) -> List[str]:
@@ -200,14 +259,36 @@ def build(markdown: str, known: Dict[str, str]) -> List[Dict[str, Any]]:
     return sections
 
 
-def _renderer() -> MarkdownIt:
+@lru_cache(maxsize=1)
+def places() -> Dict[str, Page]:
+    """Which page each section is on, by the section's address."""
+    found: Dict[str, Page] = {}
+    for page in PAGES:
+        for section in build(english(page), {})[1:]:
+            found.setdefault(section["id"], page)
+    return found
+
+
+def _href(href: str, language: str, page: Page) -> str:
+    """A link written for GitHub, as these pages need it."""
+    if re.match(r"[a-z]+:", href):
+        return href
+    file, _, part = href.partition("#")
+    here = "docs/DEVELOPERS.md" if page.sections is None else "README.md"
+    file = os.path.normpath(os.path.join(os.path.dirname(here), file)) if file else here
+    if file == "docs/DEVELOPERS.md":
+        return f"/docs/{language}/build" + (f"#{part}" if part else "") if here != file else f"#{part}"
+    target = places().get(part) if part else PAGES[0]
+    if file == "README.md" and target is not None and target.sections is not None:
+        return f"/docs/{language}{target.path}" + (f"#{part}" if part else "")
+    return REPO_FILES + file + (f"#{part}" if part else "")
+
+
+def _renderer(language: str, page: Page) -> MarkdownIt:
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
 
     def link(tokens, at, options, env):
-        # Written for GitHub: "../README.md" is a file beside the guide.
-        href = tokens[at].attrs.get("href", "")
-        if href.startswith("../"):
-            tokens[at].attrSet("href", REPO_FILES + href[3:])
+        tokens[at].attrSet("href", _href(tokens[at].attrs.get("href", ""), language, page))
         return md.renderer.renderToken(tokens, at, options, env)
 
     md.renderer.rules["link_open"] = link
@@ -228,25 +309,31 @@ def _tag(language: str) -> str:
     return "zh-Hans" if language == "zh" else language
 
 
-def address(language: str) -> str:
-    return f"{SITE}/docs/{language}"
+def address(language: str, page: Page) -> str:
+    return f"{SITE}/docs/{language}{page.path}"
 
 
-@lru_cache(maxsize=len(NAMES))
-def page(language: str) -> str:
-    """The whole page in one language. Made once; the files ship with the release."""
-    markdown, known = english(), translations(language)
-    sections, md = build(markdown, known), _renderer()
+@lru_cache(maxsize=len(NAMES) * len(PAGES))
+def html(language: str, page: Page) -> str:
+    """One page in one language. Made once; the files ship with the release."""
+    markdown, known = english(page), translations(language)
+    sections, md = build(markdown, known), _renderer(language, page)
 
     def say(text: str) -> str:
         return escape(known.get(text) or text)
 
     title = _plain(sections[0]["title"])
-    menu = "".join(f'<li><a href="#{s["id"]}">{_plain(s["title"])}</a></li>' for s in sections if s["level"] == 2)
+    parts = "".join(f'<li><a href="#{s["id"]}">{_plain(s["title"])}</a></li>' for s in sections if s["level"] == 2)
+    current = ' aria-current="page"'
+    tabs = "".join(f'<a href="/docs/{language}{p.path}"{current if p is page else ""}>{say(p.name)}</a>' for p in PAGES)
+    menu = "".join(
+        f'<li><a href="/docs/{language}{p.path}"{current if p is page else ""}>{say(p.name)}</a>'
+        f'{f"<ul>{parts}</ul>" if p is page else ""}</li>' for p in PAGES)
     picker = "".join(
-        f'<li><a href="/docs/{code}" hreflang="{_tag(code)}" lang="{_tag(code)}"'
-        f'{" aria-current=page" if code == language else ""}>{name}</a></li>' for code, name in NAMES.items())
-    alternates = "".join(f'<link rel="alternate" hreflang="{_tag(code)}" href="{address(code)}">\n' for code in NAMES)
+        f'<li><a href="/docs/{code}{page.path}" hreflang="{_tag(code)}" lang="{_tag(code)}"'
+        f'{current if code == language else ""}>{name}</a></li>' for code, name in NAMES.items())
+    alternates = "".join(
+        f'<link rel="alternate" hreflang="{_tag(code)}" href="{address(code, page)}">\n' for code in NAMES)
     note = ""
     if language != "en":
         partly = f" {say(PARTLY)}" if _untranslated(markdown, known) else ""
@@ -255,7 +342,7 @@ def page(language: str) -> str:
     body = []
     for n, s in enumerate(sections):
         level = min(s["level"], 4)
-        contents = f'<details class="docs-contents"><summary>{say(CONTENTS)}</summary><ul>{menu}</ul></details>\n'
+        contents = f'<details class="docs-contents"><summary>{say(CONTENTS)}</summary><ul>{parts}</ul></details>\n'
         body.append(
             f'<section id="{s["id"]}">\n<h{level}>{_plain(s["title"])}</h{level}>\n{note if n == 0 else ""}'
             f'{md.render(s["body"])}{contents if n == 0 else ""}</section>\n')
@@ -266,13 +353,13 @@ def page(language: str) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} | Syntext</title>
-<meta name="description" content="{say(ABOUT)}">
-<link rel="canonical" href="{address(language)}">
-{alternates}<link rel="alternate" hreflang="x-default" href="{SITE}/docs">
+<meta name="description" content="{say(page.about)}">
+<link rel="canonical" href="{address(language, page)}">
+{alternates}<link rel="alternate" hreflang="x-default" href="{address("en", page)}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="{title}">
-<meta property="og:description" content="{say(ABOUT)}">
-<meta property="og:url" content="{address(language)}">
+<meta property="og:description" content="{say(page.about)}">
+<meta property="og:url" content="{address(language, page)}">
 <meta property="og:image" content="{SITE}/og-image.png">
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap">
@@ -286,6 +373,7 @@ def page(language: str) -> str:
 <div class="docs-layout">
 <nav class="docs-menu" aria-label="{say(CONTENTS)}"><ul>{menu}</ul></nav>
 <main class="docs-body">
+<nav class="docs-tabs">{tabs}</nav>
 {"".join(body)}</main>
 </div>
 </body>
@@ -294,12 +382,14 @@ def page(language: str) -> str:
 
 
 def sitemap() -> str:
-    """What search engines should read: the home page and the guide in each language."""
-    others = "".join(f'<xhtml:link rel="alternate" hreflang="{_tag(c)}" href="{address(c)}"/>' for c in NAMES)
-    urls = f"<url><loc>{SITE}/</loc></url>\n" + "".join(
-        f"<url><loc>{address(c)}</loc>{others}</url>\n" for c in NAMES)
+    """What search engines should read: the home page and every page in each language."""
+    urls = [f"<url><loc>{SITE}/</loc></url>\n"]
+    for page in PAGES:
+        others = "".join(
+            f'<xhtml:link rel="alternate" hreflang="{_tag(c)}" href="{address(c, page)}"/>' for c in NAMES)
+        urls += [f"<url><loc>{address(c, page)}</loc>{others}</url>\n" for c in NAMES]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-            f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{urls}</urlset>\n')
+            f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{"".join(urls)}</urlset>\n')
 
 
 def preferred(accept_language: str) -> str:
@@ -327,7 +417,7 @@ _RULES = """- Plain, natural, direct {language}, as a native technical writer wo
 {terms}
 - What some words mean here: "plug-in" and "add-on" are software extensions. "job" is a background task. "worker" is the background process, so keep the word worker. "label" is the plug-in's description file. "contract" is the version of the interface a plug-in is written for. "toolbox" is the set of functions a plug-in may call, and "helper" is one of those functions. "timings" are timestamps in a transcript. "embeds" means computes search vectors. "reader" is code that reads a file format. "draws" means displays on the screen. "lane" is a queue. "refused" means rejected. "install" is one company's installed copy of Syntext. "draft" is a document not yet approved. "sheet" is a spreadsheet tab. "run" is one execution of a tool."""
 
-_TRANSLATE = """You translate the developer guide of Syntext, a document question-answering app a company runs on its own server, from English into {language}.
+_TRANSLATE = """You translate the documentation of Syntext, a document question-answering app a company runs on its own server, from English into {language}.
 
 Rules:
 {rules}
@@ -341,7 +431,7 @@ Entries follow in reading order. Reply with only a JSON object mapping each numb
 _GUIDE_TERMS = ["job", "run (one execution of a tool)", "label (the plug-in's description file)", "contract",
                 "toolbox", "helper", "starter", "install", "recipe", "plug-in", "plug-in page", "draft",
                 "passage", "permission", "upload", "reader"]
-_CHOOSE = """A developer guide for a self-hosted document question-answering app is being translated into {language}. Choose one {language} word or short phrase for each term below, to be used everywhere in the guide: what developers who speak {language} really say, keeping an English word where they do.
+_CHOOSE = """The documentation of a self-hosted document question-answering app is being translated into {language}. Choose one {language} word or short phrase for each term below, to be used everywhere in it: what developers who speak {language} really say, keeping an English word where they do.
 
 {rules}
 
@@ -356,12 +446,13 @@ _WORDS = "_terms"
 _AT_ONCE = asyncio.Semaphore(12)
 
 # Words the interface already translates, so the guide and the menus agree.
-_TERMS = ["Tools", "Settings", "Workspace", "Chat", "Find", "Write", "History", "Run", "Connections"]
+_TERMS = ["Tools", "Settings", "Workspace", "Chat", "Find", "Write", "History", "Run", "Connections",
+          "Team", "Privacy", "Owner", "Admin", "Staff"]
 
 
 # How the menus speak to people, so the guide sounds like the same app.
 _ADDRESS = {"es": "tú", "it": "tu", "nl": "je", "vi": "bạn", "pt": "você",
-            "fr": "vous", "de": "Sie", "ru": "вы"}
+            "fr": "vous", "de": "Sie", "ru": "вы", "zh": "你"}
 
 
 def _chinese_marks(text: str) -> str:
@@ -425,7 +516,7 @@ async def _translate(language: str, texts: List[str], terms: str, model: Optiona
 
 async def write(language: str, model: Optional[str] = None) -> List[str]:
     """Translate what is missing and save it. Returns what still is."""
-    markdown = english()
+    markdown = all_english()
     known = translations(language)
     terms = _menu_words(language)
     if _untranslated(markdown, known):

@@ -62,6 +62,7 @@ EXEMPT = {
     ("addon_tools.py", "delete_history_item"): "history.remove requires READ and deletes only the caller's own item (api/history.py, test_history.py)",
     ("addon_tools.py", "run_tool"): "the toolbox's tools.run requires the tool's needs and checks a picked document is in the workspace (api/addon/tools.py, test_addon_tools.py)",
     ("guide.py", "docs"): "public: the developer guide, files that ship with Syntext, no one's data (api/guide.py)",
+    ("guide.py", "docs_other_page"): "public: the docs, files that ship with Syntext, no one's data (api/guide.py)",
     ("guide.py", "docs_page"): "public: the developer guide, files that ship with Syntext, no one's data (api/guide.py)",
     ("guide.py", "sitemap"): "public: the developer guide, files that ship with Syntext, no one's data (api/guide.py)",
     ("privacy_settings.py", "get_privacy"): "install-wide, owners and admins only (_admin), no workspace data (test_privacy.py)",

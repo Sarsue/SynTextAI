@@ -1,11 +1,11 @@
-"""The developer guide's addresses (api/guide.py makes the pages).
+"""The addresses of the docs (api/guide.py makes the pages).
 
-Public: somebody deciding whether to build on Syntext has no account yet, and
+Public: somebody deciding whether to use Syntext has no account yet, and
 neither does a search engine.
 
-    /docs               the guide in the browser's language
-    /docs/fr            the guide in French
-    /docs/fr#tools      one part of it
+    /docs               the docs in the browser's language
+    /docs/fr            the first page in French; /docs/fr/run, /docs/fr/build
+    /docs/fr/build#tools    one part of a page
     /docs/tools         the same part, in the browser's language
 """
 from fastapi import APIRouter, Request
@@ -34,9 +34,18 @@ async def docs(request: Request):
 @guide_router.get("/docs/{name}")
 async def docs_page(name: str, request: Request):
     if name in guide.NAMES:
-        return HTMLResponse(guide.page(name), headers=_FRESH)
-    known = {s["id"] for s in guide.build(guide.english(), {})}
-    return _in_their_language(request, f"#{name}" if name in known else "")
+        return HTMLResponse(guide.html(name, guide.PAGES[0]), headers=_FRESH)
+    page = guide.places().get(name)
+    return _in_their_language(request, f"{page.path}#{name}" if page else "")
+
+
+@guide_router.head("/docs/{language}/{name}")
+@guide_router.get("/docs/{language}/{name}")
+async def docs_other_page(language: str, name: str, request: Request):
+    page = next((p for p in guide.PAGES if p.path == f"/{name}"), None)
+    if page is None or language not in guide.NAMES:
+        return _in_their_language(request, page.path if page else "")
+    return HTMLResponse(guide.html(language, page), headers=_FRESH)
 
 
 @guide_router.head("/sitemap.xml")

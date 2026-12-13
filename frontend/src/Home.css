@@ -155,11 +155,6 @@ body {
     flex-shrink: 0;
 }
 
-/* The logos under each install step: where it runs, where it pins. */
-.home-os-row { margin-top: 12px; }
-.home-actions--start { justify-content: flex-start; margin-top: 40px; }
-.home-os-chip { display: inline-flex; align-items: center; }
-.home-os-chip .home-os-icon { width: 14px; height: 14px; margin-right: 6px; }
 
 /* ─── Hero ─────────────────────────────────────────────────────────────── */
 .home-hero {
@@ -210,11 +205,17 @@ body {
     flex-wrap: wrap;
     justify-content: center;
 }
+/* Beside text that starts at the left, so the buttons do too. */
+.home-actions--start { justify-content: flex-start; margin-top: 40px; }
+
+.home-open { text-align: center; font-size: 1rem; padding-top: 48px; padding-bottom: 48px; }
+.home-open p { margin: 0; color: #777; }
+.home-open a, .home-footnote a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 .home-footnote {
     margin: 16px 0 0;
-    font-size: 0.8rem;
-    color: #bbb;
+    font-size: 0.9rem;
+    color: #777;
 }
 
 .dark-mode .home-footnote { color: #555; }
@@ -429,26 +430,6 @@ body {
 }
 
 .dark-mode .home-step-body { color: #666; }
-
-/* What it supports: short lists as quiet chips. */
-.home-chips {
-    list-style: none;
-    margin: 4px 0 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.home-chip {
-    font-size: 0.85rem;
-    color: #555;
-    border: 1px solid #e4e4e4;
-    border-radius: 999px;
-    padding: 4px 12px;
-}
-
-.dark-mode .home-chip { color: #aaa; border-color: #2a2a2a; }
 
 /* The one command, copyable. */
 .home-code {
@@ -744,6 +725,11 @@ body {
 }
 
 @media (max-width: 480px) {
+    /* The language, Docs and Sign in fit a phone in every language. */
+    .home-header { padding: 0 16px; }
+    .home-header-actions { gap: 0; }
+    .home-link { padding: 6px 7px; font-size: 0.85rem; white-space: nowrap; }
+    .home-header .home-language { width: 92px; }
     .home-hero { padding: 64px 20px 56px; }
     .home-usecases { grid-template-columns: 1fr; }
     .home-headline { font-size: 2.2rem; }

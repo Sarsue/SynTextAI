@@ -309,30 +309,53 @@ native speaker's review (`_review` in each file). Still English: `Home.tsx`
 (the marketing page), server error `detail` messages, and titles the server
 writes, such as "New Chat".
 
-### The developer guide at /docs
+### The docs at /docs
 
-Built 2026-12-12 at Osas's request. `docs/DEVELOPERS.md` is the only copy of the
-text: GitHub shows it, and every install shows it for its own version, with no
-internet. `/docs/<language>` is a whole page the server writes (`api/guide.py`,
-`api/routes/guide.py`, style in `frontend/public/docs.css`), with no script.
-`/docs` and `/docs/<section>` forward to the browser's language.
+The developer guide was built 2026-12-12 at Osas's request. The same day he asked
+for the detail on the home page to move here too, so the home page only has to
+say what Syntext is and how to get it. Three pages, from the two files GitHub
+shows, with no second copy of any text:
 
+| Address | Page | Source |
+| --- | --- | --- |
+| `/docs/<language>` | Install and use | sections of `README.md` |
+| `/docs/<language>/run` | Run it | sections of `README.md` |
+| `/docs/<language>/build` | Build on it | `docs/DEVELOPERS.md` |
+
+Every install shows them for its own version, with no internet. Each is a whole
+page the server writes (`api/guide.py`, `api/routes/guide.py`, style in
+`frontend/public/docs.css`), with no script. `/docs` and `/docs/<section>` forward
+to the browser's language and the page that has the section.
+
+- **Which README section goes where** is the `PAGES` list in `api/guide.py`, by
+  heading. Rename a README heading and a test fails until the list follows. A
+  link between the two files is rewritten to the right page; what no page shows
+  (how the code works, the license) links to GitHub.
+- **The home page links to `#if-your-computer-warns-you`** under the download
+  buttons, because Mac and Windows warn about a download that is not signed.
+- **Backups for people who downloaded Syntext.** The README only worked for
+  people with the source. The backup script is in the image, so they copy it out
+  once. Checked 2026-12-12 on a Mac with a fresh, empty install: backup, then
+  restore. Not checked on Windows, where it needs a WSL terminal.
 - **Why not a page of the app:** it was one for its first hours. The app's
   addresses live after a `#`, which search engines ignore, so the whole site was
   one page to them. Now each language has its own address, names the other ten
   (`hreflang`), and is in `/sitemap.xml`. Every install's copy names
   syntextai.com as the original. Being listed is up to the search engine.
-- **Translations** are in `docs/translations/developers.<lang>.json`, keyed by
-  the English text, one entry per paragraph, list item or table cell. An edited
+- **Translations** are in `docs/translations/<lang>.json`, keyed by the
+  English text, one entry per paragraph, list item or table cell. An edited
   paragraph shows in English until it is translated; the rest stays.
-- **After editing the guide:** `python -m api.guide` says what is missing,
+- **After editing README.md or docs/DEVELOPERS.md:** `python -m api.guide` says what is missing,
   `--write --model <a strong model>` fills it in. `test_guide.py` fails until
   then. A translation that changes a command, link or bold mark is refused.
 - **The model matters.** gpt-oss-20b kept every command right and still got
   meanings wrong in French ("form" as shape, "passing failure" as a tolerable
   one); a second pass as its own editor did not fix it. Claude Sonnet 5.5 did,
   for about 25 cents a language. Terms are chosen once per language and kept in
-  the file (`_terms`), or each batch picks its own word for "job".
+  the file (`_terms`), or each batch picks its own word for "job". Menu words
+  come from the interface's own translations. Page names are too short to
+  translate without context ("Run it" became nonsense in Dutch), so those were
+  written by hand.
 - **Machine-translated.** Read for meaning in the passages on trust, data loss
   and permissions, but no native speaker has reviewed it. The page says so.
 - **The framework's automatic API page is off.** It held `/docs`, and loaded

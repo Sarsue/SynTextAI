@@ -35,7 +35,7 @@ const ToGuide: React.FC = () => {
     const { section } = useParams();
     const { language } = useT();
     React.useEffect(() => {
-        window.location.replace(`/docs/${language}${section ? `#${section}` : ''}`);
+        window.location.replace(section ? `/docs/${language}/build#${section}` : `/docs/${language}`);
     }, [section, language]);
     return null;
 };

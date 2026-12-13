@@ -30,16 +30,19 @@ Install once. Use it on every device.
 Run the download again any time to update. `Syntext stop` in a terminal stops
 it. Syntext keeps its files in a `Syntext` folder in your home folder.
 
-The download is not signed yet, so the first open warns you:
-
-- **Mac:** System Settings, Privacy & Security, Open Anyway.
-- **Windows:** More info, then Run anyway.
-
 Direct downloads:
 [Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·
 [Windows](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe) ·
 Linux ([Intel/AMD](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz),
 [ARM](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz))
+
+### If your computer warns you
+
+Mac and Windows warn you the first time you open the download, because it is not
+signed yet. To open it:
+
+- **Mac:** System Settings, Privacy & Security, Open Anyway.
+- **Windows:** More info, then Run anyway.
 
 ### Pinning it
 
@@ -55,7 +58,8 @@ Want to read or change the code? See
 [For developers: run from source](#for-developers-run-from-source). To extend
 Syntext for your own work, with your own tools and pages, see
 [Building on Syntext](docs/DEVELOPERS.md). It starts with a plug-in you can copy.
-Your own install shows the same guide at `/docs`, in 11 languages.
+Your own install shows these instructions and that guide at `/docs`, in 11
+languages.
 
 ## What it does
 
@@ -75,7 +79,7 @@ Your own install shows the same guide at `/docs`, in 11 languages.
   recording; a page is kept as text with its source.
 - **Hybrid search.** Finds passages by meaning and by exact words, including
   identifiers such as error codes, part numbers and figures, then ranks them
-  together.
+  together. You can add a reranking model (`RERANK_URL`).
 - **Tools.** Write turns your documents into a new one, such as an SOP, as a
   draft to check. Tidy a spreadsheet keeps the columns that matter for what you
   need and applies your own rules, such as "Amount below 0 means remove". Save
@@ -96,7 +100,9 @@ Your own install shows the same guide at `/docs`, in 11 languages.
 - **Your team, by invitation.** One company per install. The owner invites people
   from Settings and chooses each person's role and which workspaces they see.
 - **Your language.** Each person chooses the language answers come back in, or
-  leaves it to match the language of the question.
+  leaves it to match the language of the question. The menus come in English,
+  Chinese, Spanish, French, Portuguese, German, Italian, Dutch, Korean,
+  Vietnamese and Russian.
 - **Works with your AI assistant.** An MCP connector lets Claude and other
   assistants search your documents, never with more access than the person who
   connected them.
@@ -289,6 +295,9 @@ setting, and the setup page takes the company, the owner and the model key. To
 change a default, put it in a `.env` next to the compose file (`env.example`
 lists them all) and run `./start.sh` again.
 
+If you downloaded Syntext, both files are in the `Syntext` folder in your home
+folder. Change `.env` there, then run Syntext again instead of `./start.sh`.
+
 **Settings you are most likely to change**
 
 | Variable | What it is |
@@ -331,6 +340,14 @@ lists them all) and run `./start.sh` again.
   bucket if you chose S3. Nothing is sent to us.
 
 ## Backup and restore
+
+If you downloaded Syntext, first get the backup script, once. Open a terminal in
+the `Syntext` folder in your home folder, with Syntext running (on Windows, use a
+WSL terminal):
+
+```bash
+docker compose -f docker-compose.selfhost.yml cp app:/app/syntext .
+```
 
 One command backs up everything that makes up your install, in one dated file:
 
@@ -385,8 +402,9 @@ in throwaway Docker containers.
 
 ## Updating
 
-Installed with the launcher: run it again. Installed with `./start.sh`: run `git pull && ./start.sh` again. It downloads
-the newest image and restarts; the migration step updates the database first.
+If you downloaded Syntext, run it again. If you run it from source, run
+`git pull && ./start.sh`. Either way it downloads the newest image and restarts;
+the migration step updates the database first.
 
 For a server that should keep itself up to date, building from source:
 

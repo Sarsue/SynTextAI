@@ -1,37 +1,42 @@
-"""The developer guide at /docs, in every interface language (api/guide.py)."""
+"""The docs at /docs, in every interface language (api/guide.py)."""
 import re
 
 import pytest
 
 from api import guide
 
+INSTALL, RUN, BUILD = guide.PAGES
+EVERY_PAGE = pytest.mark.parametrize("page", guide.PAGES, ids=["install", "run", "build"])
+
 
 @pytest.fixture(autouse=True)
 def fresh():
-    guide.page.cache_clear()
+    guide.html.cache_clear()
     yield
-    guide.page.cache_clear()
+    guide.html.cache_clear()
 
 
 def _flat(text):
     return " ".join(text.split())
 
 
-def test_cutting_the_guide_up_loses_nothing():
-    whole = guide.english()
+@EVERY_PAGE
+def test_cutting_a_page_up_loses_nothing(page):
+    whole = guide.english(page)
     assert _flat("".join(p.before + p.text + p.after for p in guide.pieces(whole))) == _flat(whole)
 
 
 @pytest.mark.parametrize("language", list(guide.LANGUAGES))
 def test_every_language_is_complete(language):
-    # Failing after an edit to docs/DEVELOPERS.md? Run `python -m api.guide --write`.
+    # Failing after an edit to README.md or docs/DEVELOPERS.md? Run `python -m api.guide --write`.
     assert guide.missing(language) == []
 
 
-@pytest.mark.parametrize("language", ["en", *guide.LANGUAGES])
-def test_code_and_links_are_the_same_in_every_language(language):
-    shown = guide.build(guide.english(), guide.translations(language))
-    original = guide.build(guide.english(), {})
+@EVERY_PAGE
+@pytest.mark.parametrize("language", list(guide.LANGUAGES))
+def test_code_is_the_same_in_every_language(language, page):
+    original = guide.build(guide.english(page), {})
+    shown = guide.build(guide.english(page), guide.translations(language))
     assert [s["id"] for s in shown] == [s["id"] for s in original]
     for there, here in zip(original, shown):
         blocks = r"^[ ]*```.*?^[ ]*```"
@@ -39,10 +44,28 @@ def test_code_and_links_are_the_same_in_every_language(language):
         assert there["body"].count("\n") == here["body"].count("\n")
 
 
-def test_every_link_inside_the_guide_goes_somewhere():
-    ids = [s["id"] for s in guide.build(guide.english(), {})]
-    assert len(ids) == len(set(ids))
-    assert set(re.findall(r"\]\(#([^)]+)\)", guide.english())) <= set(ids)
+def test_readme_parts_are_taken_whole_and_moved_up_a_level():
+    run = {s["id"]: s for s in guide.build(guide.english(RUN), {})}
+    # On the README these two sit under "Deploy", which no page shows.
+    assert run["reach-it-from-anywhere"]["level"] == 2 and "cloudflare" in run["reach-it-from-anywhere"]["body"].lower()
+    # This one is still under its own heading. A "#" line in a code block is not a heading.
+    assert run["nightly-backups-automatically"]["level"] == 3
+    assert "speech-gpu" in run["audio-and-video"]["body"]
+
+
+def test_links_written_for_github_stay_in_the_docs():
+    def to(href, page):
+        return guide._href(href, "fr", page)
+
+    assert to("#tools", BUILD) == "#tools"
+    assert to("../README.md#configuration", BUILD) == "/docs/fr/run#configuration"
+    assert to("../README.md", BUILD) == "/docs/fr"
+    assert to("docs/DEVELOPERS.md", INSTALL) == "/docs/fr/build"
+    assert to("#reach-it-from-anywhere", INSTALL) == "/docs/fr/run#reach-it-from-anywhere"
+    # What no page shows is read on GitHub.
+    assert to("LICENSE", INSTALL) == guide.REPO_FILES + "LICENSE"
+    assert to("#how-it-works", INSTALL) == guide.REPO_FILES + "README.md#how-it-works"
+    assert to("https://osas-inc.com", INSTALL) == "https://osas-inc.com"
 
 
 @pytest.mark.parametrize("english, translated, ok", [
@@ -54,6 +77,7 @@ def test_every_link_inside_the_guide_goes_somewhere():
     ("One cell", "Une | cellule", False),                   # would split the table
     ("One line", "", False),
     ("**Use `a`** here.", "여기에는 **`a`**를 쓰세요.", False),  # would show its asterisks
+    ("**A:** one. **B:** two.", "**甲**：一。**乙**：二。", True),        # two bold words, both fine
 ])
 def test_a_translation_that_changes_code_links_or_markup_is_refused(english, translated, ok):
     assert guide.faithful(english, translated) is ok
@@ -71,22 +95,31 @@ def test_an_edited_paragraph_shows_in_english_and_the_rest_stays():
         {"id": "title", "level": 1, "title": "Titre", "body": "Anciens mots.\n\nNew words with `code`."}]
 
 
+@EVERY_PAGE
 @pytest.mark.parametrize("language", list(guide.NAMES))
-def test_a_page_is_whole_without_any_script(language):
-    page = guide.page(language)
-    assert "<script" not in page and "**" not in re.sub(r"<(pre|code).*?</\1>", "", page, flags=re.S)
-    assert page.count("<section ") == 30 and page.count("<h1>") == 1
+def test_a_page_is_whole_without_any_script(language, page):
+    html = guide.html(language, page)
+    assert "<script" not in html and "**" not in re.sub(r"<(pre|code).*?</\1>", "", html, flags=re.S)
+    assert html.count("<h1>") == 1
     # Search engines want every language to name all of them, itself included.
     for code in guide.NAMES:
-        assert f'href="https://syntextai.com/docs/{code}">' in page
-    assert f'<link rel="canonical" href="https://syntextai.com/docs/{language}">' in page
-    # Every link inside the page goes somewhere, and no link still points beside the file.
-    assert set(re.findall(r'href="#([^"]+)"', page)) <= set(re.findall(r'id="([^"]+)"', page))
-    assert 'href="../' not in page
+        assert f'href="https://syntextai.com/docs/{code}{page.path}">' in html
+    assert f'<link rel="canonical" href="https://syntextai.com/docs/{language}{page.path}">' in html
+    # Every link inside the docs goes somewhere, on this page or another.
+    assert set(re.findall(r'href="#([^"]+)"', html)) <= set(re.findall(r'id="([^"]+)"', html))
+    for path, part in re.findall(r'href="/docs/[a-z]+(/[a-z]+)?#([^"]+)"', html):
+        target = next(p for p in guide.PAGES if p.path == path)
+        assert part in [s["id"] for s in guide.build(guide.english(target), {})]
+    assert 'href="../' not in html
+
+
+def test_the_home_page_links_here():
+    # frontend/src/Home.tsx sends people whose computer warned them to this part.
+    assert guide.places()["if-your-computer-warns-you"] is INSTALL
 
 
 def test_text_cannot_become_markup():
-    assert "<b>" not in guide._renderer().render("a <b>bold</b> `<b>`\n\n```\n<b>\n```\n")
+    assert "<b>" not in guide._renderer("en", BUILD).render("a <b>bold</b> `<b>`\n\n```\n<b>\n```\n")
 
 
 @pytest.mark.parametrize("browser, language", [
@@ -107,8 +140,11 @@ async def test_addresses(client):
 
     assert await goes_to("/docs") == (307, "/docs/fr")
     assert await goes_to("/docs", "") == (307, "/docs/en")
-    assert await goes_to("/docs/tools") == (307, "/docs/fr#tools")
+    assert await goes_to("/docs/tools") == (307, "/docs/fr/build#tools")
+    assert await goes_to("/docs/configuration") == (307, "/docs/fr/run#configuration")
     assert await goes_to("/docs/no-such-part") == (307, "/docs/fr")
+    assert await goes_to("/docs/fr/no-such-page") == (307, "/docs/fr")
+    assert (await client.get("/docs/de/run")).status_code == 200
     # Choosing English stays English, whatever the browser prefers.
     english = await client.get("/docs/en", headers={"Accept-Language": "fr"}, follow_redirects=False)
     assert english.status_code == 200 and '<html lang="en">' in english.text
@@ -122,4 +158,4 @@ async def test_the_sitemap_lists_every_language(client):
 
     found = await client.as_(None).get("/sitemap.xml")
     places = [e.text for e in ET.fromstring(found.text).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-    assert places == ["https://syntextai.com/", *(f"https://syntextai.com/docs/{c}" for c in guide.NAMES)]
+    assert places == ["https://syntextai.com/", *(f"https://syntextai.com/docs/{c}{p.path}" for p in guide.PAGES for c in guide.NAMES)]
