@@ -76,4 +76,4 @@ async def test_a_wrong_page_is_refused_when_the_addon_loads(declared):
     addon.page(NAME, "gone", title="Gone", file="gone.html")
     with pytest.raises(ValueError, match="no file gone.html"):
         addon.static(FastAPI(), NAME, str(declared))
-    assert "gone" in pages.unserved(NAME)
+    assert f"{NAME}.gone" in pages.report_unserved()

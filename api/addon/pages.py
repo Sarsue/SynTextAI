@@ -16,6 +16,7 @@ its add-on.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -23,6 +24,8 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from api.addon.context import DEVICE_KINDS, READ, Context, check_name
 from api.core.permissions import Capability
+
+logger = logging.getLogger(__name__)
 
 _FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*)*\.html$")
 
@@ -79,8 +82,12 @@ def serve(addon: str, folder: str) -> None:
             spec.served = True
 
 
-def unserved(addon: str) -> List[str]:
-    return [s.name for s in _pages.values() if s.addon == addon and not s.served]
+def report_unserved() -> List[str]:
+    """Say in the log which pages nobody will see. Called once every add-on has loaded."""
+    names = [f"{s.addon}.{s.name}" for s in _pages.values() if not s.served]
+    for name in names:
+        logger.error("Page %s is not shown, because its add-on did not call addon.static", name)
+    return names
 
 
 def may_be_framed(path: str) -> bool:
@@ -101,4 +108,4 @@ async def available(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
     return out
 
 
-__all__ = ["available", "declared", "may_be_framed", "page", "serve", "unserved"]
+__all__ = ["available", "declared", "may_be_framed", "page", "report_unserved", "serve"]

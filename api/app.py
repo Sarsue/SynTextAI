@@ -360,7 +360,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 from .routes.files import files_router
 from .routes.addon_jobs import addon_jobs_router
 from .routes.addon_tools import addon_tools_router
-from .addon.pages import may_be_framed
+from .addon.pages import may_be_framed, report_unserved
 from .routes.privacy_settings import privacy_router
 from .routes.demo import demo_router
 from .routes.guide import guide_router
@@ -475,6 +475,7 @@ async def addon_assets():
 
 
 _addons.load(app)
+report_unserved()
 
 # Mount static files LAST - this ensures the above routes take precedence
 # Note: StaticFiles will only handle requests for files that exist
