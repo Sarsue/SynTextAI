@@ -57,7 +57,12 @@ const App: React.FC = () => {
     //   authLoading                         Firebase and registration in flight
     //   activeOrganizationId && !orgContext an organization is chosen, its
     //                                       context has not arrived yet
-    const resolving = authLoading || (activeOrganizationId != null && !orgContext);
+    //
+    // The second only with somebody signed in. The browser remembers the
+    // organization after a session expires, and nothing loads its context for
+    // nobody, so without `user` here every guarded page said "Loading..." for
+    // ever instead of asking them to sign in (2026-12-13).
+    const resolving = authLoading || (user != null && activeOrganizationId != null && !orgContext);
 
     const waiting = (
         <div className="auth-page">
