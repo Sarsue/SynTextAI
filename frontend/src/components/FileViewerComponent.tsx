@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { apiFetch } from '../api';
 import './FileViewerComponent.css';
 import { UploadedFile, ProcessingStatus } from './types';
@@ -55,13 +57,13 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
         if (extension === 'pdf') return 'pdf';
         if (['mp4', 'webm', 'ogg', 'mov'].includes(extension)) return 'video';
         if (['mp3', 'm4a', 'wav'].includes(extension)) return 'audio';
-        if (['jpg', 'jpeg', 'png', 'gif'].includes(extension)) return 'image';
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension)) return 'image';
         // No browser renders a .docx, so these are shown from the text we
         // extracted rather than from the original file. The uploader accepts
         // them, the processors handle them, and answers cite them, so falling
         // through to "unsupported" left a document searchable and unreadable at
         // the same time.
-        if (['docx', 'doc', 'txt', 'md', 'xlsx', 'csv'].includes(extension)) return 'extracted';
+        if (['docx', 'doc', 'pptx', 'html', 'htm', 'eml', 'tif', 'tiff', 'txt', 'md', 'xlsx', 'csv'].includes(extension)) return 'extracted';
 
         return null;
     };
@@ -181,6 +183,11 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
             if (pages.length === 0) {
                 return <div className="processing-indicator">{t('No text was extracted from this document.')}</div>;
             }
+            const extension = file.file_name.split('.').pop()?.toLowerCase() || '';
+            const isSlides = extension === 'pptx';
+            // The reader writes these as Markdown: headings, lists and tables.
+            // A .txt or .csv is shown as it was typed.
+            const isFormatted = ['docx', 'pptx', 'html', 'htm', 'eml', 'md'].includes(extension);
             return (
                 <div className="extracted-container file-content-area">
                     {pages.map((p, i) => (
@@ -194,9 +201,21 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                             }
                         >
                             <div className="extracted-page__label">
-                                {t('Page {page}', { page: p.page_number ?? i + 1 })}
+                                {isSlides
+                                    ? t('Slide {n}', { n: p.page_number ?? i + 1 })
+                                    : t('Page {page}', { page: p.page_number ?? i + 1 })}
                             </div>
-                            <pre className="extracted-page__text">{p.content}</pre>
+                            {isFormatted ? (
+                                // No pictures: the text can come from an email, and
+                                // loading one would tell its sender it was read.
+                                <div className="extracted-page__text extracted-page__text--formatted">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']} skipHtml>
+                                        {p.content}
+                                    </ReactMarkdown>
+                                </div>
+                            ) : (
+                                <pre className="extracted-page__text">{p.content}</pre>
+                            )}
                         </section>
                     ))}
                 </div>

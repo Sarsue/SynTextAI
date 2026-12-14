@@ -7,14 +7,14 @@ from typing import Optional, Dict, Any, Type
 
 # Use absolute imports instead of relative imports
 from api.ingestion.base_processor import FileProcessor
-from api.ingestion.docling_processor import DoclingProcessor
+from api.ingestion.docling_processor import DoclingProcessor, IMAGE_EXTENSIONS
 from api.ingestion.spreadsheet import SpreadsheetProcessor
 from api.ingestion.media import MediaProcessor, MEDIA_EXTENSIONS
 
-DOCUMENT_EXTENSIONS = ("pdf", "docx", "md", "txt")
+DOCUMENT_EXTENSIONS = ("pdf", "docx", "pptx", "md", "txt", "html", "htm", "eml")
 SPREADSHEET_EXTENSIONS = ("xlsx", "csv")
 # api/ingestion/__init__.py repeats this list; test_spreadsheet checks they agree.
-SUPPORTED_EXTENSIONS = DOCUMENT_EXTENSIONS + SPREADSHEET_EXTENSIONS + MEDIA_EXTENSIONS
+SUPPORTED_EXTENSIONS = DOCUMENT_EXTENSIONS + IMAGE_EXTENSIONS + SPREADSHEET_EXTENSIONS + MEDIA_EXTENSIONS
 from api.repositories.repository_manager import RepositoryManager
 
 logger = logging.getLogger(__name__)
@@ -54,7 +54,7 @@ class FileProcessingFactory:
         
         # Documents through Docling (docling_processor.py), tables through
         # spreadsheet.py, recordings through media.py. Anything else has no reader and is refused at upload.
-        processor_map = {ext: DoclingProcessor for ext in DOCUMENT_EXTENSIONS}
+        processor_map = {ext: DoclingProcessor for ext in DOCUMENT_EXTENSIONS + IMAGE_EXTENSIONS}
         processor_map.update({ext: SpreadsheetProcessor for ext in SPREADSHEET_EXTENSIONS})
         processor_map.update({ext: MediaProcessor for ext in MEDIA_EXTENSIONS})
 

@@ -39,8 +39,8 @@ class _Doc:
     def __init__(self, md):
         self.md = md
 
-    def export_to_markdown(self, page_no):
-        return self.md
+    def export_to_markdown(self, page_no, image_placeholder="<!-- image -->"):
+        return self.md.replace("<!-- image -->", image_placeholder)
 
 
 class _Chunker:

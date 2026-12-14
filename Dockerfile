@@ -95,9 +95,11 @@ RUN --mount=type=cache,target=/var/cache/apt \
     tesseract-ocr \
     # Scanned Vietnamese pages (route tesseract:vie in api/language/languages.py):
     # 0.95-0.99 of the characters, where RapidOCR's default read 0.78-0.90.
-    # tesseract-ocr brings eng and osd, the script detection that picks a
-    # scan's reader.
     tesseract-ocr-vie \
+    # Scanned Arabic, Persian and Urdu: 97-100% of the words, RapidOCR's 0-2%.
+    tesseract-ocr-ara \
+    tesseract-ocr-fas \
+    tesseract-ocr-urd \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 

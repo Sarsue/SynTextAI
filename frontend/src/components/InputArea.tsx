@@ -17,7 +17,7 @@ import './InputArea.css';
 /** Kept in step with api/ingestion SUPPORTED_EXTENSIONS: a type with no reader
  *  on the server would upload and then fail. Matched on the extension, because
  *  browsers disagree about the type of a .md file. */
-export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'txt', 'md', 'xlsx', 'csv', 'mp3', 'm4a', 'wav', 'mp4', 'mov', 'webm'];
+export const SUPPORTED_EXTENSIONS = ['pdf', 'docx', 'pptx', 'txt', 'md', 'html', 'htm', 'eml', 'png', 'jpg', 'jpeg', 'webp', 'tif', 'tiff', 'xlsx', 'csv', 'mp3', 'm4a', 'wav', 'mp4', 'mov', 'webm'];
 
 interface InputAreaProps {
     extensions?: string[];
@@ -43,7 +43,7 @@ const InputArea: React.FC<InputAreaProps> = ({
         if (!selected.length || disabled) return;
         const good = selected.filter(f => extensions.includes(f.name.split('.').pop()?.toLowerCase() || ''));
         if (!good.length) {
-            addToast(t('Unsupported file type. Upload PDF, Word, Excel, CSV, text, Markdown, audio or video files.'), 'error');
+            addToast(t('This file type is not supported. Upload documents, presentations, spreadsheets, images, web pages, emails, audio or video.'), 'error');
             return;
         }
         if (good.length < selected.length) {

@@ -1,8 +1,8 @@
 """Which OCR reader a PDF's page images go to (docling_processor._ocr_route).
 
-Scans are drawn here as image-only PDFs, so the route comes from Tesseract's
-script detection and, for Latin script, a first reading. The measured case
-for each route is in language/languages.py and the engineering overview.
+Scans are drawn here as image-only PDFs, so the route comes from a first
+reading's language or, when that is unclear, from comparing the readers. The
+measured case for each route is in the engineering overview.
 """
 import io
 from pathlib import Path
@@ -68,8 +68,69 @@ def test_ocr_options_for_each_kind_of_route():
 
 
 def test_a_korean_scan_goes_to_the_korean_reader():
-    # Hangul: the default reader cannot read it, so the script check decides.
+    # Hangul: the default reader cannot read it, so the comparison decides.
     if not Path("/usr/share/fonts/truetype/noto").exists() and not list(Path("/usr/share/fonts").rglob("*CJK*")):
         pytest.skip("no Hangul font to draw a Korean scan with")
     route, why = dp._ocr_route(scan("납세자는 세법을 준수하기 위해 무엇을 해야 하는지 알 권리가 있습니다."))
     assert route == "rapidocr:korean", why
+
+
+def sign(*lines: str) -> bytes:
+    """A sign: a few words, too little to name a language from."""
+    if not FONT.exists():
+        pytest.skip("DejaVu font not installed here")
+    img = Image.new("RGB", (1400, 900), "white")
+    draw = ImageDraw.Draw(img)
+    for i, line in enumerate(lines):
+        draw.text((100, 110 + 140 * i), line, fill="black", font=ImageFont.truetype(str(FONT), 60))
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return dp._image_as_pdf(out.getvalue())
+
+
+@pytest.mark.parametrize("lines, reader", [
+    (("CHEMICAL STORE", "Keep below 25 C", "Emergency shower: corridor B", "Contact: ext. 4471"), "default"),
+    (("ВЫХОД", "Не загораживать"), "cyrillic"),
+    (("ΕΞΟΔΟΣ ΚΙΝΔΥΝΟΥ", "Μην εμποδίζετε"), "el"),
+])
+def test_a_sign_goes_to_the_reader_surest_of_its_words(lines, reader):
+    route, why = dp._ocr_route(sign(*lines))
+    assert route == f"rapidocr:{reader}", why
+
+
+def test_comparing_readers_leaves_the_shared_one_working():
+    """RapidOCR keeps use_det and use_rec from the last call made on it."""
+    import numpy as np
+
+    dp._ocr_route(sign("NO ENTRY"))
+    img = Image.new("RGB", (900, 300), "white")
+    ImageDraw.Draw(img).text((60, 90), "FIRE EXIT", fill="black", font=ImageFont.truetype(str(FONT), 80))
+    assert list(dp._ocr_engine()(np.array(img)).txts) == ["FIRE EXIT"]
+
+
+def test_only_the_default_reader_turns_lines_over():
+    assert dp._ocr_options("rapidocr:default").use_cls
+    assert not dp._ocr_options("rapidocr:devanagari").use_cls
+
+
+@pytest.mark.parametrize("text, route", [
+    ("مخرج الطوارئ لا تسد الطريق", "tesseract:ara"),
+    ("لطفا پیش از ورود گزارش دهید", "tesseract:fas"),
+    ("ہنگامی راستہ بند نہ کریں", "tesseract:urd"),
+])
+def test_arabic_script_goes_to_the_pack_for_its_language(text, route):
+    from api.language.languages import arabic_script_route
+
+    assert arabic_script_route(text) == route
+
+
+def test_one_word_on_a_photo_is_read():
+    """Docling calls a sign a picture and drops its words."""
+    img = Image.new("RGB", (1400, 900), "white")
+    if not FONT.exists():
+        pytest.skip("DejaVu font not installed here")
+    ImageDraw.Draw(img).text((400, 380), "EXIT", fill="black", font=ImageFont.truetype(str(FONT), 120))
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    units = dp.read_document(out.getvalue(), "sign.png")["units"]
+    assert [u["text"] for u in units] == ["EXIT"]

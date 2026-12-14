@@ -51,7 +51,9 @@ COMPONENTS = (
 
 # Postgres 16 built-in text search configs (`select cfgname from pg_ts_config`
 # on the dev database, 2026-12-05). Chinese, Japanese, Korean, Thai and
-# Vietnamese have none: Postgres keeps a whole Chinese sentence as one token.
+# Vietnamese have none. Chinese and Japanese are split first, each its own way
+# (public.cjk_pairs, migration 20261214_japanese_words); Korean and Vietnamese
+# have spaces and go by whole words.
 POSTGRES_CONFIGS = frozenset({
     "arabic", "armenian", "basque", "catalan", "danish", "dutch", "english",
     "finnish", "french", "german", "greek", "hindi", "hungarian", "indonesian",
@@ -310,28 +312,30 @@ _OTHER_OCR_ROUTES = {
     "sr": "rapidocr:cyrillic", "mk": "rapidocr:cyrillic", "kk": "rapidocr:cyrillic",
     "ky": "rapidocr:cyrillic", "mn": "rapidocr:cyrillic",
     "ko": "rapidocr:korean",
-    "ar": "rapidocr:arabic", "fa": "rapidocr:arabic", "ur": "rapidocr:arabic",
+    "ar": "tesseract:ara", "fa": "tesseract:fas", "ur": "tesseract:urd",
     "hi": "rapidocr:devanagari", "mr": "rapidocr:devanagari", "ne": "rapidocr:devanagari",
     "el": "rapidocr:el", "th": "rapidocr:th",
 }
 DEFAULT_OCR_ROUTE = "rapidocr:default"
 
-# Tesseract's script detection (OSD, `--psm 0`) names a scan's script; this is
-# the reader for each. Consulted only when the default reader cannot read a
-# scan (see the processor): OSD alone is unreliable, its confidence ran from
-# 1.4 to 36 on clean pages and it once called a Dutch page Cyrillic. Latin is
-# absent: a Latin scan the default reader cannot read has no better reader.
-_SCRIPT_OCR_ROUTES = {
-    "Han": "rapidocr:default", "HanS": "rapidocr:default", "HanT": "rapidocr:default",
-    "Japanese": "rapidocr:default", "Katakana": "rapidocr:default", "Hiragana": "rapidocr:default",
-    "Cyrillic": "rapidocr:cyrillic",
-    "Hangul": "rapidocr:korean", "Korean": "rapidocr:korean",
-    "Arabic": "rapidocr:arabic",
-    "Devanagari": "rapidocr:devanagari",
-    "Greek": "rapidocr:el",
-    "Thai": "rapidocr:th",
-}
+# The PP-OCR recognisers for one script each, compared on a scan whose language
+# is unclear (docling_processor._best_reader).
+#
+# Arabic's only says that the script is Arabic. As a reader it returned every
+# line backwards and left out the numbers: 0 to 2% of the words on a scanned
+# Arabic, Persian or Urdu page, where Tesseract's packs for them (3 MB for all
+# three) read 97 to 100% (2026-12-14).
+SPECIALIST_READERS = ("cyrillic", "korean", "arabic", "devanagari", "el", "th")
 
+
+def arabic_script_route(text: str) -> str:
+    """Which Arabic-script pack, from the letters only Urdu or Persian has."""
+    letters = max(1, sum(c.isalpha() for c in text))
+    if sum(c in "ٹڈڑںےہھ" for c in text) / letters > 0.02:
+        return "tesseract:urd"
+    if sum(c in "پچژگ" for c in text) / letters > 0.01:
+        return "tesseract:fas"
+    return "tesseract:ara"
 
 def ocr_route(code: Optional[str]) -> str:
     """The OCR reader for a document in this language (ISO 639-1)."""
@@ -343,14 +347,8 @@ def ocr_route(code: Optional[str]) -> str:
     return _OTHER_OCR_ROUTES.get(code, DEFAULT_OCR_ROUTE)
 
 
-def ocr_route_for_script(script: Optional[str]) -> Optional[str]:
-    """The OCR reader for a script Tesseract's OSD named, or None for Latin and
-    anything unknown (the caller then decides by language)."""
-    return _SCRIPT_OCR_ROUTES.get(script or "")
-
-
 def all_ocr_routes() -> Tuple[str, ...]:
-    found = {DEFAULT_OCR_ROUTE, *_OTHER_OCR_ROUTES.values(), *_SCRIPT_OCR_ROUTES.values()}
+    found = {DEFAULT_OCR_ROUTE, *_OTHER_OCR_ROUTES.values()}
     found.update(ocr_route(c) for c in LANGUAGES)
     return tuple(sorted(found))
 

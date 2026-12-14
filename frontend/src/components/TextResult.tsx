@@ -23,10 +23,11 @@ export interface TextAnswer {
 const TextResult: React.FC<{ answer: TextAnswer }> = ({ answer }) => {
     const { t, tp } = useT();
 
-    // The server says "page 3", "sheet 2" or "at 12:00" (api/ingestion place_label).
+    // The server says "page 3", "slide 4", "sheet 2" or "at 12:00" (api/ingestion place_label).
     const placeWords = (place: string) => {
-        const [, kind, at] = place.match(/^(page|sheet|at) (.+)$/) || [];
+        const [, kind, at] = place.match(/^(page|slide|sheet|at) (.+)$/) || [];
         if (kind === 'page') return t('Page {n}', { n: at });
+        if (kind === 'slide') return t('Slide {n}', { n: at });
         if (kind === 'sheet') return t('Sheet {n}', { n: at });
         return at || place;
     };

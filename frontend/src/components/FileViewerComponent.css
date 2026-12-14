@@ -157,3 +157,16 @@
     line-height: 1.6;
     margin: 0;
 }
+
+/* Markdown, drawn. pre-line keeps the line breaks an email or address relies on. */
+.extracted-page__text--formatted { white-space: normal; overflow-x: auto; }
+.extracted-page__text--formatted p { white-space: pre-line; margin: 0 0 0.75rem; }
+.extracted-page__text--formatted h1,
+.extracted-page__text--formatted h2,
+.extracted-page__text--formatted h3,
+.extracted-page__text--formatted h4 { font-size: 1.05rem; font-weight: 600; margin: 1rem 0 0.5rem; }
+.extracted-page__text--formatted ul { list-style: disc; padding-inline-start: 1.25rem; margin: 0 0 0.75rem; }
+.extracted-page__text--formatted ol { list-style: decimal; padding-inline-start: 1.25rem; margin: 0 0 0.75rem; }
+.extracted-page__text--formatted table { border-collapse: collapse; margin: 0 0 0.75rem; font-size: 0.85rem; }
+.extracted-page__text--formatted th,
+.extracted-page__text--formatted td { border: 1px solid var(--border-color, #e5e7eb); padding: 6px 10px; text-align: start; }

@@ -14,6 +14,7 @@ import FileViewerComponent from './FileViewerComponent';
 import { UploadedFile } from './types';
 import { Button } from '@/components/ui/button';
 import { useT } from '../i18n';
+import { SUPPORTED_EXTENSIONS } from './InputArea';
 
 interface ConversationViewProps {
     files: UploadedFile[];
@@ -82,11 +83,9 @@ const ConversationView: React.FC<ConversationViewProps> = ({ files, history, awa
         // #page=36 / #t=12.5 — the part that makes the citation worth clicking.
         const fragment = parsedUrl.hash;
 
-        // Regular expression to check if the pathname ends with a valid file extension
-        const fileExtensionPattern = /\.(pdf|jpg|jpeg|png|txt|doc|docx|html|ppt|xls|xlsx|csv|zip|mp4|mov|webm|mp3|m4a|wav|md)$/i;
-
-        // Check if the pathname ends with a valid file extension
-        const isFileLink = fileExtensionPattern.test(pathname);
+        // A document link ends in a type the uploader accepts. One list, so a
+        // type added there can be opened from a citation here.
+        const isFileLink = SUPPORTED_EXTENSIONS.includes(pathname.split('.').pop()?.toLowerCase() || '');
 
         if (url.startsWith('http://') || url.startsWith('https://')) {
             if (isFileLink) {

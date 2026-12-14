@@ -54,13 +54,13 @@ RESULTS_DIR = HERE / "results"
 # checks and the fragment is where the link actually lands. They should agree;
 # if they ever stop agreeing, that is itself worth failing on.
 # The label is "(Page 9)", "(Sheet 2)" for a workbook, or "(at 12:04)" for a
-# recording (api/ingestion place_label); a recording's "page" is its minute.
-_TYPES = r"pdf|docx|txt|md|xlsx|csv|mp3|m4a|wav|mp4|mov|webm"
-CITATION_RE = re.compile(r"\[([^\]]*?\.(?:" + _TYPES + r"))\s*\((?:Page|Sheet|at)\s+([\d:]+)\)\]\(([^)]+)\)", re.I)
+# recording (api/ingestion place_label), "(Slide 4)" for a presentation; a recording's "page" is its minute.
+_TYPES = r"pdf|docx|pptx|txt|md|html|eml|png|jpg|xlsx|csv|mp3|m4a|wav|mp4|mov|webm"
+CITATION_RE = re.compile(r"\[([^\]]*?\.(?:" + _TYPES + r"))\s*\((?:Page|Slide|Sheet|at)\s+([\d:]+)\)\]\(([^)]+)\)", re.I)
 # Same thing without the markdown wrapper, for answers that inline the label.
 # No spaces in the filename class: with them, "see report.pdf (Page 9)" parsed
 # the file as "see report.pdf" and every citation silently failed to match.
-BARE_RE = re.compile(r"([\w\-.]+\.(?:" + _TYPES + r"))\s*\((?:Page|Sheet|at)\s+([\d:]+)\)", re.I)
+BARE_RE = re.compile(r"([\w\-.]+\.(?:" + _TYPES + r"))\s*\((?:Page|Slide|Sheet|at)\s+([\d:]+)\)", re.I)
 
 
 def _page_of(label: str) -> int:

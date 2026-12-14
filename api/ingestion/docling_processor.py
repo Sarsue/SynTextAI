@@ -39,7 +39,8 @@ import os
 import re
 import subprocess
 import threading
-from typing import Any, Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from docling.datamodel.base_models import DocumentStream, InputFormat
 from docling.datamodel.pipeline_options import (
@@ -56,16 +57,17 @@ from docling_core.transforms.chunker.hierarchical_chunker import (
 from docling_core.transforms.chunker.hybrid_chunker import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
 from docling_core.transforms.serializer.markdown import MarkdownTableSerializer
-from docling_core.types.doc import DoclingDocument, PictureItem
+from docling_core.types.doc import ContentLayer, DoclingDocument, PictureItem
 import pypdfium2  # Docling's own PDF dependency; used here only to count pages
 from transformers import AutoTokenizer
 
 from api.language.languages import (
     DEFAULT_OCR_ROUTE,
+    SPECIALIST_READERS,
+    arabic_script_route,
     detect_language,
     detect_language_scored,
     ocr_route,
-    ocr_route_for_script,
 )
 from api.core.utils import store_document_bytes
 from api.ingestion import tableformer_cache
@@ -123,6 +125,11 @@ def _ocr_options(route: str):
     recognizer for <code>; "default" is PP-OCRv6's multilingual model (about
     fifty Latin-script languages, Chinese, Japanese). tesseract:<pack> is the
     Tesseract binary with that language pack installed in the image.
+
+    use_cls turns over lines it thinks are upside down. It knows Latin and
+    Chinese, and turned good Hindi and Thai lines on their heads: the share of
+    a Hindi page read went from 0.07 to 1.00 without it, Thai 0.92 to 1.00
+    (2026-12-14).
     """
     engine, _, name = route.partition(":")
     if engine == "tesseract":
@@ -132,6 +139,7 @@ def _ocr_options(route: str):
         lang=["ch" if name == "default" else name],
         backend="onnxruntime",
         rapidocr_params=params,
+        use_cls=name == "default",
     )
 
 
@@ -162,7 +170,8 @@ def _converter(route: str = DEFAULT_OCR_ROUTE) -> DocumentConverter:
     pdf.layout_batch_size = pdf.table_batch_size = pdf.ocr_batch_size = 1
     pdf.queue_max_size = 2
     return DocumentConverter(
-        allowed_formats=[InputFormat.PDF, InputFormat.DOCX, InputFormat.MD],
+        allowed_formats=[InputFormat.PDF, InputFormat.DOCX, InputFormat.MD, InputFormat.PPTX,
+                         InputFormat.HTML, InputFormat.EMAIL],
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pdf)},
     )
 
@@ -210,9 +219,12 @@ FIGURE_AREA = float(os.getenv("FIGURE_AREA", "0.35"))
 FIGURE_DPI = 150
 
 
-def _figure_pages(doc: DoclingDocument, data: bytes) -> Dict[int, bytes]:
-    """PNG of every page that is mostly one picture, rendered one at a time."""
-    pages = set()
+def _figure_pages(doc: DoclingDocument, data: bytes, every: bool = False) -> Dict[int, bytes]:
+    """PNG of every page that is mostly one picture, rendered one at a time.
+
+    `every` is for an uploaded photo, where the page is the picture whatever
+    the layout model made of it."""
+    pages = set(range(1, len(doc.pages) + 1)) if every else set()
     for item, _ in doc.iterate_items():
         if not isinstance(item, PictureItem):
             continue
@@ -251,21 +263,63 @@ def _figure_pages(doc: DoclingDocument, data: bytes) -> Dict[int, bytes]:
 # torch engine: same text, 3-4x faster on CPU (8s vs 34s on this page).
 #
 # Only when OCR finds much more than Docling kept, so a figure page whose words
-# Docling did read is not stored twice.
+# Docling did read is not stored twice. An uploaded photo has no such floor:
+# a sign may say one word, and it is all there is to find.
 FIGURE_OCR_MIN_WORDS = 20
 FIGURE_OCR_RATIO = 2.0
+
+
+def _rapidocr(model: Optional[Path] = None):
+    """A RapidOCR reader: the default model, or a specialist recogniser."""
+    from rapidocr import EngineType, RapidOCR
+
+    onnx = EngineType.ONNXRUNTIME
+    params: Dict[str, Any] = {
+        "Det.engine_type": onnx, "Cls.engine_type": onnx, "Rec.engine_type": onnx}
+    if model is not None:
+        params["Rec.model_path"] = str(model)
+    return RapidOCR(params=params)
 
 
 def _ocr_engine():
     with _lock:
         if "ocr" not in _shared:
-            from rapidocr import EngineType, RapidOCR
-
-            onnx = EngineType.ONNXRUNTIME
-            _shared["ocr"] = RapidOCR(params={
-                "Det.engine_type": onnx, "Cls.engine_type": onnx, "Rec.engine_type": onnx,
-            })
+            _shared["ocr"] = _rapidocr()
         return _shared["ocr"]
+
+
+def _specialist_model(name: str) -> Optional[Path]:
+    """The recogniser file Docling's own copy of RapidOCR uses for this route."""
+    folder = Path(os.getenv("DOCLING_ARTIFACTS_PATH", "/opt/docling-models")) / "RapidOcr"
+    return next(iter(sorted(folder.glob(f"{name}_*_rec_*.onnx"), reverse=True)), None)
+
+
+def _picture_reader(route: str) -> Callable[[bytes], List[str]]:
+    """A function from a PNG to its lines of text, by the document's own reader."""
+    engine, _, name = route.partition(":")
+    if engine == "tesseract":
+        def read(png: bytes) -> List[str]:
+            out = subprocess.run(["tesseract", "stdin", "stdout", "-l", name],
+                                 input=png, capture_output=True, timeout=120, check=True)
+            return [l.strip() for l in out.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
+        return read
+
+    import numpy as np
+    from PIL import Image
+
+    model = None if route == DEFAULT_OCR_ROUTE else _specialist_model(name)
+    reader = _rapidocr(model) if model else _ocr_engine()
+
+    def read(png: bytes) -> List[str]:
+        result = reader(np.array(Image.open(io.BytesIO(png)).convert("RGB")), use_cls=model is None)
+        return _ocr_lines(result.boxes if result.boxes is not None else [], result.txts or [])
+    return read
+
+
+def _word_count(text: str) -> float:
+    """Words, counting two Chinese or Japanese characters as one."""
+    cjk = len(re.findall(r"[\u3040-\u30ff\u3400-\u9fff]", text))
+    return len(re.sub(r"[\u3040-\u30ff\u3400-\u9fff]+", " ", text).split()) + cjk / 2
 
 
 def _ocr_lines(boxes, texts, tol: float = 0.6) -> List[str]:
@@ -307,27 +361,37 @@ def _split_lines(lines: List[str], count_tokens, limit: int) -> List[str]:
     return pieces
 
 
-def _figure_text(doc: DoclingDocument, pictures: Dict[int, bytes], chunker) -> Dict[int, Dict[str, Any]]:
-    """{page: {"lines": [...], "chunks": [...]}} for figure pages whose words Docling dropped."""
-    import numpy as np
-    from PIL import Image
+def _figure_text(
+    doc: DoclingDocument, pictures: Dict[int, bytes], chunker,
+    route: str = DEFAULT_OCR_ROUTE, photo: Optional[Dict[int, str]] = None,
+) -> Dict[int, Dict[str, Any]]:
+    """{page: {"lines": [...], "chunks": [...]}} for figure pages whose words Docling dropped.
 
+    For an uploaded photo, `photo` is what is about to be stored for each page.
+    Docling's own text will not do there: it keeps a sign's words as part of a
+    picture, where they show in the export and never reach a passage."""
+    read = _picture_reader(route)
     out: Dict[int, Dict[str, Any]] = {}
     for n, png in sorted(pictures.items()):
-        kept = doc.export_to_markdown(page_no=n).replace("<!-- image -->", "")
+        kept = doc.export_to_markdown(page_no=n, image_placeholder="")
         try:
-            result = _ocr_engine()(np.array(Image.open(io.BytesIO(png)).convert("RGB")))
+            lines = read(png)
         except Exception:
             # Losing the OCR leaves the page as it was before this existed.
             logger.exception(f"OCR of figure page {n} failed")
             continue
-        lines = _ocr_lines(result.boxes if result.boxes is not None else [], result.txts or [])
-        ocr_words = sum(len(l.split()) for l in lines)
-        if ocr_words < max(FIGURE_OCR_MIN_WORDS, FIGURE_OCR_RATIO * len(kept.split())):
+        found, had = _word_count(" ".join(lines)), _word_count(kept)
+        if photo is not None:
+            # Docling's reading keeps columns and tables, so it stays unless it
+            # lost more than a fifth of the words.
+            if not found or _word_count(photo.get(n, "")) >= 0.8 * found:
+                continue
+        elif found < max(FIGURE_OCR_MIN_WORDS, FIGURE_OCR_RATIO * had):
             continue
         # The page's own heading in front of each piece, as contextualize()
         # does for Docling's chunks.
-        heading = next((l.lstrip("#").strip() for l in kept.splitlines() if l.startswith("#")), "")
+        heading = "" if photo is not None else next(
+            (l.lstrip("#").strip() for l in kept.splitlines() if l.startswith("#")), "")
         tok = chunker.tokenizer
         budget = CHUNK_TOKENS - (tok.count_tokens(heading) + 1 if heading else 0)
         chunks = [
@@ -342,25 +406,75 @@ def _figure_text(doc: DoclingDocument, pictures: Dict[int, bytes], chunker) -> D
 SCAN_PAGE_LETTERS = 50
 # Enough text layer to name the language from it, as detect_language reads.
 TEXT_LAYER_SAMPLE_PAGES = 20
-# Scanned pages sampled: the first is read with the default reader, all go to
-# Tesseract's script check when that reading is not a language.
-OSD_SAMPLE_PAGES = 3
+# Scanned pages sampled: the first is read with the default reader, all are
+# used to compare the readers when that reading is not a language.
+SCAN_SAMPLE_PAGES = 3
 # How sure the language of a default reading must be to route by it. Readable
 # pages scored 0.98-1.00, unreadable scripts 0.54 at most (2026-12-05).
 SCAN_LANGUAGE_CONFIDENCE = 0.9
 
 
-def _osd_script(png: bytes) -> Optional[str]:
-    """The script Tesseract's orientation and script detection names, or None."""
-    try:
-        out = subprocess.run(
-            ["tesseract", "stdin", "stdout", "--psm", "0"],
-            input=png, capture_output=True, timeout=60,
-        ).stdout.decode("utf-8", "replace")
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    m = re.search(r"^Script:\s*(\S+)", out, re.MULTILINE)
-    return m.group(1) if m else None
+# Lines of a page every reader is tried on when the language is in doubt.
+READER_TRIAL_LINES = 12
+# How much better than the default reader another must do. Every reader knows
+# Latin letters, so on an English sign they all score within 0.03 of each other.
+READER_MARGIN = 1.05
+
+
+def _best_reader(pages: List[Any]) -> Tuple[str, str]:
+    """The OCR route that reads these page images (arrays) best, and why.
+
+    Each reader reads the widest lines and says how sure it is of each. The one
+    sure of the most line wins: width times certainty, so a reader that reads
+    only the phone number on an Arabic sign loses to one that reads the words.
+
+    This replaced Tesseract's script detection (2026-12-14), which needs a page
+    of text. On 33 short signs it sent an English one to the Cyrillic reader,
+    which added a digit to a phone number, and left Russian, Korean, Arabic,
+    Hindi, Thai and Greek ones with a reader that knows none of them.
+    """
+    import numpy as np
+
+    # Not the shared _ocr_engine(): RapidOCR keeps use_det and use_rec from one
+    # call to the next, so this would leave it finding no text for anyone else.
+    default = _rapidocr()
+    lines = []
+    for page in pages:
+        boxes = default(page, use_det=True, use_cls=False, use_rec=False).boxes
+        for box in boxes if boxes is not None else []:
+            (x0, y0), (x1, y1) = np.min(box, axis=0), np.max(box, axis=0)
+            crop = page[max(0, int(y0)):int(y1) + 1, max(0, int(x0)):int(x1) + 1]
+            if crop.size:
+                lines.append(crop)
+    lines = sorted(lines, key=lambda c: -c.shape[1])[:READER_TRIAL_LINES]
+    if not lines:
+        return DEFAULT_OCR_ROUTE, "no lines found"
+
+    scores: Dict[str, float] = {}
+    arabic = ""
+    for name in ("default", *SPECIALIST_READERS):
+        route, reader = f"rapidocr:{name}", default
+        if name != "default":
+            model = _specialist_model(name)
+            if model is None:
+                continue
+            # Built for this and dropped: six kept in memory would cost the
+            # worker what a wiring diagram needs.
+            reader = _rapidocr(model)
+        total = 0.0
+        for crop in lines:
+            got = reader(crop, use_det=False, use_cls=False, use_rec=True)
+            if got.txts and (got.txts[0] or "").strip():
+                total += crop.shape[1] * float(got.scores[0])
+                if name == "arabic":
+                    arabic += got.txts[0]
+        scores[route] = total / sum(c.shape[1] for c in lines)
+    best = max(scores, key=scores.get)
+    if scores[best] < scores[DEFAULT_OCR_ROUTE] * READER_MARGIN:
+        best = DEFAULT_OCR_ROUTE
+    if best == "rapidocr:arabic":
+        best = arabic_script_route(arabic)
+    return best, ", ".join(f"{k.split(':')[1]} {v:.2f}" for k, v in sorted(scores.items(), key=lambda x: -x[1]))
 
 
 def _ocr_route(data: bytes) -> Tuple[str, str]:
@@ -374,12 +488,13 @@ def _ocr_route(data: bytes) -> Tuple[str, str]:
     language picks the route: that is how Vietnamese reaches Tesseract's
     Vietnamese pack (0.95-0.99 of the characters, where the default read
     0.78-0.90). A reading that is not confidently any language means a script
-    the default reader does not know, and only then does Tesseract's script
-    detection choose among the specialist readers (Cyrillic, Korean, Arabic,
-    ...). Measured 2026-12-05: every page the default can read came back
+    the default reader does not know, or too few words to tell (a sign, a
+    label), and then the readers are compared (_best_reader). Measured 2026-12-05: every page the default can read came back
     0.98-1.00 sure of its language, Russian 0.14-0.15 and Korean 0.51-0.54.
     Anything that fails falls back to the default reader.
     """
+    import numpy as np
+
     pdf = pypdfium2.PdfDocument(data)
     try:
         layers = [pdf[i].get_textpage().get_text_range()
@@ -390,20 +505,15 @@ def _ocr_route(data: bytes) -> Tuple[str, str]:
         scans = [i for i, t in enumerate(layers) if sum(c.isalpha() for c in t) < SCAN_PAGE_LETTERS]
         if not scans:
             return DEFAULT_OCR_ROUTE, "no scanned pages"
-        step = max(1, len(scans) // OSD_SAMPLE_PAGES)
-        pngs = []
-        for i in scans[::step][:OSD_SAMPLE_PAGES]:
-            buf = io.BytesIO()
-            pdf[i].render(scale=200 / 72, grayscale=True).to_pil().save(buf, format="PNG")
-            pngs.append(buf.getvalue())
+        step = max(1, len(scans) // SCAN_SAMPLE_PAGES)
+        pages = []
+        for i in scans[::step][:SCAN_SAMPLE_PAGES]:
+            pages.append(np.array(pdf[i].render(scale=200 / 72, grayscale=True).to_pil().convert("RGB")))
     finally:
         pdf.close()
 
     try:
-        import numpy as np
-        from PIL import Image
-
-        first = _ocr_engine()(np.array(Image.open(io.BytesIO(pngs[0])).convert("RGB")))
+        first = _ocr_engine()(pages[0])
         code, prob = detect_language_scored("\n".join(first.txts or []))
     except Exception:
         logger.exception("First reading of a scanned page failed")
@@ -411,12 +521,55 @@ def _ocr_route(data: bytes) -> Tuple[str, str]:
     if code and prob >= SCAN_LANGUAGE_CONFIDENCE:
         return ocr_route(code), f"scan reads as {code} ({prob:.2f})"
 
-    scripts = [s for s in (_osd_script(p) for p in pngs) if s]
-    script = max(set(scripts), key=scripts.count) if scripts else None
-    route = ocr_route_for_script(script)
-    if route:
-        return route, f"scan unreadable by default ({code} {prob:.2f}), script {script}"
-    return DEFAULT_OCR_ROUTE, f"scan unreadable by default ({code} {prob:.2f}), script {script or 'unknown'}"
+    try:
+        route, why = _best_reader(pages)
+    except Exception:
+        logger.exception("Comparing the OCR readers failed")
+        return DEFAULT_OCR_ROUTE, "comparing the readers failed"
+    return route, f"language unclear ({code} {prob:.2f}); {why}"
+
+
+IMAGE_EXTENSIONS = ("png", "jpg", "jpeg", "webp", "tif", "tiff")
+
+
+def _image_as_pdf(data: bytes) -> bytes:
+    """A photo or screenshot as a scanned PDF, one page per frame.
+
+    A picture of text is a scan that skipped the scanner, so it takes the whole
+    path scans already have: the language picks the OCR reader, tables keep
+    their rows, and the picture is kept for the person reading the answer.
+    Phones store a photo sideways with a note saying so; the note is applied
+    first. The page is eleven inches on its long side, so OCR sees a photo at
+    the size it sees a scan of a letter.
+    """
+    from PIL import Image, ImageOps, ImageSequence
+
+    frames = []
+    with Image.open(io.BytesIO(data)) as image:
+        for frame in ImageSequence.Iterator(image):
+            frame = ImageOps.exif_transpose(frame)
+            if frame.mode in ("RGBA", "LA", "P"):
+                # Clear areas become white paper, not black.
+                frame = frame.convert("RGBA")
+                paper = Image.new("RGBA", frame.size, "white")
+                frame = Image.alpha_composite(paper, frame)
+            frames.append(frame.convert("RGB"))
+    out = io.BytesIO()
+    frames[0].save(out, format="PDF", save_all=True, append_images=frames[1:],
+                   resolution=max(frames[0].size) / 11, quality=92)
+    return out.getvalue()
+
+
+def _speaker_notes(doc: DoclingDocument) -> Dict[int, str]:
+    """{slide: what the presenter wrote under it}. Docling reads these but
+    leaves them out of its text, and they often say what the slide means."""
+    notes: Dict[int, str] = {}
+    for item, _ in doc.iterate_items(included_content_layers={ContentLayer.NOTES}):
+        text = (getattr(item, "text", "") or "").strip()
+        if text and item.prov:
+            page = item.prov[0].page_no
+            notes[page] = f"{notes[page]}\n{text}" if page in notes else text
+    return notes
 
 
 def read_document(data: bytes, filename: str) -> Dict[str, Any]:
@@ -429,6 +582,9 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     top heading) stands in, as it did before.
     """
     name = filename
+    photo = name.lower().rsplit(".", 1)[-1] in IMAGE_EXTENSIONS
+    if photo:
+        data, name = _image_as_pdf(data), name.rsplit(".", 1)[0] + ".pdf"
     route, why = DEFAULT_OCR_ROUTE, "not a PDF"
     if name.lower().endswith(".pdf"):
         try:
@@ -441,6 +597,7 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     # Docling has no plain-text reader of its own.
     if name.lower().endswith(".txt"):
         name = name[:-4] + ".md"
+    is_pdf = name.lower().endswith(".pdf")
     if name.lower().endswith(".pdf"):
         pdf = pypdfium2.PdfDocument(data)
         total = len(pdf)
@@ -476,8 +633,19 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
             page = section
         units.append({"page_num": page, "text": text})
 
-    pictures = _figure_pages(doc, data) if paged else {}
-    figure_text = _figure_text(doc, pictures, chunker) if pictures else {}
+    notes = _speaker_notes(doc) if name.lower().endswith(".pptx") else {}
+    for n, said in sorted(notes.items()):
+        title = next((u["text"].splitlines()[0] for u in units if u["page_num"] == n), "")
+        units.append({"page_num": n, "text": f"{title}\nSpeaker notes: {said}".strip()})
+
+    pictures = _figure_pages(doc, data, every=photo) if is_pdf else {}
+    stored: Dict[int, str] = {}
+    for u in units:
+        stored[u["page_num"]] = stored.get(u["page_num"], "") + "\n" + u["text"]
+    figure_text = _figure_text(doc, pictures, chunker, route, stored if photo else None) if pictures else {}
+    if photo:
+        # The better reading replaces Docling's partial one, not added to it.
+        units = [u for u in units if u["page_num"] not in figure_text]
     for n, read in figure_text.items():
         units.extend({"page_num": n, "text": c} for c in read["chunks"])
 
@@ -488,19 +656,22 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     if paged:
         have = {u["page_num"] for u in units}
         for n in sorted(set(pictures) - have):
-            text = doc.export_to_markdown(page_no=n).replace("<!-- image -->", "").strip()
+            text = doc.export_to_markdown(page_no=n, image_placeholder="").strip()
             if text:
                 units.append({"page_num": n, "text": text})
 
     # The page a reader opens from a citation, and the text read_page returns.
     if paged:
         page_text = {
-            n: doc.export_to_markdown(page_no=n) for n in {u["page_num"] for u in units}
+            n: doc.export_to_markdown(page_no=n, image_placeholder="").strip() for n in {u["page_num"] for u in units}
         }
         # The OCR'd words go into the page the reader sees too, or an answer
         # could cite a page whose text does not contain what it quotes.
         for n, read in figure_text.items():
-            page_text[n] = page_text[n].rstrip() + "\n\n" + "\n".join(read["lines"])
+            before = "" if photo else page_text[n].rstrip() + "\n\n"
+            page_text[n] = before + "\n".join(read["lines"])
+        for n, said in notes.items():
+            page_text[n] = page_text[n].rstrip() + "\n\nSpeaker notes: " + said
     else:
         page_text = {}
         for u in units:
@@ -513,7 +684,7 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
 
 
 class DoclingProcessor(FileProcessor):
-    """PDF, Word, Markdown and plain text, all through Docling."""
+    """PDF, Word, PowerPoint, web pages, emails, pictures, Markdown and text."""
 
     def __init__(self, store: RepositoryManager):
         super().__init__()
@@ -522,8 +693,9 @@ class DoclingProcessor(FileProcessor):
     async def process(self, file_data: bytes, file_id: int, user_id: int,
                       filename: str, **kwargs) -> Dict[str, Any]:
         # The same file_type values the old readers stored: pdf, docx, text.
+        # A picture is read as a scanned page, so it is a pdf here too.
         ext = os.path.splitext(filename)[1].lower().strip(".")
-        file_type = ext if ext in ("pdf", "docx") else "text"
+        file_type = "pdf" if ext in IMAGE_EXTENSIONS else ext if ext in ("pdf", "docx", "pptx") else "text"
         logger.info(f"Reading {filename} (file {file_id}) with Docling")
 
         try:
