@@ -116,8 +116,12 @@ async def corpus(store, tenant):
             await session.commit()
         return file_id
 
-    # The query vector these are ranked against.
+    # The query vector these are ranked against, and one closer to it (cosine
+    # 0.70) than the target is (0.57). On the real manuals the page holding the
+    # token trails the closest page by 0.07 at the median and 0.13 at the upper
+    # quartile (2026-12-14); a decoy identical to the question does not occur.
     QUERY_VEC = [0.05] * DIM
+    DECOY_VEC = [0.05 + (0.051 if i % 2 else -0.051) for i in range(DIM)]
 
     # Far from the query, and short: only the token saves it.
     target = await add(
@@ -133,7 +137,7 @@ async def corpus(store, tenant):
             "pressure, then read liquid line temperature against subcooling in "
             "degrees. Liquid pressure rises as liquid line temperature rises, "
             f"and subcooling degrees follow the liquid pressure. Section {i}.",
-            QUERY_VEC,
+            DECOY_VEC,
         ))
     return {"workspace_id": workspace_id, "target": target, "decoys": decoys,
             "query_vec": QUERY_VEC}
@@ -142,7 +146,7 @@ async def corpus(store, tenant):
 async def test_the_chunk_holding_the_rare_token_wins(store, tenant, corpus):
     """The bug, put back.
 
-    Before the literal arm the decoy won, because it repeats every common word
+    Before identifying tokens counted for more, the decoy won, because it repeats every common word
     in the question and the ranker had no notion that 251 is rarer than "liquid".
     """
     hits = await store.search_index.search(

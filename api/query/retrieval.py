@@ -18,15 +18,31 @@ A database failure still raises SearchUnavailable: then nothing was searched.
 
 RERANKING
 
-The search fuses three ranked lists by position. It finds the right page
-often but not always near the top: on the multilingual set, top 25 found 48
-of 51 questions' pages, top 5 only 43 (2026-12-06). A reranker reads the
-query and each candidate together and orders them by how well the passage
-answers it. Off unless RERANK_URL is set: a self-hosted install with no
-reranker keeps the fused order.
+Search compares the question with each passage from the outside: one vector
+each, and shared words. A reranker reads the two together, which is slower and
+better, so it reads only the passages search found. The order is its score plus
+search's own. Both run 0 to about 1.
 
-    RERANK_URL=https://api.deepinfra.com/v1/inference/Qwen/Qwen3-Reranker-4B
-    RERANK_API_KEY=...   (defaults to the embedding key)
+Why both, and why this is on (2026-12-14). Right page in the first 5 results on
+our three sets, and NDCG@10 on ViDoRe V3 HR (api/evals/vidore.py, 1,908
+questions):
+
+                                 HVAC    small business   11 languages   ViDoRe
+    search alone                 20/20       17/27           44/51        43.8
+    reranker's order             18/20       21/27           47/51        52.9
+    both scores added            19/20       21/27           48/51        51.9
+    and the passage's file name  20/20       21/27           50/51        53.5
+
+Alone the reranker lost the manuals' error codes, which are what search's word
+score is for, and a table of codes does not say which machine it is about: its
+file name does. Reranking twice before measured as noise (2026-12-09 and
+earlier): the old search gave it poor candidates, its order replaced ours, and
+98 questions cannot show a difference this size.
+
+It costs about 0.7 s a search and, at $0.025 a million tokens, about $0.0004.
+On by default with DeepInfra, the default provider, because it has the model.
+RERANK_URL names another address that speaks the same format; RERANK_URL=off
+turns it off. A reranker that fails or takes too long leaves search's order.
 """
 from __future__ import annotations
 
@@ -37,17 +53,31 @@ from typing import Any, Dict, List, Optional
 
 from api.core.timing import emit
 from api.search import SearchUnavailable
-from api.services.llm_service import EMBEDDING_API_KEY, _post_json, get_text_embedding
+from api.services import llm_service
+from api.services.llm_service import _post_json, get_text_embedding
 
 logger = logging.getLogger(__name__)
 
-RERANK_URL = os.getenv("RERANK_URL", "").strip()
-RERANK_API_KEY = os.getenv("RERANK_API_KEY") or EMBEDDING_API_KEY
+DEEPINFRA = "https://api.deepinfra.com/"
+
+
+def _rerank_url() -> str:
+    url = (os.getenv("RERANK_URL") or "").strip()
+    if url:
+        return "" if url.lower() == "off" else url
+    if (llm_service.DO_EMBEDDINGS_URL or "").startswith(DEEPINFRA):
+        return DEEPINFRA + "v1/inference/Qwen/Qwen3-Reranker-4B"
+    return ""
+
+
+RERANK_URL = _rerank_url()
 # Candidates the reranker reads, from which top_k are kept.
-RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES", "20"))
+RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES", "40"))
 # Characters of each candidate the reranker reads. Its input is billed and
 # bounded; the start of a passage carries its heading path.
 RERANK_CHARS = 2000
+# Seconds a search waits for it before going with its own order.
+RERANK_WAIT = float(os.getenv("RERANK_WAIT", "8"))
 
 
 # Seconds a search waits for the question's embedding before it goes by exact
@@ -73,24 +103,36 @@ async def rerank(query: str, passages: List[Dict[str, Any]]) -> List[Dict[str, A
         return passages
     from api import privacy
 
-    documents = [(p.get("content") or "")[:RERANK_CHARS] for p in passages]
+    # With its file name: a page of error codes does not say whose codes they are,
+    # and "E5 on a Goodman GSZC7" scored the right page 0.06 without, 0.74 with.
+    documents = [f"{p.get('file_name') or ''}\n{(p.get('content') or '')[:RERANK_CHARS]}".strip()
+                 for p in passages]
     hiding = await privacy.policy()
-    if hiding is not None and hiding.chat:
-        # Question time: the same switch as the chat model. Nothing is read
-        # back from a reranker but scores, so details become [CARD], [EMAIL].
+    if hiding is not None and (hiding.chat or hiding.indexing):
+        # Either switch: the reranker may sit with the chat model's provider or
+        # with the embedder's. Nothing is read back from it but scores, so
+        # details become [CARD], [EMAIL].
         query = privacy.mask_plain(query, hiding)
         documents = [privacy.mask_plain(d, hiding) for d in documents]
-    body = await _post_json(
-        RERANK_URL,
-        {"Content-Type": "application/json", "Authorization": f"Bearer {RERANK_API_KEY}"},
-        {"queries": [query], "documents": documents},
-        attempts=2,
-    )
+    # Read now, not at import: the key may have been entered on the setup page.
+    key = os.getenv("RERANK_API_KEY") or llm_service.EMBEDDING_API_KEY
+    try:
+        body = await asyncio.wait_for(_post_json(
+            RERANK_URL,
+            {"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+            {"queries": [query], "documents": documents},
+            attempts=2,
+        ), RERANK_WAIT)
+    except Exception as e:
+        logger.warning({"event": "retrieve.rerank_failed", "error": type(e).__name__})
+        emit("retrieve_rerank_failed", error=type(e).__name__)
+        return passages
     scores = (body or {}).get("scores")
     if not scores or len(scores) != len(passages):
         logger.warning({"event": "retrieve.rerank_failed"})
         return passages
-    order = sorted(range(len(passages)), key=lambda i: -float(scores[i]))
+    together = [float(s) + float(p.get("hybrid_score") or 0) for s, p in zip(scores, passages)]
+    order = sorted(range(len(passages)), key=lambda i: -together[i])
     out = []
     for i in order:
         p = dict(passages[i])

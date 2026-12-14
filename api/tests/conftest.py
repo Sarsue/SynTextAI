@@ -38,6 +38,9 @@ from pathlib import Path
 # the same database is exactly what this exists to prevent.
 os.environ["DATABASE_NAME"] = os.getenv("TEST_DATABASE_NAME", "syntextai_test")
 
+# On by default with DeepInfra; a test that wants a reranker brings its own.
+os.environ["RERANK_URL"] = "off"
+
 import pytest
 import pytest_asyncio
 

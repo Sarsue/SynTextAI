@@ -49,6 +49,8 @@ x-service-env: &service-env
   # the key comes from the setup page, or MODEL_ACCESS_KEY in .env.
   INFERENCE_BASE_URL: ${INFERENCE_BASE_URL:-https://api.deepinfra.com/v1/openai}
   DO_EMBEDDINGS_URL: ${DO_EMBEDDINGS_URL:-https://api.deepinfra.com/v1/openai}
+  # Empty: on with DeepInfra, off with any other provider. "off" turns it off.
+  RERANK_URL: ${RERANK_URL:-}
   MODEL_CHAT_ID: ${MODEL_CHAT_ID:-openai/gpt-oss-20b}
   MODEL_EMBEDDING_ID: ${MODEL_EMBEDDING_ID:-Qwen/Qwen3-Embedding-0.6B}
 

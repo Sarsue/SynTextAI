@@ -129,3 +129,41 @@ async def test_a_failed_reranker_keeps_the_fused_order(store, tenant, monkeypatc
 
     hits = await R.retrieve(store, query="q", user_id=tenant.owner, top_k=3)
     assert [h["chunk_id"] for h in hits] == [0, 1, 2]
+
+
+async def test_the_rerankers_score_is_added_to_searchs_own(store, tenant, monkeypatch):
+    """An error code search is sure of survives a reranker that slightly prefers prose."""
+    async def post(url, headers, payload, attempts=3, accept=None):
+        return {"scores": [0.60, 0.70, 0.10]}
+
+    monkeypatch.setattr(R, "RERANK_URL", "http://reranker.test")
+    monkeypatch.setattr(R, "_post_json", post)
+    hits = await R.rerank("E4", [
+        {"chunk_id": "code", "content": "E4", "hybrid_score": 0.9},
+        {"chunk_id": "prose", "content": "errors in general", "hybrid_score": 0.6},
+        {"chunk_id": "other", "content": "warranty", "hybrid_score": 0.7},
+    ])
+    assert [h["chunk_id"] for h in hits] == ["code", "prose", "other"]
+
+
+async def test_a_slow_reranker_does_not_hold_up_the_answer(store, tenant, monkeypatch):
+    import asyncio
+
+    async def post(url, headers, payload, attempts=3, accept=None):
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(R, "RERANK_URL", "http://reranker.test")
+    monkeypatch.setattr(R, "RERANK_WAIT", 0.05)
+    monkeypatch.setattr(R, "_post_json", post)
+    passages = [{"chunk_id": i, "content": str(i)} for i in range(3)]
+    assert await R.rerank("q", passages) == passages
+
+
+def test_reranking_is_on_where_the_default_provider_has_the_model(monkeypatch):
+    monkeypatch.delenv("RERANK_URL", raising=False)
+    monkeypatch.setattr(R.llm_service, "DO_EMBEDDINGS_URL", "https://api.deepinfra.com/v1/openai")
+    assert R._rerank_url().endswith("Qwen3-Reranker-4B")
+    monkeypatch.setattr(R.llm_service, "DO_EMBEDDINGS_URL", "http://ollama:11434/v1")
+    assert R._rerank_url() == "", "nothing leaves an install that runs its own models"
+    monkeypatch.setenv("RERANK_URL", "off")
+    assert R._rerank_url() == ""

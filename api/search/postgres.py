@@ -12,7 +12,6 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
 
-from ..language.languages import all_postgres_configs
 from ..repositories.async_base_repository import AsyncBaseRepository
 from .base import SearchIndex, SearchUnavailable
 
@@ -20,35 +19,11 @@ logger = logging.getLogger(__name__)
 
 
 # Tokens that identify an answer rather than describe it: numbers, error codes,
-# model designations, fractions.
-#
-# WHY THIS EXISTS, MEASURED 2026-08-14
-#
-# The text arm ranks with ts_rank_cd, which scores COVER DENSITY -- how tightly
-# the query's words cluster in a chunk -- and has no inverse document frequency.
-# It is not BM25, despite what the code called it. BM25's defining property is
-# that a rare term counts for more than a common one, and Postgres full-text
-# ranking does not do that at all.
-#
-# On the HVAC corpus, 1,528 chunks, for the question "liquid pressure is 251
-# psig and subcooling is 10 degrees":
-#
-#     251            3 chunks      <- the discriminator
-#     degrees        9
-#     subcooling    29
-#     psig          49
-#     liquid       123
-#     pressure     196
-#     temperature  215
-#
-# All weighted equally, so eight chunks thick with "liquid pressure temperature"
-# outranked the single chunk in the corpus containing 251, and NONE of those
-# eight contained it. Every failing benchmark question had this shape: 4350 in 1
-# chunk, 670 in 1, E4 in 2, F8 in 3, 335 in 3, 1600 in 5.
-#
-# Ranking by the rare token alone puts the right page first. So this arm exists
-# to give those tokens a vote of their own, rather than trying to teach
-# ts_rank_cd about rarity, which it has no mechanism for.
+# model designations, fractions. On the HVAC manuals (1,528 chunks) "251" is in
+# 3 chunks and "temperature" in 215, and every question that failed on
+# 2026-08-14 had that shape: the one token that names the page drowned by
+# ordinary words. They count LITERAL_BOOST times as much as another word, when
+# they are in fact rare in the documents being searched.
 _LITERAL_TOKEN = re.compile(r"\b(?:\d+(?:[./]\d+)?|[A-Za-z]{1,2}\d{1,4})\b")
 
 # Letter-digit pairs that are grid references or list markers rather than part
@@ -73,44 +48,76 @@ def literal_tokens(query: str) -> List[str]:
 
 
 class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
-    """Hybrid search in Postgres: three ranked arms fused by position."""
+    """Hybrid search in Postgres: closeness in meaning, plus the share of the
+    question's telling words a passage has.
 
-    DEFAULT_VECTOR_WEIGHT = 0.7
-    DEFAULT_BM25_WEIGHT = 0.3
-    # Equal to the vector arm, because when a question carries an identifying
-    # token that token IS the answer's address: 4350 appears in one chunk of
-    # 1,528, E4 in two. Measured 2026-08-14.
-    DEFAULT_LITERAL_WEIGHT = float(os.getenv("LITERAL_WEIGHT", "0.7"))
+    HOW A PASSAGE IS SCORED
+
+        cosine(question, passage) + WORD_WEIGHT * share
+
+    Each word of the question weighs by how rare it is among the passages being
+    searched (inverse document frequency), so "the report" weighs little and
+    "recapture" a lot. `share` is the weight of the words this passage has over
+    the weight of all of them: 1 when it has every one, near 0 when it only has
+    the ordinary ones. How often a word repeats is not counted; it made no
+    difference on passages this short.
+
+    WHY NOT RANKED LISTS ANY MORE (2026-12-14)
+
+    Until then three lists (meaning, words, identifying tokens) were merged by
+    position. Position hides how good a match is: the best of a hundred poor
+    word matches got the same vote as a perfect one. A French question about an
+    English report matches only stray words, and those outvoted the meaning. The
+    word list also had no notion of rarity, and the token list never checked its
+    tokens were rare: "2024" in a question about 2024 reports got as many votes
+    as the meaning of the whole question.
+
+    Found on ViDoRe V3 (api/evals/vidore.py), where our search scored below its
+    own meaning half alone. NDCG@10 on its 1,908 questions, then our own sets'
+    pages in the first 5 results:
+
+                              ViDoRe HR   HVAC   small business   11 languages
+        three lists             32.8     19/20       18/27           43/51
+        meaning alone           41.1     13/20       18/27           46/51
+        this                    43.9     20/20       17/27           44/51
+
+    The weight is not a lucky pick: 0.2 to 0.6 all scored 43.5 to 44.5 and 19 or
+    20 of 20. Rarity is counted per language, because among documents in ten
+    languages every English word looks rare.
+    """
+
+    WORD_WEIGHT = float(os.getenv("SEARCH_WORD_WEIGHT", "0.3"))
+    LITERAL_BOOST = 5.0
+    # A token in more than this share of the passages identifies nothing.
+    LITERAL_MAX_SHARE = 0.02
     DEFAULT_TOP_K = 10
-    # How deep each of the two searches goes before the results are fused. Has
-    # to exceed top_k by enough that a chunk ranked well by one search and
-    # poorly by the other still survives to be fused.
+    # Passages taken from each half before scoring: well over top_k, so one
+    # that only one half ranks well is still scored on both.
     CANDIDATE_POOL = 100
+    # Up to this many passages are compared one by one; more go through the
+    # vector index. The index picks the nearest passages of the WHOLE install
+    # and only then drops the ones out of scope: a 60-passage workspace beside
+    # 72,000 others got none of its own back, and search quietly went by words
+    # alone (2026-12-14). Comparing 10,000 takes about 0.2 s.
+    EXACT_UP_TO = 10_000
 
     async def search(
         self,
         user_id: int,
         query: str,
-        query_embedding: List[float],
+        query_embedding: Optional[List[float]],
         workspace_id: Optional[int] = None,
         file_id: Optional[int] = None,
-        vector_weight: float = None,
-        bm25_weight: float = None,
-        top_k: int = None,
+        top_k: Optional[int] = None,
         accessible_workspace_ids: Optional[List[int]] = None,
     ) -> List[Dict[str, Any]]:
-        """Hybrid search combining vector similarity and BM25 in Postgres.
+        """Ranked passages for a question.
 
         Retrieval is scoped by *workspace*, not by who uploaded the documents.
         The previous `f.user_id = :user_id` clause meant an invited staff member
         retrieved zero chunks and therefore got no answers at all, because the
         rows belong to the owner who uploaded them.
-
-        Returns a list of { chunk_id, file_id, content, hybrid_score }.
         """
-        vw = self.DEFAULT_VECTOR_WEIGHT if vector_weight is None else float(vector_weight)
-        bw = self.DEFAULT_BM25_WEIGHT if bm25_weight is None else float(bm25_weight)
-        lw = self.DEFAULT_LITERAL_WEIGHT
         k = self.DEFAULT_TOP_K if top_k is None else int(top_k)
         use_vector = bool(query_embedding)
 
@@ -133,9 +140,9 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     where_clauses.append("f.id = :file_id")
                 else:
                     # A document that has been replaced does not answer
-                    # questions any more. One clause, applied to all three arms
-                    # below, because they share where_sql: excluding it in the
-                    # vector arm alone would let the keyword arm resurrect it.
+                    # questions any more. One clause, applied to both halves below,
+                    # because they share where_sql: excluding it from one alone
+                    # would let the other bring it back.
                     #
                     # Only when the search is not already scoped to one file.
                     # Asking about a specific document is an explicit request
@@ -144,131 +151,88 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                     where_clauses.append("f.superseded_by_id IS NULL")
 
                 where_sql = " AND ".join(where_clauses)
+                scope = {
+                    "user_id": user_id,
+                    "workspace_id": workspace_id,
+                    "file_id": file_id,
+                    "accessible_workspace_ids": list(accessible_workspace_ids or []),
+                }
+                exact = True
+                if use_vector:
+                    size = (await session.execute(text(
+                        "SELECT COUNT(*) FROM (SELECT 1 FROM chunks c JOIN files f ON f.id = c.file_id WHERE "
+                        + where_sql + " LIMIT :most) few"
+                    ), {**scope, "most": self.EXACT_UP_TO + 1})).scalar()
+                    exact = size <= self.EXACT_UP_TO
+                if not exact:
+                    # Keep reading the index until enough passages are in scope.
+                    # A pgvector older than 0.8 has no such setting; it
+                    # searches as it did before.
+                    try:
+                        async with session.begin_nested():
+                            await session.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
+                    except Exception:
+                        logger.info("pgvector older than 0.8: the vector index may miss small workspaces")
+
                 sql = text(
                     """
-                    WITH kw AS (
-                      SELECT cfg::regconfig AS cfg,
-                             REPLACE(
-                               -- cjk_pairs: Chinese split into two-character
-                               -- pairs, as the index is (migration
-                               -- 20261205_cjk_pairs); other text unchanged.
-                               plainto_tsquery(cfg::regconfig, public.cjk_pairs(:keywords))::text, ' & ', ' | '
-                             )::tsquery AS kw
-                      FROM unnest(CAST(:configs AS text[])) AS cfg
-                    ),
-                    query AS (
-                      SELECT
-                        """ + ("CAST(:embedding AS vector)" if use_vector else "NULL::vector") + """ AS embedding,
-                        -- 'english' stems and drops stopwords; 'simple' did
-                        -- neither, so "what goes in an executive summary"
-                        -- became 'what'&'goes'&'in'&'an'&'executive'&'summary'
-                        -- and matched zero rows in the whole workspace. The
-                        -- replace turns the AND that plainto_tsquery builds
-                        -- into an OR, so a question ranks by how many of its
-                        -- terms a page contains instead of needing all of them.
-                        --
-                        -- Every chunk is indexed with its document's own word
-                        -- rules (chunks.ts_config, set from the detected
-                        -- language), so the question is parsed once per set of
-                        -- rules (kw below) and each chunk is matched by its
-                        -- own. This is the OR of all of them: one constant
-                        -- query the GIN index can narrow by before the exact,
-                        -- per-chunk match.
-                        (SELECT string_agg(kw::text, ' | ')::tsquery
-                           FROM kw WHERE kw::text <> '') AS keywords,
-                        -- An empty string is not a valid tsquery, so an
-                        -- unmatchable placeholder stands in when a question has
-                        -- no identifying tokens; :has_literals gates the arm.
-                        CAST(:literals AS tsquery) AS literals
-                    ),
-                    -- Two searches, each in the shape its index can answer,
-                    -- rather than one blended expression no index can.
-                    --
-                    -- The previous version ordered by
-                    --   0.7 * (1 - cosine) + 0.3 * ts_rank_cd(...)
-                    -- which is not a distance, so Postgres had no choice but to
-                    -- scan every chunk in the workspace, recompute to_tsvector
-                    -- over text that had not changed since upload, and sort the
-                    -- lot: 171ms for 316 chunks, and linear from there.
-                    vec AS (""" + ("""
-                      SELECT c.id AS chunk_id,
-                             ROW_NUMBER() OVER (ORDER BY c.embedding <=> q.embedding) AS rank
-                      FROM chunks c
-                      JOIN files f ON f.id = c.file_id
-                      CROSS JOIN query q
+                    WITH scope AS MATERIALIZED (
+                      -- How many passages are searched, per set of word rules.
+                      -- Every chunk is indexed with its own document's rules
+                      -- (chunks.ts_config, from the detected language).
+                      SELECT c.ts_config AS cfg, COUNT(*)::float AS n
+                      FROM chunks c JOIN files f ON f.id = c.file_id
                       WHERE """ + where_sql + """
-                      ORDER BY c.embedding <=> q.embedding
+                      GROUP BY 1
+                    ),
+                    words AS MATERIALIZED (
+                      -- The question's words under each of those rules.
+                      -- cjk_query splits Chinese and Japanese as their pages
+                      -- are split (migration 20261214_japanese_words).
+                      SELECT s.cfg, s.n, w.lexeme,
+                             ('''' || replace(replace(w.lexeme, '\\', '\\\\'), '''', '''''') || '''')::tsquery AS q
+                      FROM scope s
+                      CROSS JOIN LATERAL unnest(to_tsvector(s.cfg, public.cjk_query(:keywords))) AS w
+                    ),
+                    hits AS MATERIALIZED (
+                      SELECT w.cfg, w.lexeme, c.id AS chunk_id
+                      FROM words w
+                      JOIN chunks c ON c.tsv @@ w.q AND c.ts_config = w.cfg
+                      JOIN files f ON f.id = c.file_id
+                      WHERE """ + where_sql + """
+                    ),
+                    weights AS (
+                      SELECT w.cfg, w.lexeme,
+                             ln(1 + (w.n - COALESCE(h.df, 0) + 0.5) / (COALESCE(h.df, 0) + 0.5))
+                             * CASE WHEN w.lexeme = ANY(CAST(:literals AS text[]))
+                                     AND COALESCE(h.df, 0) <= GREATEST(3, :literal_max_share * w.n)
+                                    THEN CAST(:literal_boost AS double precision) ELSE 1 END AS weight
+                      FROM words w
+                      LEFT JOIN (SELECT cfg, lexeme, COUNT(*) AS df FROM hits GROUP BY 1, 2) h
+                        ON h.cfg = w.cfg AND h.lexeme = w.lexeme
+                    ),
+                    by_words AS MATERIALIZED (
+                      SELECT h.chunk_id, SUM(g.weight) / MIN(t.total) AS share
+                      FROM hits h
+                      JOIN weights g ON g.cfg = h.cfg AND g.lexeme = h.lexeme
+                      JOIN (SELECT cfg, SUM(weight) AS total FROM weights GROUP BY 1) t ON t.cfg = h.cfg
+                      GROUP BY h.chunk_id
+                    ),
+                    by_meaning AS (""" + ("""
+                      SELECT c.id AS chunk_id
+                      FROM chunks c
+                      JOIN files f ON f.id = c.file_id
+                      WHERE """ + where_sql + """
+                      ORDER BY (c.embedding <=> CAST(:embedding AS vector))""" + (" + 0" if exact else "") + """
                       LIMIT :candidates""" if use_vector else """
-                      -- No query vector (the embedder is down): keywords and
-                      -- identifying tokens only. See api/query/retrieval.py.
-                      SELECT NULL::int AS chunk_id, NULL::bigint AS rank WHERE false""") + """
+                      -- No query vector (the embedder is down): words alone.
+                      -- See api/query/retrieval.py.
+                      SELECT NULL::int AS chunk_id WHERE false""") + """
                     ),
-                    -- The identifying tokens, given a vote of their own.
-                    -- ts_rank_cd has no IDF, so in the text arm "251" counts
-                    -- exactly as much as "temperature"; here only the rare
-                    -- tokens are searched, so a chunk containing them cannot
-                    -- be outranked by one merely dense in ordinary words.
-                    lit AS (
-                      SELECT c.id AS chunk_id,
-                             ROW_NUMBER() OVER (
-                               ORDER BY ts_rank_cd(c.tsv, q.literals, 32) DESC
-                             ) AS rank
-                      FROM chunks c
-                      JOIN files f ON f.id = c.file_id
-                      CROSS JOIN query q
-                      WHERE """ + where_sql + """ AND :has_literals
-                        AND c.tsv @@ q.literals
-                      ORDER BY ts_rank_cd(c.tsv, q.literals, 32) DESC
-                      LIMIT :candidates
-                    ),
-                    -- Ranked on the chunk, like the other two arms. This used
-                    -- to join `segments` and then rank `c.tsv` anyway, left
-                    -- over from when the text arm read `s.tsv`. The join
-                    -- decided nothing: every chunk has a segment, checked
-                    -- 2026-08-15 across 2,633 rows, so it only cost work.
-                    --
-                    -- Measured 2026-12-05 on the multilingual benchmark's 44
-                    -- questions, this arm alone: the answer page in its top 10
-                    -- for 27, against 17 when every document and question went
-                    -- through English rules. English-only workspaces are
-                    -- unchanged: their chunks all carry 'english'.
-                    txt AS (
-                      SELECT c.id AS chunk_id,
-                             ROW_NUMBER() OVER (
-                               ORDER BY ts_rank_cd(c.tsv, kw.kw, 32) DESC
-                             ) AS rank
-                      FROM chunks c
-                      JOIN files f ON f.id = c.file_id
-                      CROSS JOIN query q
-                      JOIN kw ON kw.cfg = c.ts_config
-                      WHERE """ + where_sql + """ AND c.tsv @@ q.keywords AND c.tsv @@ kw.kw
-                      ORDER BY ts_rank_cd(c.tsv, kw.kw, 32) DESC
-                      LIMIT :candidates
-                    ),
-                    -- Reciprocal rank fusion. Ranks are comparable across the
-                    -- two lists in a way the raw scores never were: a cosine
-                    -- similarity and a ts_rank_cd share no scale, and the old
-                    -- 0.7/0.3 blend of them was arithmetic on incomparable
-                    -- units. Position is the only thing both lists agree on.
-                    -- The constant 60 is the usual one; it stops the top result
-                    -- of either list dominating the other outright.
-                    fused AS (
-                      SELECT chunk_id, SUM(weight / (60 + rank)) AS hybrid_score
-                      FROM (
-                        -- Cast explicitly: asyncpg sends a bare parameter as
-                        -- text, and "text / bigint" is not an operator, so the
-                        -- fusion failed at runtime while working fine in psql
-                        -- where the same expression had a literal in it.
-                        SELECT chunk_id, rank,
-                               CAST(:vector_weight AS double precision) AS weight FROM vec
-                        UNION ALL
-                        SELECT chunk_id, rank,
-                               CAST(:bm25_weight AS double precision) AS weight FROM txt
-                        UNION ALL
-                        SELECT chunk_id, rank,
-                               CAST(:literal_weight AS double precision) AS weight FROM lit
-                      ) ranked
-                      GROUP BY chunk_id
+                    pool AS (
+                      SELECT chunk_id FROM by_meaning
+                      UNION
+                      (SELECT chunk_id FROM by_words ORDER BY share DESC, chunk_id LIMIT :candidates)
                     )
                     SELECT
                       c.id AS id,
@@ -279,12 +243,14 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                       f.file_url AS file_url,
                       s.page_number AS page_number,
                       s.meta_data AS meta_data,
-                      fused.hybrid_score AS hybrid_score
-                    FROM fused
-                    JOIN chunks c ON c.id = fused.chunk_id
+                      """ + ("COALESCE(1 - (c.embedding <=> CAST(:embedding AS vector)), 0)" if use_vector else "0") + """
+                        + CAST(:word_weight AS double precision) * COALESCE(b.share, 0) AS hybrid_score
+                    FROM pool p
+                    JOIN chunks c ON c.id = p.chunk_id
                     JOIN files f ON f.id = c.file_id
+                    LEFT JOIN by_words b ON b.chunk_id = c.id
                     LEFT JOIN segments s ON s.id = c.segment_id
-                    ORDER BY fused.hybrid_score DESC
+                    ORDER BY hybrid_score DESC, c.id
                     LIMIT :top_k
                     """
                 )
@@ -295,22 +261,16 @@ class PostgresSearchIndex(AsyncBaseRepository, SearchIndex):
                 # search raised before touching the index.
                 embedding_literal = "[" + ",".join(str(float(x)) for x in (query_embedding or [])) + "]"
 
-                tokens = literal_tokens(query)
                 params = {
-                    "literals": " | ".join(tokens) if tokens else "zzzznomatchzzzz",
-                    "has_literals": bool(tokens),
-                    "literal_weight": lw,
                     **({"embedding": embedding_literal} if use_vector else {}),
                     "keywords": query,
-                    "configs": list(all_postgres_configs()),
-                    "vector_weight": vw,
-                    "bm25_weight": bw,
+                    "literals": literal_tokens(query),
+                    "literal_boost": self.LITERAL_BOOST,
+                    "literal_max_share": self.LITERAL_MAX_SHARE,
+                    "word_weight": self.WORD_WEIGHT,
                     "top_k": k,
                     "candidates": max(self.CANDIDATE_POOL, k * 4),
-                    "user_id": user_id,
-                    "workspace_id": workspace_id,
-                    "file_id": file_id,
-                    "accessible_workspace_ids": list(accessible_workspace_ids or []),
+                    **scope,
                 }
 
                 result = await session.execute(sql, params)

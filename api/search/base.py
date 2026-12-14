@@ -56,8 +56,6 @@ class SearchIndex(ABC):
         query_embedding: Optional[List[float]],
         workspace_id: Optional[int] = None,
         file_id: Optional[int] = None,
-        vector_weight: Optional[float] = None,
-        bm25_weight: Optional[float] = None,
         top_k: Optional[int] = None,
         accessible_workspace_ids: Optional[List[int]] = None,
     ) -> List[Dict[str, Any]]:
