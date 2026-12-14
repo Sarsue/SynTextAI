@@ -82,7 +82,8 @@ class Page(NamedTuple):
 PAGES = (
     Page("", "Install and use",
          "Install Syntext, pin it to your phone or computer, and see what it reads and does.",
-         ("get-started", "if-your-computer-warns-you", "pinning-it", "what-it-does", "requirements",
+         ("get-started", "if-your-computer-warns-you", "pinning-it", "what-it-does",
+          "how-well-it-answers", "finding-the-right-page", "answering", "requirements",
           "limitations", "support-and-sponsorship")),
     Page("/run", "Run it",
          "Reach Syntext from anywhere, use your own AI models, back it up and keep it up to date.",
@@ -463,6 +464,8 @@ def _chinese_marks(text: str) -> str:
     for n in range(0, len(parts), 2):
         for western, chinese in ((",", "，"), (";", "；"), (":", "："), ("?", "？")):
             parts[n] = re.sub(re.escape(western) + r"(?!\d) *", chinese, parts[n])
+        # "正确,63": before a number only when Chinese comes first, so 1,908 stays.
+        parts[n] = re.sub(r"(?<=[\u4e00-\u9fff]),(?=\d)", "，", parts[n])
     return "".join(parts)
 
 

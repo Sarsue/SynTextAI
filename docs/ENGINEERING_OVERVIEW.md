@@ -650,8 +650,23 @@ Docling's OCR was Tesseract with English only, for every document. Now
   scripts, Chinese, Japanese) and its language detected with a probability
   (`detect_language_scored`). Confident (0.9 or more) picks the route; that is
   how Vietnamese reaches Tesseract's Vietnamese pack. Not confident means a
-  script the default cannot read, and only then does Tesseract's script
-  detection (OSD) choose: Cyrillic, Korean, Arabic, Devanagari, Greek, Thai.
+  script the default cannot read, or too few words to tell (a sign). Then every
+  reader reads the widest lines and the one surest of the most line wins
+  (`_best_reader`, 2026-12-14; about 9 s, once per document). It picked right on
+  14 of 14 pages and 31 of 33 signs. Tesseract's script detection did this job
+  before and needs a page of text: it sent an English sign to the Cyrillic
+  reader, which added a digit to a phone number, and left signs in six scripts
+  with a reader that knows none of them.
+- Arabic script goes to Tesseract's `ara`, `fas` and `urd` packs (3 MB). PP-OCR's
+  Arabic reader returned every line backwards and dropped the numbers. Turning
+  the lines round (python-bidi) got words right to 89% Arabic, 62% Persian, 19%
+  Urdu; Tesseract reads 100, 97 and 97%, with the numbers.
+- RapidOCR's step for upside-down lines is off outside the default reader. It
+  turned good Hindi lines over: 0.07 of a page's characters right with it, 1.00
+  without. Every script in the table now reads 0.99 or better on a clean page
+  drawn by macOS; poor scans outside the benchmark languages are not measured.
+- RapidOCR keeps `use_det` and `use_rec` from one call to the next. Never pass
+  them to the shared `_ocr_engine()`.
 - Why not OSD first, as planned: on the benchmark pages its confidence ran
   from 1.4 to 36 and it called a clean Dutch page Cyrillic, which would have
   sent it to a reader that cannot read Dutch. The first reading separates
@@ -727,9 +742,9 @@ in the workspace. Update the registry and this table together.
 | component (package, licence) | en fr es pt de it nl | vi | zh | ja | ko | ru | ar | hi |
 |---|---|---|---|---|---|---|---|---|
 | born-digital text (pypdfium2) | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ~ RTL order | ~ |
-| scan OCR, chosen per document (RapidOCR Apache-2.0, Tesseract) | ✓ default, measured | ✓ Tesseract vie, measured | ✓ default, measured | ~ default | ✗ korean model 0.56-0.68 | ✓ cyrillic, measured | ~ arabic model | ~ devanagari model |
+| scan OCR, chosen per document (RapidOCR Apache-2.0, Tesseract) | ✓ default, measured | ✓ Tesseract vie, measured | ✓ default, measured | ~ default | ~ korean, clean page 1.00, poor two-column 0.56 | ✓ cyrillic, measured | ~ Tesseract ara, clean page 1.00 | ~ devanagari, clean page 1.00 |
 | chunk tokenizer, embeddings (Qwen3-Embedding-0.6B, Apache-2.0, "100+ languages") | ~ | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
-| exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✓ two-character pairs, measured | ✗ | ✗ particles stay attached | ✓ config | ✓ config | ✓ config |
+| exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✓ two-character pairs, measured | ✓ runs of three, measured | ~ particles stay attached, 67% | ✓ config | ✓ config | ✓ config |
 | answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |
 | translation | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | transcription (Whisper large-v3-turbo, MIT, ~99 languages) | ~ not installed | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
@@ -886,7 +901,9 @@ search tool, the search page, the Claude connector, Write, the backup answer
 path) calls `retrieve(store, ...)`: embed, hybrid search, optional rerank. If
 the embedding call fails, the search runs keyword-only (`query_embedding=None`
 empties the vector arm) and logs `retrieve.keyword_only`, instead of failing.
-Reranking runs only when `RERANK_URL` is set, and is off (see Decisions).
+Reranking is on with DeepInfra, off with any other provider unless `RERANK_URL`
+names an address, and `RERANK_URL=off` turns it off. `api/query/retrieval.py`
+holds the reasoning and the numbers.
 
 ## Add-ons
 
@@ -1215,6 +1232,77 @@ That found a trap: on Linux, Docker creates `addons` as root when it is missing,
 the first copy was refused. The guide now says what to run. The download could
 create the folder itself before starting Syntext; not done.
 
+### Search against a public benchmark
+
+2026-12-14. Our own sets are small and we wrote them, so search was measured on
+ViDoRe V3 (arXiv 2601.08620): 1,908 questions in six languages over 1,110 pages of
+European reports, right pages marked by people. `api/evals/vidore.py` runs it on
+what the product does: PDFs uploaded through the app, questions through
+`retrieve()`.
+
+| HR set | NDCG@10 | right page in first 5 | in first 10 |
+|---|---|---|---|
+| search as it was | 33.0 | 60.2 | 72.5 |
+| meaning alone | 41.1 | | |
+| meaning plus word share | 43.8 | 73.8 | 81.9 |
+| and the reranker, as shipped | 53.5 | 83.9 | 88.8 |
+
+From the paper, on the same questions but with the benchmark's own page text:
+BM25 12.8, Qwen3-Embedding-0.6B 37.7, Qwen3-Embedding-8B 47.6, Jina v4 52.8, and
+66.5 for Jina v4 with the zerank-2 reranker. Best page-picture model 62.3.
+
+What was wrong. Search merged two ranked lists, and the word list was as loud as
+the meaning list even when the only shared words were common ones. Now a passage's
+score is its closeness plus 0.3 times the share of the question's telling words it
+has, each word weighed by how rare it is in the documents searched. Anything from
+0.2 to 0.6 scores the same.
+
+Found on the way:
+
+- A small workspace on a large install got nothing back from search by meaning. The
+  vector index picks the nearest passages of the whole install and then drops the
+  ones outside the workspace: 60 passages beside 72,000 returned zero. Up to 10,000
+  passages in scope are now compared exactly; above that the index keeps looking.
+- Japanese was split like Chinese, in pairs, and hiragana endings match everything.
+  Now kanji runs in threes without hiragana. MIRACL, 150 questions by native
+  speakers, answer in the first ten by words alone: 20 to 99. Chinese stays in
+  pairs (59; threes 51).
+- Korean and Thai keep Postgres's own words. Splitting lost in Korean (67 as is,
+  pairs 51, threes 65). Thai in fives gave 89 but no better order (NDCG 32.1 to
+  32.8), a larger index and 480 ms a search against 1 ms.
+- Page pictures: Nemotron 3.5 Embed 1B on page images scored 41.5 alone and lifted
+  the old search from 33.0 to 46.6. With a reranker in place it added little (46.8
+  to 48.9 on the old search). Not built. It is the next thing to try for charts,
+  the weakest kind of page (46.3).
+- Better search alone did not move our own answer scores beyond noise. Reading the
+  failures showed why: "what accounting method should I use" was refused with the
+  right page in hand, in seven of nine passes. The writer was told to decline
+  unless "the specific answer" was there, and a question of choice has none. Its
+  example of something to decline was registering a trademark, which those
+  documents cover. Reworded, the refusals that should happen held 20 of 20.
+- A provider that hangs is not a provider that refuses. One planner call could wait
+  60 seconds inside a 30 second search, so the fallback model never ran: 15 of 93
+  questions were told "I couldn't search your documents just now". The first call
+  now gets 8 seconds, and if no model can plan, the question itself is searched
+  (`coordinator._plain_search`). None in the 306 of our own questions asked after that.
+
+Answers after all of it, three passes each, right page cited: HVAC 16.7 of 20 (16.0
+on 12-12, within noise), small business 17.0 of 27 (15.7, at the edge of noise),
+multilingual 42.7 of 51 (37.7 before, beyond the 3 it moves on its own). Refusals 12
+of 12. ViDoRe English, 100 questions, one pass, judged by DeepSeek-V3.2: 57 right,
+63 cite a right page, tables 46, charts 52. The paper's 55.7 to 66.0 uses another
+judge and all languages, so it is a neighbourhood, not a comparison.
+
+Where the misses are: of 43 wrong or declined, 34 had the right page in the first
+five of a search with the question. So the next work is reading, not finding:
+
+- Tables squashed into one cell. Docling returned Romania's statistics page as a
+  single cell; cut into passages, the pieces lose "Romania 2019 2020 2021", and the
+  writer declines a row of bare numbers with the right page in hand. On 76 of the
+  644 pages with a table across our five test workspaces.
+- "Table 3 lists the periods" is chosen without Table 3 on the page before. The
+  instructions ask for it twice and it is still left out, so code has to follow it.
+
 ## Ship
 
 `develop` for all work; a `master` push deploys. The home server picks it up
@@ -1230,7 +1318,10 @@ above their floors. It now watches the module folders too.
 
 ## Decisions not to relearn
 
-- Search ranks are fused, never scores: a cosine and a keyword rank share no scale.
+- Search adds two scores, meaning and the share of the question's telling words,
+  both 0 to 1 (2026-12-14). It merged ranked lists until then, because a cosine and
+  `ts_rank_cd` share no scale. True, and the answer was a better word score, not
+  throwing the scores away: see "Search against a public benchmark".
 - More passages from the same search makes answers worse (top_k 40 scored below
   25). A search aimed at a different need helps. That is why workers exist.
 - Retrieval is the model's (2026-09-28), though a model-chosen search once lost
@@ -1238,12 +1329,12 @@ above their floors. It now watches the module folders too.
   took 10s a turn; gpt-oss-120b low takes 1-2s. Seen passages return as ids,
   identical searches are not rerun, the last model call is kept for deciding.
 - The verifier runs at low effort in batches: same accuracy as medium, 37s to 8s.
-- Rejected after measuring: cross-encoder reranking, contextual retrieval, a
-  per-document cap on search results.
-- Reranking again, 2026-12-09, Qwen3-Reranker on DeepInfra over the top 20.
-  Right page in the top 5: off 80/98, 0.6B 80, 4B 84. Full answers, 3 passes,
-  off vs 4B: multilingual 37.7 vs 38.3 of 51, HVAC 16.0 vs 15.3 of 20, SMB 16.0
-  vs 16.3 of 27, all inside run-to-run noise. Left off; the hook stays.
+- Rejected after measuring: contextual retrieval, a per-document cap on search
+  results.
+- Reranking was measured as noise twice (last 2026-12-09) and is on since
+  2026-12-14. What changed: better candidates from search, its score added to
+  search's instead of replacing it, the file name in front of each passage, and
+  1,908 questions to measure on instead of 98.
 - Ingestion is Docling's, not ours (Osas, 2026-11-23). TableFormer ACCURATE
   (2.7GB peak, 4GB worker) scores HVAC 14-15 of 20, up from FAST's 12; FAST
   scrambled the Trane and Carrier tables (Q5-8). SMB 13-14 of 27, unchanged (no
@@ -1258,7 +1349,7 @@ above their floors. It now watches the module folders too.
 
 ## Known risks
 
-- Small business is below its 08-14 baseline (14.3 vs 17.0, floor 14). Open: prose read as tables, breadcrumb written twice.
+- Small business is back at its 08-14 baseline (17.0, floor 14) on `develop`. Open: prose read as tables, breadcrumb written twice.
 - No database-level row security; every route must scope by workspace.
   `test_every_route_is_scoped.py` guards it.
 - Rate limits (30 questions, 10 uploads per minute per IP) are a first guess.
@@ -1281,7 +1372,8 @@ above their floors. It now watches the module folders too.
 `settings=` (per workspace) and people save filled-in forms as recipes (no
 documents). New list field kind. Privacy filter (`api/privacy.py`) hides card,
 bank, ID numbers, emails, phones and admin words before text leaves the install,
-and puts them back in answers; admins tune and test it in Settings > Privacy.
+and puts them back in answers (the agents' own model calls too, since
+2026-12-14; before that their questions and passages went out unfiltered); admins tune and test it in Settings > Privacy.
 Measured: all 21 known details caught, none of 21 lookalikes; on 8,888 real
 passages it hid something in 2.1% (0.061% of characters, mostly public
 helplines); a live model restored 3 of 3 once unmask accepted placeholders

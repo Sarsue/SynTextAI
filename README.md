@@ -66,9 +66,14 @@ languages.
 - **Cited answers.** Ask across all your documents; every answer links to the
   page it quotes. If the documents do not cover the question, it says so instead
   of guessing.
-- **Reads real documents.** PDF, Word (DOCX), Markdown and text files, including
-  scanned pages (OCR) and the tables inside them, using
-  [Docling](https://github.com/docling-project/docling).
+- **Reads real documents.** PDF, Word (DOCX), PowerPoint (PPTX), saved web pages,
+  emails (EML), Markdown and text files, including scanned pages (OCR) and the
+  tables inside them, using
+  [Docling](https://github.com/docling-project/docling). A slide keeps its
+  number, its charts' figures and its speaker notes.
+- **Photos, screenshots and scans.** PNG, JPEG, WebP and TIFF pictures of text are
+  read like a scanned page. Latin, Cyrillic, Greek, Arabic, Persian, Urdu, Hindi,
+  Thai, Chinese, Japanese and Korean writing, with the reader picked for you.
 - **Spreadsheets.** Excel (.xlsx) and CSV, row by row with their headers; a
   citation names the sheet.
 - **Audio and video.** MP3, M4A, WAV, MP4, MOV and WebM, transcribed by
@@ -78,8 +83,8 @@ languages.
 - **Links.** Paste a YouTube video or a web page. A video is transcribed like a
   recording; a page is kept as text with its source.
 - **Hybrid search.** Finds passages by meaning and by exact words, including
-  identifiers such as error codes, part numbers and figures, then ranks them
-  together. You can add a reranking model (`RERANK_URL`).
+  identifiers such as error codes, part numbers and figures. A reranking model
+  then reads the best 40 against the question and puts the answer first.
 - **Tools.** Write turns your documents into a new one, such as an SOP, as a
   draft to check. Tidy a spreadsheet keeps the columns that matter for what you
   need and applies your own rules, such as "Amount below 0 means remove". Save
@@ -141,13 +146,13 @@ at, which can be one you run yourself.
 
 1. The question goes to the worker as a job.
 2. A coordinator model decides which documents to search and what to look for.
-3. Search runs three ranked lists in Postgres, scoped to the workspaces the person
-   may see:
-    - meaning: the question's vector against passage vectors (pgvector)
-    - words: Postgres full-text search
-    - identifiers: exact tokens such as `E4` or `251`
-4. The lists are fused by rank position, not by score, because the three scores
-   share no scale.
+3. Search runs in Postgres, scoped to the workspaces the person may see. It takes
+   the passages closest to the question in meaning (pgvector) and the ones that
+   share its words (full-text search, with each document's own language rules).
+4. Each passage is scored by closeness in meaning, plus how many of the question's
+   telling words it has. A word counts for more the rarer it is in your documents,
+   and a rare code such as `E4` or `251` counts most. A reranking model reads the
+   best 40 against the question, and its score is added.
 5. A worker per document reads the best passages; a writer composes the answer
    with citations; a verifier checks each cited page.
 6. The answer streams to the browser with links to the pages it cites.
@@ -167,6 +172,68 @@ at, which can be one you run yourself.
 
 `docs/ENGINEERING_OVERVIEW.md` is the one-page map of how it fits together and
 why: decisions, measurements, and what was tried and dropped.
+
+## How well it answers
+
+Measured on 14 December 2026 with the default models, through the app, the way you
+would use it. Every number comes from a script in `api/evals/`, so you can check
+them or run them on your own documents.
+
+### Finding the right page
+
+[ViDoRe V3](https://arxiv.org/abs/2601.08620) is a public test made by other people:
+real European reports full of tables and charts, and questions in six languages. We
+ran all 1,908 questions of its HR set. NDCG@10 scores the first ten pages found, 100
+being perfect.
+
+| System | NDCG@10 |
+| --- | --- |
+| Word search (BM25) | 12.8 |
+| Qwen3-Embedding-0.6B, the model Syntext uses, alone | 37.7 |
+| Qwen3-Embedding-8B | 47.6 |
+| Jina v4, text | 52.8 |
+| **Syntext** | **53.5** |
+| ColEmbed-3B-v2, reads pages as pictures | 62.3 |
+| Jina v4 with the zerank-2 reranker | 66.5 |
+
+Syntext has a right page in the first five results for 84% of the questions: 89% in
+English, 82% to 84% in French, German, Italian, Portuguese and Spanish. The other
+scores are from the paper. They were given the benchmark's own page text; Syntext
+read the PDFs itself.
+
+### Answering
+
+An answer counts only when it cites the page that holds the answer. The first three
+sets are ours. Each was run three times, because a model does not answer the same
+way twice.
+
+| Questions about | Right page cited | Three runs |
+| --- | --- | --- |
+| HVAC service manuals | 16.7 of 20 | 17, 16, 17 |
+| Small-business guides (IRS, OSHA, ADA, SBA) | 17.0 of 27 | 16, 17, 18 |
+| Official documents, questions in 11 languages | 42.7 of 51 | 41, 43, 44 |
+
+The small-business set also asks four things its documents do not cover. All four
+were declined in all three runs.
+
+On ViDoRe we asked 100 of the English questions and had another model compare each
+answer with the reference answer. 57 were right and 63 cited a right page. Questions
+about tables (46 of 100 right) and charts (52 of 100) are the hardest. Most misses
+had the right page in the first five results, so reading the page is the weak part
+now, not finding it.
+
+A typical answer took 10 to 15 seconds.
+
+### Run it yourself
+
+```bash
+python -m api.evals.vidore fetch --set hr --data ./vidore-hr
+```
+
+Upload the PDFs it saves to a workspace, then run `api.evals.vidore retrieval` and
+`api.evals.vidore answers` on that workspace. `api/evals/run_benchmark.py` asks your
+own questions: copy one of the `.yaml` files beside it and list your questions and
+the pages that answer them.
 
 ## Two ways to run it
 
@@ -306,6 +373,7 @@ folder. Change `.env` there, then run Syntext again instead of `./start.sh`.
 | `APP_PORT` | The port on this machine. Default `3000`. |
 | `INFERENCE_BASE_URL`, `MODEL_ACCESS_KEY`, `MODEL_CHAT_ID` | Your OpenAI-compatible model endpoint, its key, and the model that answers. Default DeepInfra and `openai/gpt-oss-20b`; a key in `.env` replaces the one from the setup page. |
 | `DO_EMBEDDINGS_URL`, `MODEL_EMBEDDING_ID` | The embedding endpoint and model. Default `Qwen/Qwen3-Embedding-0.6B` (multilingual, 1024 dimensions). |
+| `RERANK_URL` | The reranking model. On by default with DeepInfra (`Qwen/Qwen3-Reranker-4B`), off with any other provider unless you give an address. `off` turns it off. |
 | `DATABASE_PASSWORD` | The bundled database's password. The database is only reachable inside Docker; change it if you like. |
 | `INTERNAL_API_SECRET` | Signs internal links and document URLs. Generated on first start if unset. |
 | `CORS_ORIGINS` | Only when another site calls Syntext's API from a browser. |
@@ -435,27 +503,32 @@ To follow another branch, pass `--branch <name>` and check that branch out first
 
 - **One company per install.** Syntext is not built to host many companies on one
   server.
-- **Diagrams and drawings are not read.** Docling reads text, tables and scanned
-  text, not vector diagrams such as wiring schematics. Questions answered only by a
-  diagram are missed. On our HVAC service-manual benchmark, Syntext answers 14 to
-  15 of 20 questions correctly; the gap is diagram pages.
-- **Answer quality depends on your model and your documents.** On our
-  small-business benchmark it answers 13 to 14 of 27 cited questions; we publish
-  these numbers rather than claim more.
-- **Exact-word search is tuned for English.** Meaning search works across
-  languages and answers can come back in any language the model writes, but word
-  matching uses English rules. Chinese, Japanese, Korean and Thai get meaning
-  search only.
-- **Changing the embedding model means re-uploading documents.** Stored vectors
-  belong to the model that made them, and the index expects 1024 dimensions.
-- **No email, no self-service reset.** Without SMTP, an owner who forgets their
-  password cannot reset it, and a staff member must be removed and invited again.
+- **Pictures are read for their words only.** Words printed inside a diagram, a
+  chart or a photo are read. What the lines, bars or objects show is not, so a
+  question answered only by the shape of a wiring diagram is missed, and a photo
+  with no words in it is refused.
+- **Answers are not always right.** [How well it answers](#how-well-it-answers) has
+  the numbers. Check the cited page before acting on an answer that matters.
+- **Photographed signs in Persian and Urdu are read less well** than a full page of
+  text, and a single word in Russian capitals can be mistaken for Latin letters.
+- **Exact-word search is weak in Thai.** Thai writes no spaces between words, so
+  a word is matched only where spaces happen to set it apart. Search by meaning
+  still works. Chinese and Japanese are split into words first, and other
+  languages use their own word rules.
+- **Changing the embedding model means embedding every document again.** Nothing
+  is uploaded twice: `python -m api.scripts.reembed_chunks --all` does it from the
+  stored text. The new model must give 1024 dimensions.
+- **Without email, the owner cannot reset a forgotten password.** For everyone
+  else, an admin makes a reset link in Settings and passes it on.
+- **Old Office files are refused.** Save `.doc`, `.ppt` and `.xls` in the current
+  format first. Attachments inside an email are not read.
 - **One server.** Postgres and the worker run on the same machine. The worker
   reads up to two documents at once, and files of 8 MB or more one at a time, so
   a large batch of uploads takes a while to become searchable.
 - **Postgres only, for now.** A SQLite option for a desktop app is planned; the
   search engine already sits behind an interface for it.
-- **No built-in HTTPS.** Put your own reverse proxy in front.
+- **No built-in HTTPS.** Put your own reverse proxy in front, or use the
+  Cloudflare tunnel in the compose file.
 - **Recordings are heard, not watched.** Video is transcribed from its sound;
   what is only shown on screen (slides, captions burned in) is not read.
 
