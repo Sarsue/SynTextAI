@@ -183,7 +183,7 @@ class AnswerAgent:
     async def _answer(self, state: AnswerState) -> AnswerState:
         plan = state["plan"]
         passages = plan.passages
-        if plan.reason in ("gathered", "deadline"):
+        if plan.reason in ("gathered", "deadline", "plain_search"):
             # Everything it read, not a choice: fit it to the context.
             passages = chunk_selector.select(
                 passages, state.get("message") or "", token_budget=CONTEXT_TOKEN_BUDGET,

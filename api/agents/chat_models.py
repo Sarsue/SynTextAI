@@ -32,6 +32,13 @@ AGENT_MAX_TOKENS = 2000
 # One model call. The whole search has its own deadline (coordinator.py).
 CALL_TIMEOUT = 60.0
 
+# A call to a model that has a fallback. Must be well inside the search's 30
+# seconds, or the fallback never runs: with 60 here, a provider that hung
+# rather than refused used up the whole search on one call, and 15 of 93
+# benchmark questions on 2026-12-14 were told "I couldn't search your
+# documents". Measured that day: median 1.3s, slowest of 25 2.9s.
+FIRST_CALL_TIMEOUT = 8.0
+
 # Retries per model call, done by the OpenAI client: 429s and 5xx, with
 # exponential backoff from 0.5s capped at 8s. Was 2, about 1.5s of waiting.
 # On 2026-10-15 DeepInfra answered gpt-oss-120b with 429 "Model busy" on 7 of
@@ -39,10 +46,9 @@ CALL_TIMEOUT = 60.0
 # Five is about 15s at worst, inside the coordinator's 30s deadline.
 MAX_RETRIES = 5
 
-# A model with a fallback waits less before handing over: about 1.5s, then
-# the fallback with the full MAX_RETRIES. Fifteen seconds of backoff on a busy
-# deployment is wasted when a free one is a call away.
-RETRIES_BEFORE_FALLBACK = 2
+# A model with a fallback does not retry: the other deployment is a call away,
+# and then has the full MAX_RETRIES.
+RETRIES_BEFORE_FALLBACK = 0
 
 
 class _Cost(AsyncCallbackHandler):
@@ -160,7 +166,7 @@ def agent_model(model: str, effort: Optional[str] = None) -> Tuple[BaseChatModel
     from langchain.agents.middleware import ModelFallbackMiddleware
 
     return (
-        chat_model(model, effort, retries=RETRIES_BEFORE_FALLBACK),
+        chat_model(model, effort, retries=RETRIES_BEFORE_FALLBACK, timeout=FIRST_CALL_TIMEOUT),
         [ModelFallbackMiddleware(chat_model(AGENT_FALLBACK_MODEL, effort))],
     )
 
@@ -221,7 +227,7 @@ def _private_chat_openai():
 
 
 def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT_MAX_TOKENS,
-               retries: int = MAX_RETRIES) -> BaseChatModel:
+               retries: int = MAX_RETRIES, timeout: float = CALL_TIMEOUT) -> BaseChatModel:
     return _private_chat_openai()(
         model=model,
         # Streaming would go around the filter, and nothing here shows it.
@@ -233,7 +239,7 @@ def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT
         # Qwen) has no thinking to bound.
         reasoning_effort=(effort or None) if _reasons(model) else None,
         max_tokens=max(max_tokens, llm_service.MIN_COMPLETION_TOKENS),
-        timeout=CALL_TIMEOUT,
+        timeout=timeout,
         max_retries=retries,
         callbacks=[_Cost(model)],
     )

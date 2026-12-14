@@ -30,6 +30,7 @@ answer step then selects from.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from dataclasses import dataclass, field
@@ -64,6 +65,8 @@ MAX_MODEL_CALLS = MAX_TOOL_CALLS + 2
 # Wall clock for the whole search. The provider's latency has a long tail;
 # past this, the answer is written from what was found.
 DEADLINE = float(os.getenv("RESEARCH_DEADLINE", "30"))
+# And for the one search without a model that follows if it comes to nothing.
+PLAIN_SEARCH_WAIT = 10.0
 
 
 class Delegation(BaseModel):
@@ -125,7 +128,7 @@ class Plan:
     passages: List[Dict[str, Any]] = field(default_factory=list)
     # One per document worker. Empty on the single path.
     assignments: List[Assignment] = field(default_factory=list)
-    # answer | delegate | gathered | nothing | deadline | error
+    # answer | delegate | gathered | nothing | deadline | error | plain_search
     reason: str = "answer"
     # The queries the model chose, for the run record.
     searches: List[str] = field(default_factory=list)
@@ -190,8 +193,7 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
         # busy" on the coordinator's model, told the reader the manuals did not
         # say something they do.
         logger.warning({"event": "coordinator.failed", "error": str(e)[:300]})
-        scope.failures.append(type(e).__name__)
-        return Plan(reason="error")
+        return await _plain_search(scope, message, "error", type(e).__name__)
 
     messages = state.get("messages") or []
     found = found_passages(messages)
@@ -205,7 +207,7 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
             # It ran out of time before anything came back, so nobody knows
             # what the documents say. Until 2026-12-12 the reader was told they
             # had nothing relevant.
-            scope.failures.append("deadline")
+            return await _plain_search(scope, message, "deadline", "deadline")
         result.reason = "deadline" if timed_out else ("gathered" if found else "nothing")
     else:
         chosen = [found[i] for i in dict.fromkeys(decision.passage_ids) if i in found][:MAX_PASSAGES]
@@ -227,6 +229,25 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
                  "found": len(found), "passages": len(result.passages),
                  "documents": len(result.assignments)})
     return result
+
+
+async def _plain_search(scope: Scope, message: str, reason: str, failure: str) -> Plan:
+    """One search with the person's own words, when no model could plan one.
+
+    Search needs no chat model, so the planner being down is no reason to turn
+    a question away. Only when this finds nothing either is it an outage.
+    """
+    found: List[Dict[str, Any]] = []
+    if not scope.search_failed:
+        try:
+            found = await asyncio.wait_for(scope.search(message), PLAIN_SEARCH_WAIT)
+        except Exception as e:
+            logger.warning({"event": "coordinator.plain_search_failed", "error": type(e).__name__})
+    if not found:
+        scope.failures.append(failure)
+        return Plan(reason=reason)
+    logger.info({"event": "coordinator.plain_search", "after": reason, "found": len(found)})
+    return Plan(searches=[message], found={p["pid"]: p for p in found}, passages=found, reason="plain_search")
 
 
 async def _assignments(scope: Scope, delegate: List[Delegation],

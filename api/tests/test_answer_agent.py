@@ -462,28 +462,49 @@ async def test_a_failed_search_is_reported_as_an_outage_not_as_not_found(agents,
     assert composer.seen == []  # never asked to write "not in your documents"
 
 
-async def test_a_coordinator_that_fails_is_reported_as_an_outage_not_as_not_found(monkeypatch, stub_models):
-    """2026-10-15: a 429 "Model busy" on the coordinator's model, after its
-    retries, reached the reader as "I couldn't find relevant information in
-    your documents" on 5 of 20 HVAC questions."""
-    from api.agents.answer_agent import SEARCH_UNAVAILABLE
+class Busy(BaseChatModel):
+    @property
+    def _llm_type(self) -> str:
+        return "busy"
 
-    class Busy(BaseChatModel):
-        @property
-        def _llm_type(self) -> str:
-            return "busy"
+    def bind_tools(self, tools, **kwargs):
+        return self
 
-        def bind_tools(self, tools, **kwargs):
-            return self
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        raise RuntimeError("Error code: 429 - Model busy, retry later")
 
-        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-            raise RuntimeError("Error code: 429 - Model busy, retry later")
 
+async def test_with_no_model_to_plan_the_search_the_question_itself_is_searched(monkeypatch, stub_models):
+    """2026-12-14: 15 of 93 benchmark questions were turned away because the
+    planner's provider hung, though search needs no chat model."""
     monkeypatch.setattr(chat_models, "chat_model", lambda *a, **k: Busy())
     store, composer = FakeStore(), FakeComposer()
     out = await _ask(store, composer)
+    assert out["plan"] == "plain_search"
+    assert len(composer.seen) == 1 and composer.seen[0]
+
+
+async def test_a_planner_that_fails_and_a_search_that_finds_nothing_is_an_outage(monkeypatch, stub_models):
+    """Not "your documents don't cover this": 2026-10-15, 5 of 20 HVAC questions."""
+    from api.agents.answer_agent import SEARCH_UNAVAILABLE
+
+    monkeypatch.setattr(chat_models, "chat_model", lambda *a, **k: Busy())
+    store, composer = FakeStore(), FakeComposer()
+
+    async def nothing(**kw):
+        return []
+
+    store.search_index.search = nothing
+    out = await _ask(store, composer)
     assert out["response"] == SEARCH_UNAVAILABLE
     assert composer.seen == []
+
+
+def test_a_model_with_a_fallback_gives_up_in_time_for_it_to_run():
+    from api.agents.document_worker import DEADLINE as WORKER_DEADLINE
+
+    once = chat_models.FIRST_CALL_TIMEOUT * (chat_models.RETRIES_BEFORE_FALLBACK + 1)
+    assert once < min(coordinator.DEADLINE, WORKER_DEADLINE) / 2
 
 
 async def test_running_out_of_time_with_nothing_read_is_not_reported_as_not_found(monkeypatch, agents, stub_models):
@@ -493,6 +514,7 @@ async def test_running_out_of_time_with_nothing_read_is_not_reported_as_not_foun
 
     agents["coordinator"] = [turn(("search", {"query": "vacation"})), turn(("Findings", {"passage_ids": ["c1"]}))]
     monkeypatch.setattr(coordinator, "DEADLINE", 0.3)
+    monkeypatch.setattr(coordinator, "PLAIN_SEARCH_WAIT", 0.3)
     store, composer = FakeStore(), FakeComposer()
 
     async def slow(**kw):
