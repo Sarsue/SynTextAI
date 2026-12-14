@@ -60,6 +60,7 @@ def test_placeholders_are_numbered_consistently_and_restored():
     assert masker.counts == {"card": 3, "email": 2}
     # Models drop the brackets; only this call's placeholders come back.
     assert masker.unmask("CARD 2, email 1, PHONE 1.") == "5500-0000-0000-0004, ADA@x.example.com, PHONE 1."
+    assert masker.unmask("Pay with [CARD\u202f2] or CARD\u00a02.") == "Pay with 5500-0000-0000-0004 or 5500-0000-0000-0004."
 
 
 def test_off_kinds_are_not_touched_and_plain_masking_has_no_numbers():
@@ -182,3 +183,40 @@ async def test_only_admins_see_and_change_privacy_settings(store, tenant, monkey
         await _set(store, tenant.owner, None)
         monkeypatch.setattr(privacy, "_store", None)
         privacy.forget()
+
+
+async def test_the_agents_model_calls_are_filtered(monkeypatch):
+    """The agents call the provider themselves, not through llm_service."""
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+    from langchain_openai import ChatOpenAI
+
+    from api.agents.chat_models import _private_chat_openai
+
+    sent = []
+
+    async def provider(self, messages, stop=None, run_manager=None, **kwargs):
+        sent.extend(messages)
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(
+            "Looking for [EMAIL\u202f1].",
+            tool_calls=[{"id": "2", "name": "search", "args": {"queries": ["letters to [EMAIL 1]"]}}]))])
+
+    async def on():
+        return privacy.Masker(ALL)
+
+    async def nothing(counts):
+        pass
+
+    monkeypatch.setattr(ChatOpenAI, "_agenerate", provider)
+    monkeypatch.setattr(privacy, "for_chat", on)
+    monkeypatch.setattr(privacy, "count", nothing)
+    reply = await _private_chat_openai()(model="m", api_key="unused").ainvoke([
+        HumanMessage("What did we send ada.okafor@clinic.example.ca?"),
+        AIMessage("", tool_calls=[{"id": "1", "name": "search", "args": {"query": "ada.okafor@clinic.example.ca"}}]),
+        ToolMessage("Card 4111 1111 1111 1111, phone (613) 555-0142", tool_call_id="1"),
+    ])
+    out = str([(m.content, getattr(m, "tool_calls", None)) for m in sent])
+    for secret in ("ada.okafor", "4111", "555-0142"):
+        assert secret not in out
+    assert reply.content == "Looking for ada.okafor@clinic.example.ca."
+    assert reply.tool_calls[0]["args"] == {"queries": ["letters to ada.okafor@clinic.example.ca"]}

@@ -3,9 +3,9 @@
 Step 6 part 2 of add-on contract v1 (Osas, 2026-12-12: "build the PII layer but
 user must be able to tune and configure it, it cant be all in code").
 
-WHERE IT SITS. At the four places text goes to an outside AI service
+WHERE IT SITS. At the five places text goes to an outside AI service
 (services/llm_service.py gradient_chat, stream_chat and the embedding calls,
-and query/retrieval.py rerank), so answers, Write, Tidy and every add-on are
+query/retrieval.py rerank, and agents/chat_models.py for the agents), so answers, Write, Tidy and every add-on are
 covered without knowing it exists. It does nothing when that service runs on
 the install itself (a local model), unless an admin turns it on anyway.
 
@@ -243,7 +243,9 @@ class Masker:
     # wrote "NAME 1, PHONE 1, EMAIL 1" for "[NAME 1]..." 3 times out of 3. Only
     # placeholders this call made are put back, so "PHONE 2" in a reply that
     # never had a second phone stays as written.
-    _HOLDER = re.compile(r"\[?\b(" + "|".join(LABELS.values()) + r") (\d+)\b\]?", re.IGNORECASE)
+    # Any kind of space: gpt-oss writes a narrow one (U+202F) before a number, and
+    # people who asked for a phone number were shown "[PHONE 1]" (2026-12-14).
+    _HOLDER = re.compile(r"\[?\b(" + "|".join(LABELS.values()) + r")[\s\u2010\u2011-]+(\d+)\b\]?", re.IGNORECASE)
 
     NOTE = ("\n\n(Some details above are hidden as placeholders such as [NAME 1]. Where you need one, "
             "copy the placeholder exactly as written, with its square brackets.)")

@@ -165,12 +165,67 @@ def agent_model(model: str, effort: Optional[str] = None) -> Tuple[BaseChatModel
     )
 
 
-def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT_MAX_TOKENS,
-               retries: int = MAX_RETRIES) -> BaseChatModel:
+def _each_text(value: Any, change) -> Any:
+    """The same value with `change` applied to every string inside it."""
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, list):
+        return [_each_text(v, change) for v in value]
+    if isinstance(value, dict):
+        return {k: _each_text(v, change) for k, v in value.items()}
+    return value
+
+
+def _change_message(message: Any, change) -> Any:
+    """A copy of a message with its text and its tool calls' arguments changed."""
+    new: Dict[str, Any] = {"content": _each_text(message.content, change)}
+    if getattr(message, "tool_calls", None):
+        new["tool_calls"] = [{**c, "args": _each_text(c["args"], change)} for c in message.tool_calls]
+    return message.model_copy(update=new)
+
+
+def _private_chat_openai():
+    """ChatOpenAI behind the privacy filter (api/privacy.py).
+
+    The agents call the provider themselves, so the filter in llm_service never
+    saw what they send: the question, the conversation and every passage a
+    search found. Until 2026-12-14 those went out with their card numbers and
+    phone numbers in them. Hidden here in what is sent, and put back in what
+    comes back, tool arguments included, so a search for a hidden email address
+    still searches for the real one.
+    """
+    from langchain_core.outputs import ChatGeneration, ChatResult
     from langchain_openai import ChatOpenAI
 
-    return ChatOpenAI(
+    from api import privacy
+
+    class PrivateChatOpenAI(ChatOpenAI):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            masker = await privacy.for_chat()
+            if masker is None:
+                return await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
+            hidden = [_change_message(m, masker.mask) for m in messages]
+            if masker.by_placeholder and isinstance(hidden[-1].content, str):
+                hidden[-1] = hidden[-1].model_copy(update={"content": hidden[-1].content + masker.NOTE})
+            result = await super()._agenerate(hidden, stop=stop, run_manager=run_manager, **kwargs)
+            await privacy.count(masker.counts)
+            return ChatResult(llm_output=result.llm_output, generations=[
+                ChatGeneration(message=_change_message(g.message, masker.unmask),
+                               generation_info=g.generation_info)
+                for g in result.generations])
+
+        def _generate(self, *args, **kwargs):
+            raise NotImplementedError("Agents call the model asynchronously; only that path is filtered.")
+
+    return PrivateChatOpenAI
+
+
+def chat_model(model: str, effort: Optional[str] = None, max_tokens: int = AGENT_MAX_TOKENS,
+               retries: int = MAX_RETRIES) -> BaseChatModel:
+    return _private_chat_openai()(
         model=model,
+        # Streaming would go around the filter, and nothing here shows it.
+        disable_streaming=True,
         base_url=llm_service.INFERENCE_BASE_URL,
         api_key=llm_service.MODEL_ACCESS_KEY or "unset",
         temperature=llm_service.TEMPERATURE,
