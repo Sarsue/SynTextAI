@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Body, Query
 
 from .. import history
-from ..addon import signed_in, tools
+from ..addon import documents, pages, signed_in, tools
 from ..addon.context import Context
 
 addon_tools_router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}", tags=["add-on tools"])
@@ -15,8 +15,14 @@ addon_tools_router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}", tags=
 
 @addon_tools_router.get("/tools")
 async def list_tools(workspace_id: int, ctx: Context = signed_in):
-    """The tools this person may run here, on this device."""
-    return {"tools": await tools.available(ctx, workspace_id)}
+    """The tools this person may run here, and the add-on pages they may open, on this device."""
+    return {"tools": await tools.available(ctx, workspace_id), "pages": await pages.available(ctx, workspace_id)}
+
+
+@addon_tools_router.get("/documents")
+async def list_documents(workspace_id: int, limit: int = Query(200, ge=1, le=1000), ctx: Context = signed_in):
+    """The workspace's documents, newest first, for add-on pages (/addon.js)."""
+    return {"documents": await documents.in_workspace(ctx, workspace_id, limit=limit)}
 
 
 @addon_tools_router.get("/tool-runs")

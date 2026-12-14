@@ -57,6 +57,7 @@ EXEMPT = {
     ("addon_jobs.py", "get_addon_job"): "the toolbox's jobs.get checks READ on the job's workspace (api/addon/jobs.py, test_addon_jobs.py)",
     ("addon_jobs.py", "stop_addon_job"): "the toolbox's jobs.stop checks READ, then starter or DELETE (api/addon/jobs.py, test_addon_jobs.py)",
     ("addon_tools.py", "list_tools"): "the toolbox's tools.available requires READ, then each tool's needs (api/addon/tools.py, test_addon_tools.py)",
+    ("addon_tools.py", "list_documents"): "the toolbox's documents.in_workspace requires READ on the workspace (api/addon/documents.py, test_addon_pages.py)",
     ("addon_tools.py", "list_tool_runs"): "the toolbox's tools.recent requires READ on the workspace (api/addon/tools.py, test_addon_tools.py)",
     ("addon_tools.py", "list_history"): "history.mine requires READ and returns only the caller's own items (api/history.py, test_history.py)",
     ("addon_tools.py", "delete_history_item"): "history.remove requires READ and deletes only the caller's own item (api/history.py, test_history.py)",

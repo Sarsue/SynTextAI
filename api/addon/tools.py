@@ -164,7 +164,11 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
     uses_model=False promises the tool never asks the AI model, so it costs
     nothing to run. People see it, and addon.models refuses the job if it tries.
     """
+    from api.addon import pages
+
     where = f"Tool {addon}.{name}"
+    if f"{addon}.{name}" in pages.declared():
+        raise ValueError(f"{where}: a page already has this name")
     if not title or len(title) > 60:
         raise ValueError(f"{where}: title must be 1 to 60 characters")
     if produces not in PRODUCES:

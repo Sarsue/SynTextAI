@@ -3,7 +3,8 @@
     the tool   "Find every mention" in the Tools list. Syntext draws its form
                and its result.
     the page   static/page.html, the plug-in's own screen: the same search
-               across the whole workspace. The tool's result links to it.
+               across the whole workspace. It is in the Tools list too, and the
+               tool's result links to it.
 
 Both call `find`, so the work is written once. To make it yours, rename the
 folder, change "name" in addon.json to match, and replace `find`.
@@ -88,6 +89,9 @@ async def mentions(job: addon.Job, inputs: Dict) -> None:
 
 
 # --- The page: your own screen, and the address it reads from ---------------------
+
+addon.page(NAME, "everywhere", title="Mentions everywhere", file="page.html",
+           translations={"fr": {"title": "Mentions partout"}})
 
 @router.get("/workspaces/{workspace_id}/mentions")
 async def everywhere(workspace_id: int, phrase: str, ctx: addon.Context = addon.signed_in):

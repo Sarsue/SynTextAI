@@ -1162,6 +1162,29 @@ the filter and delete, on a phone, in dark mode and in Chinese.
 - `api/evals/verifier_check.py` before trusting a verifier change or model swap.
 - A failing check may be the check: twice a "regression" was a recreated container.
 
+**Step 8: an add-on's own pages, inside the app** (2026-12-13). `addon.page`
+(`api/addon/pages.py`) lists a page beside the tools. The app shows it in a frame
+whose address carries the workspace and the language; `theme.js` makes it light or
+dark. `/addon.js` (`frontend/public/addon.js`) is the browser helper: run, watch
+and stop a tool, list documents, search, call the add-on's own addresses. Contract
+1 still, because nothing was taken away.
+
+- **Framing.** Every address answers `X-Frame-Options: DENY`, as before, except a
+  declared page's exact file, which answers `SAMEORIGIN`. A test holds it to that.
+- **Not a sandbox.** The page runs on Syntext's address as the signed-in person.
+  Giving the frame a `sandbox` attribute would look like protection and be none,
+  since a page on the same address can remove it.
+- **The helper asks for progress** (every 0.5 to 3 seconds) instead of using the
+  socket, so it also works when a page is opened at its own address.
+- **Considered from an outside review and not done:** renaming tools to actions
+  (people see "Tools", and one function already serves the form, a page and a
+  script), and forms from Pydantic classes (until someone asks). Next if approved:
+  tools that answer at once, for lookups, without a job.
+- **Checked** in a throwaway install with the starter: run, progress, stop,
+  refusals in plain words, theme change while open, French, phone width. A search
+  from the helper answered, but with no AI model there, so its results were not
+  judged.
+
 ## Ship
 
 `develop` for all work; a `master` push deploys. The home server picks it up

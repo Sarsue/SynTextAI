@@ -45,13 +45,14 @@ docker compose -f docker-compose.selfhost.yml cp app:/app/api/examples/starter .
    ```
 
 3. Open a workspace. **Find every mention** is in the Tools list. Run it on a
-   document, then follow **Look in every document** to your page.
+   document, then follow **Look in every document** to your page. The page is in
+   the list too, as **Mentions everywhere**.
 
 Now make it yours. Everything is in three places:
 
 | File | What to change |
 | --- | --- |
-| `__init__.py` | `find` is the work. `@addon.tool` is the form and the words people read. |
+| `__init__.py` | `find` is the work. `@addon.tool` is the form and the words people read. `addon.page` puts your screen in the list. |
 | `static/page.html`, `page.js`, `page.css` | Your screen. |
 | `tests/test_starter.py` | Its tests. Rename `starter` to your folder's name. |
 
@@ -63,7 +64,7 @@ Restart after each change. If your tool does not appear, see
 | You want to | Today | Planned |
 | --- | --- | --- |
 | Add a job people run on their documents | [A tool](#tools) | Tools offered to connected AI assistants |
-| Add your own screen | [A page](#pages) at its own address | Pages inside the app, a row in Settings |
+| Add your own screen | [A page](#pages), shown inside the app | A row in Settings |
 | Add something to the homepage | [A homepage section](#a-section-on-the-homepage) | |
 | React when a document arrives | [Events](#events) | |
 | Read a new file format | Change `api/ingestion` in your own copy | A plug-in registers a reader |
@@ -279,36 +280,74 @@ video work does not belong there.
 
 ## Pages
 
-A page is your own HTML, script and style, served from Syntext's address. It has
-its own address, `/addons/<name>/static/page.html`, and opens outside the app
-for now. Pages inside the app are planned.
+A page is your own HTML, script and style, shown inside the app. It is in the
+Tools list beside the tools, and it knows the workspace, the language, and
+whether the app is light or dark. Build it with plain files or any framework
+that compiles to them.
 
 ```python
+addon.page("hello", "review", title="Review expenses", file="review.html",
+           needs=addon.READ, translations={"fr": {"title": "Vérifier les dépenses"}})
+
 def register(app):
-    app.include_router(router)                       # the addresses it calls
-    addon.static(app, NAME, os.path.join(os.path.dirname(__file__), "static"))
+    addon.static(app, "hello", os.path.join(os.path.dirname(__file__), "static"))
 ```
 
-- **Getting there.** Link to it from a tool's result, with the workspace in the
-  address, as the starter does. A page opened by itself does not know which
-  workspace the person is in.
-- **Signed in already.** The page shares Syntext's address, so `fetch` carries
-  the person's session. Your routes use `addon.signed_in`, which answers 401 to
-  anyone else.
-- **Permission is checked on the server,** by the toolbox, on every call. Hiding
-  a button is not a permission.
+`file` is in your `static` folder. `needs` and `devices` work as they do for a
+tool: people who may not open the page never see it.
+
+### The browser helper
+
+Two lines in your page:
+
+```html
+<script src="/theme.js"></script>
+<script src="/addon.js"></script>
+```
+
+The first makes the page light or dark like the app. The second gives your script
+`syntext`:
+
+```js
+const run = await syntext.tools.run('sort', { sheet: 12 }, (now) => {
+    status.textContent = now.progress?.message || 'Waiting';
+});
+```
+
+| Call | What it does |
+| --- | --- |
+| `syntext.workspace`, `syntext.language` | The workspace the person is in, and the language of their menus |
+| `syntext.tools.run(name, inputs, onChange)` | Runs a tool and waits. Gives the finished run, with its `text` and `outputs`. `"sort"` is your own tool, `"other.sort"` another plug-in's |
+| `syntext.tools.start`, `watch`, `get`, `stop` | The same, one step at a time |
+| `syntext.documents()` | The workspace's documents, newest first |
+| `syntext.search(words)` | The pages that match, best first |
+| `syntext.documentLink(id, page)` | A link to a document, at a page |
+| `syntext.get(path, query)`, `syntext.post(path, body)` | Your own addresses, from `addon.router` |
+
+When Syntext refuses, the call fails with an `error.message` you can show to the
+person as it is.
+
+- **Use a tool for the work.** The page runs it, the form runs it, and the
+  permission checks, progress and history come with it. Write your own address
+  only for what a tool does not fit, like looking something up while someone
+  types. `listed=False` keeps a tool out of the list when only your page runs it.
+- **Links.** A tool's result can link to your page, with anything it needs in the
+  address, as the starter does. It opens inside the app. Other links in your page
+  open in a new tab.
+- **Permission is checked on the server,** on every call. The helper saves you
+  typing; it does not limit what your page can do.
 - **Scripts in files.** The security rules run scripts from your own server only:
   no inline scripts, no CDN. Bundle what you need.
 - **`textContent`, never `innerHTML`,** for anything from a document or a person.
-- **Long work** belongs in a job. Start it from a route and follow it at
-  `GET /api/v1/addon-jobs/<id>`.
+- **Only your declared pages can be shown in a frame,** and only by Syntext
+  itself. Every other address refuses.
 
 Which screen to write?
 
 | People need to | Build |
 | --- | --- |
 | Fill in a form and get a result | A tool. Syntext draws both |
-| Look at something, then choose | A page that starts a job |
+| Look at something, then choose | A page that runs a tool |
 | Do the same thing every month | A tool. They save it as a recipe |
 
 ### A section on the homepage
@@ -349,8 +388,9 @@ A plug-in uses one part of Syntext and nothing else: the toolbox.
 from api import addon
 ```
 
-Everything behind it can change between releases. The toolbox only changes with
-a new contract number, and your label says which one you built for.
+Everything behind it can change between releases. The toolbox can gain things, but
+nothing in it breaks without a new contract number. Your label says which one you
+built for.
 
 | Helper | What it does |
 | --- | --- |
@@ -368,6 +408,7 @@ a new contract number, and your label says which one you built for.
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
 | `addon.tool` | A tool in the workspace's Tools list: a job with a title and a form. |
+| `addon.page` | Your own screen, in the Tools list and shown inside the app. |
 | `addon.job`, `addon.jobs` | Background work on the worker: declare a job, then `start`, `get` and `stop` it. |
 | `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
 | `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
@@ -531,18 +572,18 @@ that made them.
 ## What is done and what is next
 
 The plug-in contract is version 1, approved 2026-12-11, for trusted plug-ins
-only. The toolbox changes only with a new contract number.
+only. The toolbox may gain things within a contract. Anything that would break a
+plug-in comes with a new contract number.
 
-**Done:** the label, the toolbox, tools, jobs, events, pages at their own
-address, homepage sections.
+**Done:** the label, the toolbox, tools, jobs, events, pages inside the app with
+a browser helper, homepage sections.
 
 **Planned, in this order:**
 
-1. **Pages inside the app,** which know the workspace the person is in.
-2. **Readers.** A plug-in registers a reader for a file extension.
-3. **Plug-ins that run apart from the app,** with only the permissions the owner
+1. **Readers.** A plug-in registers a reader for a file extension.
+2. **Plug-ins that run apart from the app,** with only the permissions the owner
    approves. Until then, trust is the only protection.
-4. **Tools for connected AI assistants,** off by default, turned on one at a time.
+3. **Tools for connected AI assistants,** off by default, turned on one at a time.
 
 ## Two plug-ins we want to make possible
 

@@ -11,6 +11,8 @@
  * Every other tool's form and results are drawn in the main area (`stage`, through
  * a portal, so the tool keeps its state while its name stays in this list). On a
  * phone the list is in the Knowledge tab and picking a tool opens the main tab.
+ * An add-on's own pages are in the list too (2026-12-13), each in a frame that
+ * knows the workspace and the language.
  * Live progress arrives on the same socket as upload progress (UserContext,
  * 'addon_job'); the list also reloads on focus.
  *
@@ -20,7 +22,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Wrench, Square, FileText, Loader2, MessageSquare, Search, PenLine } from 'lucide-react';
+import { AppWindow, Wrench, Square, FileText, Loader2, MessageSquare, Search, PenLine } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useT } from '../i18n';
 import { useUserContext } from '../UserContext';
@@ -43,6 +45,15 @@ interface Tool {
     settings: { properties: Record<string, Field> } | null;
     produces: 'draft' | 'file' | 'text' | 'nothing';
     translations: Record<string, Words>;
+}
+
+/** An add-on's own page (api/addon/pages.py), shown in a frame. */
+interface Page {
+    addon: string;
+    name: string;
+    title: string;
+    url: string;
+    translations: Record<string, { title?: string }>;
 }
 
 interface Run {
@@ -98,6 +109,9 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     const { user } = useUserContext();
     const { t, language } = useT();
     const [tools, setTools] = useState<Tool[]>([]);
+    const [pages, setPages] = useState<Page[]>([]);
+    // What a tool's result asked a page to open with, such as a phrase.
+    const [pageQuery, setPageQuery] = useState('');
     const [runs, setRuns] = useState<Run[]>([]);
     const [picked, setPicked] = useState<Tool | null>(null);
     const [values, setValues] = useState<Record<string, unknown>>({});
@@ -120,16 +134,19 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
         words(tool).fields?.[key]?.title || tool.form.properties[key]?.title || key, [words]);
 
     const load = useCallback(async () => {
-        if (!user || workspaceId === null) { setTools([]); setRuns([]); return; }
+        if (!user || workspaceId === null) { setTools([]); setPages([]); setRuns([]); return; }
         try {
             const [toolsRes, runsRes] = await Promise.all([
                 apiFetch(`/api/v1/workspaces/${workspaceId}/tools`),
                 apiFetch(`/api/v1/workspaces/${workspaceId}/tool-runs`),
             ]);
-            setTools(toolsRes.ok ? (await toolsRes.json()).tools || [] : []);
+            const offered = toolsRes.ok ? await toolsRes.json() : {};
+            setTools(offered.tools || []);
+            setPages(offered.pages || []);
             setRuns(runsRes.ok ? (await runsRes.json()).runs || [] : []);
         } catch {
             setTools([]);
+            setPages([]);
             setRuns([]);
         }
     }, [user, workspaceId]);
@@ -139,11 +156,12 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     // The open tool follows `active`. One this workspace does not offer gives way to Chat.
     useEffect(() => {
         if (['chat', 'find', 'write'].includes(active)) { setPicked(null); return; }
+        if (pages.some(x => keyOf(x) === active)) { setPicked(null); return; }
         const tool = tools.find(x => keyOf(x) === active);
         if (!tool) { if (tools.length) onActivate('chat', t('Chat')); return; }
         if (!picked || keyOf(picked) !== active) void choose(tool);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [active, tools]);
+    }, [active, tools, pages]);
 
     useEffect(() => {
         const onFocus = () => { if (!document.hidden) load(); };
@@ -336,6 +354,23 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     // The live copy of the opened run when it is also a recent one.
     const first = opened && isActive(opened) ? runs.find(r => r.id === opened.id) || opened : null;
     const openRuns = [...(first ? [first] : []), ...runs.filter(r => isActive(r) && r.id !== first?.id)];
+    const pageTitle = (page: Page) => page.translations?.[language]?.title || page.title;
+    const openPage = (page: Page, query = '') => { setPageQuery(query); onActivate(keyOf(page), pageTitle(page)); };
+    const page = pages.find(x => keyOf(x) === active);
+    const pageAddress = page && (() => {
+        const query = new URLSearchParams(pageQuery);
+        query.set('workspace', String(workspaceId));
+        query.set('language', language);
+        return `${page.url}?${query}`;
+    })();
+    // A result's link to one of the pages opens it here, not in a new place.
+    const followLink = (event: React.MouseEvent) => {
+        const link = (event.target as Element).closest('a');
+        const to = link && link.origin === window.location.origin && pages.find(x => x.url === link.pathname);
+        if (!to || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        openPage(to, link.search);
+    };
     const ownScreens = [
         { key: 'chat', title: t('Chat'), icon: MessageSquare },
         { key: 'find', title: t('Find'), icon: Search },
@@ -373,7 +408,19 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                         </button>
                     </li>
                 ))}
+                {pages.map(x => (
+                    <li key={keyOf(x)}>
+                        <button type="button" aria-current={active === keyOf(x)} onClick={() => openPage(x)}>
+                            <AppWindow className="size-3.5" />
+                            <span className="drafts-list-title">{pageTitle(x)}</span>
+                        </button>
+                    </li>
+                ))}
             </ul>
+
+            {page && stage && createPortal(
+                // The key starts the page again when New is pressed.
+                <iframe key={`${pageAddress} ${fresh}`} className="tools-page" src={pageAddress} title={pageTitle(page)} />, stage)}
 
             {picked && stage && createPortal(
                 <div className="tools-stage">
@@ -474,7 +521,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                                             <p className="tools-note">{t('Run by {name}', { name: r.started_by_name })}</p>
                                         )}
                                         {r.text && (
-                                            <details open={i === 0}>
+                                            <details open={i === 0} onClick={followLink}>
                                                 <summary className="tools-note">{t('Result')}</summary>
                                                 <TextResult answer={r.text} />
                                             </details>

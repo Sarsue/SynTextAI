@@ -1,8 +1,5 @@
-// The page signs in by itself: it shares Syntext's address, so the browser
-// sends the same session. The address holds the workspace and the phrase.
-const params = new URLSearchParams(location.search);
-const workspace = params.get('workspace');
-const plugin = location.pathname.split('/static/')[0]; // /addons/<your plug-in>
+// `syntext` comes from /addon.js. It knows the workspace, and calls the server as
+// the person who is signed in.
 const form = document.getElementById('search');
 const phrase = document.getElementById('phrase');
 const status = document.getElementById('status');
@@ -10,34 +7,55 @@ const list = document.getElementById('documents');
 
 async function search() {
     list.replaceChildren();
-    if (!workspace) { status.textContent = 'Open this page from the tool, so it knows your workspace.'; return; }
     status.textContent = 'Looking';
-    const query = new URLSearchParams({ phrase: phrase.value });
-    const response = await fetch(`${plugin}/api/workspaces/${encodeURIComponent(workspace)}/mentions?${query}`).catch(() => null);
-    if (!response || !response.ok) {
-        status.textContent = response && response.status === 401
-            ? 'Sign in to Syntext, then open this page again.'
-            : 'That did not work. Try again.';
-        return;
-    }
-    const found = await response.json();
-    status.textContent = `Found in ${found.documents.length} of ${found.read} documents.`;
-    for (const doc of found.documents) {
-        // textContent, never innerHTML: what a document says must not run as code.
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        link.href = `/#/doc/${doc.id}/${doc.page}`;
-        link.textContent = doc.name;
-        const count = document.createElement('span');
-        count.textContent = doc.count;
-        const text = document.createElement('p');
-        text.dir = 'auto';
-        text.textContent = doc.text;
-        item.append(link, count, text);
-        list.append(item);
+    try {
+        // The plug-in's own address: `everywhere` in __init__.py.
+        const found = await syntext.get(`workspaces/${syntext.workspace}/mentions`, { phrase: phrase.value });
+        status.textContent = `Found in ${found.documents.length} of ${found.read} documents.`;
+        for (const doc of found.documents) list.append(row(doc));
+    } catch (error) {
+        status.textContent = error.message;
     }
 }
 
+// One document: run the tool on it, and show what it found here.
+async function every(doc, button, places) {
+    button.disabled = true;
+    try {
+        const run = await syntext.tools.run('mentions', { document: doc.id, phrase: phrase.value },
+            (now) => { button.textContent = now.progress?.message || 'Waiting'; });
+        places.replaceChildren(...run.text.passages.map((passage) => element('p', passage.text)));
+        button.remove();
+    } catch (error) {
+        button.textContent = error.message;
+        button.disabled = false;
+    }
+}
+
+function row(doc) {
+    const link = element('a', doc.name);
+    link.href = syntext.documentLink(doc.id, doc.page);
+    const places = document.createElement('div');
+    places.append(element('p', doc.text));
+    const item = document.createElement('li');
+    item.append(link, element('span', doc.count), places);
+    if (doc.count > 1) {
+        const button = element('button', `Show all ${doc.count}`);
+        button.addEventListener('click', () => every(doc, button, places));
+        item.append(button);
+    }
+    return item;
+}
+
+// textContent, never innerHTML: what a document says must not run as code.
+function element(tag, text) {
+    const made = document.createElement(tag);
+    made.textContent = text;
+    made.dir = 'auto';
+    return made;
+}
+
 form.addEventListener('submit', (event) => { event.preventDefault(); search(); });
-phrase.value = params.get('phrase') || '';
+// The tool's result links here with the phrase.
+phrase.value = new URLSearchParams(location.search).get('phrase') || '';
 if (phrase.value) search();

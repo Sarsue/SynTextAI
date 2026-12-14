@@ -149,7 +149,9 @@ async def csp_report(request: Request):
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = _CSP_POLICY
-    response.headers["X-Frame-Options"] = "DENY"
+    # Nobody may show Syntext in a frame, except Syntext showing an add-on's own
+    # page (api/addon/pages.py).
+    response.headers["X-Frame-Options"] = "SAMEORIGIN" if may_be_framed(request.url.path) else "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     # TLS ends in front of this app (Cloudflare Tunnel or a reverse proxy).
@@ -358,6 +360,7 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 from .routes.files import files_router
 from .routes.addon_jobs import addon_jobs_router
 from .routes.addon_tools import addon_tools_router
+from .addon.pages import may_be_framed
 from .routes.privacy_settings import privacy_router
 from .routes.demo import demo_router
 from .routes.guide import guide_router
@@ -413,7 +416,8 @@ def _is_app_page(path: str) -> bool:
     return first not in ("api", "assets", "health") and "." not in last
 
 
-_SAME_NAME_EVERY_BUILD = ("", ".", "index.html", "service-worker.js", "manifest.json", "theme.js", "docs.css")
+_SAME_NAME_EVERY_BUILD = ("", ".", "index.html", "service-worker.js", "manifest.json", "theme.js", "docs.css",
+                          "addon.js")
 
 
 class SPAStaticFiles(StaticFiles):

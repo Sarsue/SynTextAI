@@ -148,9 +148,12 @@ def router(name: str, *, public: bool = False) -> APIRouter:
 
 def static(app: Any, name: str, folder: str) -> None:
     """Serve the add-on's files (scripts, styles, pictures) at /addons/<name>/static."""
+    from api.addon import pages
+
     check_name(name)
     if not os.path.isdir(folder):
         raise ValueError(f"Add-on {name}: no folder at {folder}")
+    pages.serve(name, folder)
     app.mount(f"/addons/{name}/static", StaticFiles(directory=folder), name=f"addon-{name}-static")
 
 

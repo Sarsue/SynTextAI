@@ -133,6 +133,10 @@ def load(app: Any) -> List[str]:
         for asset in getattr(module, "HOME_ASSETS", []) or []:
             if isinstance(asset, dict):
                 _home_assets.append({k: str(v) for k, v in asset.items() if k in ("script", "style")})
+        from api.addon import pages  # here, because the toolbox needs the app's modules
+
+        for page in pages.unserved(name):
+            logger.error("Add-on %s: page %s is not shown, because addon.static was not called", name, page)
         loaded.append(name)
         _installed.append(label)
         logger.info("Add-on loaded: %s %s (contract %s)", name, label["version"], label["contract"])
