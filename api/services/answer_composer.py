@@ -346,13 +346,22 @@ class AnswerComposer:
                 # USPTO walkthrough that appears nowhere in the customer's
                 # documents. Nothing in the retrieved text can prevent that. Only
                 # this instruction can, so it goes first and it is concrete.
+                #
+                # It once declined whenever "the specific answer" was missing, and
+                # "what accounting method should I use" was refused with the page
+                # that sets out both methods in front of it, in seven of nine
+                # passes: a question of choice has no one answer to find
+                # (2026-12-14).
                 citation_instruction = (
                     "Answer ONLY from the numbered context segments below.\n\n"
                     "FIRST, decide whether the segments actually answer the question that "
                     "was asked. Being about the same broad subject is not enough: segments "
-                    "about running a small business do not answer a question about "
-                    "registering a trademark. If the specific answer is not in the "
-                    "segments, reply with the single word INSUFFICIENT and nothing else. "
+                    "about an employer's safety duties do not answer a question about its "
+                    "parental leave. If the segments say nothing about the thing asked, "
+                    "reply with the single word INSUFFICIENT and nothing else. A question "
+                    "that asks what to choose or how to do something IS answered by "
+                    "segments that set out the options, the rules or the steps: give "
+                    "those, and leave the decision to the reader. "
                     "Do not fill the gap from anything you know outside the segments, and "
                     "do not offer general guidance instead.\n\n"
                     "If the segments DO answer it, answer in full. Being strict about "

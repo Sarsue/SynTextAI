@@ -168,7 +168,7 @@ def cost_ledger():
 
 
 def _record_usage(payload: Dict[str, Any], body: Dict[str, Any]) -> None:
-    if isinstance(body, dict):
+    if isinstance(body, dict) and (body.get("usage") or payload.get("model")):
         record_usage(str(payload.get("model") or "unknown"), body.get("usage") or {})
 
 

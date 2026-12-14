@@ -127,6 +127,9 @@ async def rerank(query: str, passages: List[Dict[str, Any]]) -> List[Dict[str, A
         logger.warning({"event": "retrieve.rerank_failed", "error": type(e).__name__})
         emit("retrieve_rerank_failed", error=type(e).__name__)
         return passages
+    spent = (body or {}).get("inference_status") or {}
+    llm_service.record_usage(RERANK_URL.split("/inference/")[-1], {
+        "prompt_tokens": spent.get("tokens_input") or 0, "estimated_cost": spent.get("cost") or 0.0})
     scores = (body or {}).get("scores")
     if not scores or len(scores) != len(passages):
         logger.warning({"event": "retrieve.rerank_failed"})
