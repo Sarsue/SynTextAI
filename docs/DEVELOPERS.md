@@ -28,8 +28,9 @@ same thing.
 
 ## Your first plug-in
 
-The starter has one tool, **Find every mention**, and one page. It asks no AI
-model, so it runs on any install. From the folder where Syntext runs:
+The starter has a tool, **Find every mention**, and a page with a quick tool
+behind it. It asks no AI model, so it runs on any install. From the folder where
+Syntext runs:
 
 ```bash
 mkdir -p addons
@@ -203,9 +204,41 @@ a form never breaks in front of someone.
 
 The same tools answer at `GET /api/v1/workspaces/<id>/tools`,
 `POST /api/v1/workspaces/<id>/tools/<addon>/<name>/runs` (the filled-in form as
-JSON) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
+JSON; a job answers with a `job_id`, a quick tool with its `answer`) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
 scripts. `GET /api/v1/workspaces/<id>/history` is the signed-in person's own
 chats, searches and runs.
+
+### Tools that answer straight away
+
+A tool is a job, so it waits its turn, shows progress and can be stopped. A
+lookup needs none of that. Add `quick=True` and it answers in the same moment:
+
+```python
+@addon.tool("hello", "suppliers", title="Find a supplier",
+            form={"type": "object", "required": ["name"],
+                  "properties": {"name": {"type": "string", "title": "Name", "minLength": 2}}},
+            quick=True, listed=False)
+async def suppliers(lookup: addon.Lookup, inputs: dict):
+    found = await addon.documents.in_workspace(lookup, lookup.workspace_id)
+    return [d["name"] for d in found if inputs["name"].lower() in d["name"].lower()]
+```
+
+What the function returns goes to the page that asked, as `answer`. To show
+something on the screen from the tool's own form, call `results.save_text`, as in
+a job. The form, the permission checks and the settings are the same.
+
+| | A job | A quick tool |
+| --- | --- | --- |
+| Time | 10 minutes, 60 at most | 10 seconds, 30 at most |
+| Progress and stop | Yes | No |
+| Recent runs and History | Yes | Nothing is kept |
+| The AI model | Yes | No |
+| Saves a document | Yes | No |
+| Who may run it, unless you say | People who may add documents | Everyone who can read the workspace |
+
+A quick tool runs inside the app, beside everyone else's requests. Keep it to
+reading and looking up. If it calculates for more than a moment, make it a job:
+remove `quick=True`, and say who may run it and what it produces.
 
 ### What a tool can hand back
 
@@ -231,7 +264,7 @@ imports anything else. They are in `api/builtin/`:
 
 ### Long work in the background
 
-Every tool is already a job. Use `@addon.job` by itself when your own page starts
+Every tool is a job, unless it is quick. Use `@addon.job` by itself when your own page starts
 the work. Anything that takes more than a few seconds runs as a job on the worker, the
 part of Syntext that reads uploads. The page starts it and gets an id back; the
 person watches it and can stop it.
@@ -318,7 +351,8 @@ const run = await syntext.tools.run('sort', { sheet: 12 }, (now) => {
 | --- | --- |
 | `syntext.workspace`, `syntext.language` | The workspace the person is in, and the language of their menus |
 | `syntext.tools.run(name, inputs, onChange)` | Runs a tool and waits. Gives the finished run, with its `text` and `outputs`. `"sort"` is your own tool, `"other.sort"` another plug-in's |
-| `syntext.tools.start`, `watch`, `get`, `stop` | The same, one step at a time |
+| `syntext.tools.start`, `watch`, `get`, `stop` | The same, one step at a time, for a job |
+| `(await syntext.tools.run(name, inputs)).answer` | What a [quick tool](#tools-that-answer-straight-away) returned |
 | `syntext.documents()` | The workspace's documents, newest first |
 | `syntext.search(words)` | The pages that match, best first |
 | `syntext.documentLink(id, page)` | A link to a document, at a page |
@@ -328,9 +362,9 @@ When Syntext refuses, the call fails with an `error.message` you can show to the
 person as it is.
 
 - **Use a tool for the work.** The page runs it, the form runs it, and the
-  permission checks, progress and history come with it. Write your own address
-  only for what a tool does not fit, like looking something up while someone
-  types. `listed=False` keeps a tool out of the list when only your page runs it.
+  permission checks, progress and history come with it. For a lookup, such as
+  results while someone types, use a quick tool. Write your own address only for
+  what neither fits, like receiving a file. `listed=False` keeps a tool out of the list when only your page runs it.
 - **Links.** A tool's result can link to your page, with anything it needs in the
   address, as the starter does. It opens inside the app. Other links in your page
   open in a new tab.
@@ -408,6 +442,7 @@ built for.
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
 | `addon.tool` | A tool in the workspace's Tools list: a job with a title and a form. |
+| `addon.tool(quick=True)`, `addon.Lookup` | A tool that answers straight away, and what it runs with. |
 | `addon.page` | Your own screen, in the Tools list and shown inside the app. |
 | `addon.job`, `addon.jobs` | Background work on the worker: declare a job, then `start`, `get` and `stop` it. |
 | `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
@@ -575,7 +610,7 @@ The plug-in contract is version 1, approved 2026-12-11, for trusted plug-ins
 only. The toolbox may gain things within a contract. Anything that would break a
 plug-in comes with a new contract number.
 
-**Done:** the label, the toolbox, tools, jobs, events, pages inside the app with
+**Done:** the label, the toolbox, tools, quick tools, jobs, events, pages inside the app with
 a browser helper, homepage sections.
 
 **Planned, in this order:**

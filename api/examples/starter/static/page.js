@@ -9,8 +9,8 @@ async function search() {
     list.replaceChildren();
     status.textContent = 'Looking';
     try {
-        // The plug-in's own address: `everywhere` in __init__.py.
-        const found = await syntext.get(`workspaces/${syntext.workspace}/mentions`, { phrase: phrase.value });
+        // A quick tool, `overview` in __init__.py: it answers straight away.
+        const { answer: found } = await syntext.tools.run('overview', { phrase: phrase.value });
         status.textContent = `Found in ${found.documents.length} of ${found.read} documents.`;
         for (const doc of found.documents) list.append(row(doc));
     } catch (error) {

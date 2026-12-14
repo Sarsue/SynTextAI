@@ -4,7 +4,7 @@ person's role in the workspace on each call.
 """
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Body, Query
+from fastapi import APIRouter, Body, Query, Response
 
 from .. import history
 from ..addon import documents, pages, signed_in, tools
@@ -45,9 +45,13 @@ async def delete_history_item(workspace_id: int, kind: str, item_id: str, ctx: C
 
 
 @addon_tools_router.post("/tools/{addon}/{name}/runs", status_code=202)
-async def run_tool(workspace_id: int, addon: str, name: str,
+async def run_tool(workspace_id: int, addon: str, name: str, response: Response,
                    inputs: Dict[str, Any] = Body(default_factory=dict), ctx: Context = signed_in):
-    """Check the form and start the tool. Watch it at /api/v1/addon-jobs/{id}."""
+    """Check the form and run the tool. A job answers 202 with a job_id, to watch
+    at /api/v1/addon-jobs/{id}. A quick tool answers 200 with its answer."""
+    if tools.is_quick(addon, name):
+        response.status_code = 200
+        return await tools.answer(ctx, workspace_id, addon, name, inputs)
     return {"job_id": await tools.run(ctx, workspace_id, addon, name, inputs)}
 
 

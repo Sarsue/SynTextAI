@@ -39,6 +39,13 @@ Settings and recipes (step 6, 2026-12-12): behaviour people tune without code.
                     file. Saved and deleted by people who may edit the
                     workspace; used by anyone who may run the tool.
 
+Quick tools (2026-12-13): quick=True answers in the same request, with no job
+    behind it, for a lookup a page makes while someone types. Same form, same
+    checks, same address. It gets a Lookup instead of a Job. What it returns
+    goes to the page that asked; results.save_text shows on the screen. Nothing
+    is kept, so it is not in the recent runs or History. It runs inside the app
+    with every other request, so it has seconds, not minutes, and no AI model.
+
 Who sees a tool: people allowed `needs` in the workspace, on a device listed in
 `devices`. Running one checks the same again on the server, checks every value
 against the schema, and checks a picked document is in this workspace and of an
@@ -50,12 +57,16 @@ tool's own words show as written.
 """
 from __future__ import annotations
 
+import asyncio
 import copy
+import logging
 import os
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 from fastapi import HTTPException, status
+from fastapi.encoders import jsonable_encoder
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from sqlalchemy import text
@@ -64,10 +75,15 @@ from api.addon import jobs
 from api.addon.context import DEVICE_KINDS, EDIT_WORKSPACE, READ, UPLOAD, Context, check_name, not_found
 from api.core.permissions import Capability
 
+logger = logging.getLogger(__name__)
+
 PRODUCES = ("text", "draft", "file", "nothing")
 DOCUMENT = "document"
 MAX_FIELDS = 20
 RECENT_RUNS = 10
+QUICK_TIME_LIMIT = 10
+MAX_QUICK_TIME_LIMIT = 30
+MAX_QUICK_PER_PERSON = 5      # at once, like jobs
 
 _FIELD_KEYS = {
     "string": {"type", "title", "description", "default", "enum", "maxLength", "minLength"},
@@ -96,6 +112,9 @@ class ToolSpec:
     listed: bool = True
     settings: Optional[Dict[str, Any]] = None
     uses_model: bool = True
+    # A quick tool's function and its seconds; a job's are in jobs.JobSpec.
+    quick: Optional[Callable[..., Awaitable[Any]]] = None
+    time_limit: int = QUICK_TIME_LIMIT
 
     @property
     def documents(self) -> Dict[str, List[str]]:
@@ -105,7 +124,31 @@ class ToolSpec:
                 if field.get("format") == DOCUMENT}
 
 
+@dataclass
+class Lookup(Context):
+    """What a quick tool runs with: a Context with the workspace it was asked in.
+
+    Shaped like a Job where that makes sense, so a tool that grows slow becomes a
+    job by dropping quick=True. Nobody watches it, so progress() does nothing.
+    """
+    workspace_id: int = 0
+    settings: Dict[str, Any] = field(default_factory=dict)
+    uses_model: bool = False
+    saves_documents: bool = False
+    text: Optional[Dict[str, Any]] = None
+
+    async def progress(self, done: int, total: Optional[int] = None, message: str = "") -> None:
+        pass
+
+    async def check_stopped(self) -> None:
+        pass
+
+    async def record_text(self, text: Dict[str, Any]) -> None:
+        self.text = text
+
+
 _tools: Dict[str, ToolSpec] = {}
+_answering: Counter = Counter()      # quick tools running now, by person
 
 
 def _check_form(where: str, form: Dict[str, Any], documents: bool = True) -> Dict[str, Any]:
@@ -153,9 +196,10 @@ def _check_form(where: str, form: Dict[str, Any], documents: bool = True) -> Dic
 
 
 def tool(addon: str, name: str, *, title: str, description: str = "", form: Optional[Dict[str, Any]] = None,
-         needs: Capability = UPLOAD, produces: str = "draft", devices: Sequence[str] = DEVICE_KINDS,
-         time_limit: int = jobs.DEFAULT_TIME_LIMIT, translations: Optional[Dict[str, Any]] = None,
-         listed: bool = True, settings: Optional[Dict[str, Any]] = None, uses_model: bool = True):
+         needs: Optional[Capability] = None, produces: Optional[str] = None, devices: Sequence[str] = DEVICE_KINDS,
+         time_limit: Optional[int] = None, translations: Optional[Dict[str, Any]] = None,
+         listed: bool = True, settings: Optional[Dict[str, Any]] = None, uses_model: bool = True,
+         quick: bool = False):
     """Declare a tool for the Tools menu. The function is its job: (job, inputs).
 
     listed=False keeps a tool out of the menu when it has its own place in the
@@ -163,12 +207,23 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
 
     uses_model=False promises the tool never asks the AI model, so it costs
     nothing to run. People see it, and addon.models refuses the job if it tries.
+
+    quick=True answers straight away: (lookup, inputs), up to 10 seconds unless
+    time_limit says more (30 at most), and never the AI model. It needs READ
+    and produces text unless told otherwise; a job needs UPLOAD and makes a draft.
     """
     from api.addon import pages
 
     where = f"Tool {addon}.{name}"
     if f"{addon}.{name}" in pages.declared():
         raise ValueError(f"{where}: a page already has this name")
+    needs = needs or (READ if quick else UPLOAD)
+    produces = produces or ("text" if quick else "draft")
+    if quick and produces not in ("text", "nothing"):
+        raise ValueError(f"{where}: a quick tool produces text or nothing; saving a document is a job")
+    seconds = int(time_limit or (QUICK_TIME_LIMIT if quick else jobs.DEFAULT_TIME_LIMIT))
+    if quick and not 1 <= seconds <= MAX_QUICK_TIME_LIMIT:
+        raise ValueError(f"{where}: a quick tool has 1 to {MAX_QUICK_TIME_LIMIT} seconds; longer work is a job")
     if not title or len(title) > 60:
         raise ValueError(f"{where}: title must be 1 to 60 characters")
     if produces not in PRODUCES:
@@ -177,13 +232,17 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
         raise ValueError(f"{where}: devices must be from {DEVICE_KINDS}")
     checked = _check_form(where, copy.deepcopy(form or {"type": "object", "properties": {}}))
     checked_settings = _check_form(f"{where} settings", copy.deepcopy(settings), documents=False) if settings else None
-    declare_job = jobs.job(addon, name, needs=needs, time_limit=time_limit, uses_model=uses_model)
+    check_name(addon)
+    check_name(name)
+    declare_job = None if quick else jobs.job(addon, name, needs=needs, time_limit=seconds, uses_model=uses_model)
 
     def register(func):
-        declare_job(func)
+        if declare_job:
+            declare_job(func)
         _tools[f"{addon}.{name}"] = ToolSpec(addon, name, title, description[:300], checked, needs,
                                             produces, tuple(devices), translations or {}, listed,
-                                            checked_settings, uses_model)
+                                            checked_settings, uses_model and not quick,
+                                            func if quick else None, seconds)
         return func
     return register
 
@@ -200,7 +259,7 @@ def _public(spec: ToolSpec) -> Dict[str, Any]:
                 if spec.settings else None)
     return {"addon": spec.addon, "name": spec.name, "title": spec.title, "description": spec.description,
             "form": form, "settings": settings, "produces": spec.produces, "translations": spec.translations,
-            "uses_model": spec.uses_model}
+            "uses_model": spec.uses_model, "quick": spec.quick is not None}
 
 
 async def available(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
@@ -326,9 +385,12 @@ async def delete_recipe(ctx: Context, workspace_id: int, addon: str, name: str, 
     await stored.put(ctx, spec.addon, RECIPES_KEY.format(name=spec.name), left or None, workspace_id=workspace_id)
 
 
-async def run(ctx: Context, workspace_id: int, addon: str, name: str, inputs: Any) -> str:
-    """Check a filled-in form on the server and start the tool's job. Returns the job id."""
-    spec = _spec(addon, name)
+def is_quick(addon: str, name: str) -> bool:
+    return _spec(addon, name).quick is not None
+
+
+async def _check_run(ctx: Context, workspace_id: int, spec: ToolSpec, inputs: Any) -> None:
+    """Everything checked before a tool runs: the person, the device, the form, the documents."""
     await ctx.require(spec.needs, workspace_id)
     if not _shows_on(spec, ctx):
         raise _refuse("This tool works on a computer.")
@@ -349,8 +411,48 @@ async def run(ctx: Context, workspace_id: int, addon: str, name: str, inputs: An
             raise _refuse("Pick a document from this workspace.")
         if accept and os.path.splitext(record.get("file_name") or "")[1].lower() not in accept:
             raise _refuse(f"Pick a {', '.join(accept)} document.")
+
+
+async def run(ctx: Context, workspace_id: int, addon: str, name: str, inputs: Any) -> str:
+    """Check a filled-in form on the server and start the tool's job. Returns the job id."""
+    spec = _spec(addon, name)
+    if spec.quick:
+        raise ValueError(f"{addon}.{name} is a quick tool: use tools.answer()")
+    await _check_run(ctx, workspace_id, spec, inputs)
     return await jobs.start(ctx, addon, name, workspace_id, inputs,
                             settings=await settings_for(ctx, workspace_id, spec))
+
+
+async def answer(ctx: Context, workspace_id: int, addon: str, name: str, inputs: Any) -> Dict[str, Any]:
+    """Check the form and run a quick tool here and now. Returns what it
+    returned ("answer") and what it saved with results.save_text ("text")."""
+    spec = _spec(addon, name)
+    if not spec.quick:
+        raise ValueError(f"{addon}.{name} is a job: use tools.run()")
+    if _answering[ctx.user_id] >= MAX_QUICK_PER_PERSON:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="You already have several tools running. Wait for one to finish.")
+    _answering[ctx.user_id] += 1
+    try:
+        await _check_run(ctx, workspace_id, spec, inputs)
+        lookup = Lookup(user_id=ctx.user_id, language=ctx.language, device=ctx.device, store=ctx.store,
+                        workspace_id=int(workspace_id), settings=await settings_for(ctx, workspace_id, spec))
+        try:
+            said = jsonable_encoder(await asyncio.wait_for(spec.quick(lookup, inputs), timeout=spec.time_limit))
+        except HTTPException:
+            raise           # a refusal, in words for people
+        except asyncio.TimeoutError as exc:
+            logger.warning("Quick tool %s.%s passed its %s seconds", addon, name, spec.time_limit)
+            raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=jobs._plain_error(exc)) from exc
+        except Exception as exc:
+            logger.exception("Quick tool %s.%s failed", addon, name)
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                                detail=jobs._plain_error(exc)) from exc
+        return {"answer": said, "text": lookup.text}
+    finally:
+        _answering[ctx.user_id] -= 1
+        if not _answering[ctx.user_id]:
+            del _answering[ctx.user_id]
 
 
 async def recent(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
@@ -384,5 +486,5 @@ def declared() -> List[str]:
     return sorted(_tools)
 
 
-__all__ = ["available", "declared", "delete_recipe", "get_settings", "put_settings", "recent", "recipes",
+__all__ = ["Lookup", "answer", "available", "declared", "delete_recipe", "get_settings", "is_quick", "put_settings", "recent", "recipes",
            "run", "save_recipe", "settings_for", "tool"]

@@ -50,12 +50,17 @@
     return `/api/v1/workspaces/${workspace}/${path}`;
   };
 
+  const ask = (name, inputs) => {
+    const [addon, tool] = name.includes('.') ? name.split('.') : [plugin, name];
+    return request('POST', here(`tools/${encodeURIComponent(addon)}/${encodeURIComponent(tool)}/runs`), { body: inputs });
+  };
+
   const tools = {
     /** Start a tool. "sort" is this add-on's own; "other.sort" is another's. Returns the run's id. */
     async start(name, inputs = {}) {
-      const [addon, tool] = name.includes('.') ? name.split('.') : [plugin, name];
-      const path = here(`tools/${encodeURIComponent(addon)}/${encodeURIComponent(tool)}/runs`);
-      return (await request('POST', path, { body: inputs })).job_id;
+      const { job_id: id } = await ask(name, inputs);
+      if (!id) throw new Error(`${name} answers straight away. Use syntext.tools.run.`);
+      return id;
     },
     get: (id) => request('GET', `/api/v1/addon-jobs/${encodeURIComponent(id)}`),
     stop: (id) => request('POST', `/api/v1/addon-jobs/${encodeURIComponent(id)}/stop`),
@@ -79,9 +84,12 @@
         await wait(pause);
       }
     },
-    /** Start a tool and wait for it. Gives the finished run; fails if it failed or was stopped. */
-    async run(name, inputs, onChange) {
-      const run = await tools.watch(await tools.start(name, inputs), onChange);
+    /** Start a tool and wait for it. Gives the finished run; fails if it failed or was stopped.
+        A quick tool's run also has `answer`: what its function returned. */
+    async run(name, inputs = {}, onChange) {
+      const { job_id: id, answer, text } = await ask(name, inputs);
+      if (!id) return { status: 'done', answer, text, outputs: [] };
+      const run = await tools.watch(id, onChange);
       if (run.status === 'done') return run;
       const error = new Error(run.error || (run.status === 'stopped' ? 'Stopped.' : 'That did not work. Try again.'));
       error.run = run;

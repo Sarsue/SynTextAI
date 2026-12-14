@@ -1178,12 +1178,30 @@ and stop a tool, list documents, search, call the add-on's own addresses. Contra
   socket, so it also works when a page is opened at its own address.
 - **Considered from an outside review and not done:** renaming tools to actions
   (people see "Tools", and one function already serves the form, a page and a
-  script), and forms from Pydantic classes (until someone asks). Next if approved:
-  tools that answer at once, for lookups, without a job.
+  script), and forms from Pydantic classes (until someone asks).
 - **Checked** in a throwaway install with the starter: run, progress, stop,
   refusals in plain words, theme change while open, French, phone width. A search
   from the helper answered, but with no AI model there, so its results were not
   judged.
+
+**Step 9: quick tools** (2026-12-13). `quick=True` on `addon.tool` runs the
+function inside the request and answers 200, instead of 202 and a job id, at the
+same address. Before this a lookup had to be a job (a queue, a worker and polling
+for an answer that takes milliseconds) or the add-on's own route, which had to
+repeat the permission and form checks.
+
+- **Same checks** as a job: `_check_run` in `api/addon/tools.py` serves both.
+- **Limits, because it runs in the app's one process:** 10 seconds (30 at most), 5
+  at once per person, no AI model, no saved documents. The time limit cannot cut
+  off a function that calculates without pausing; that would hold up everyone, so
+  the guide sends such work to a job.
+- **Nothing kept:** no `agent_runs` row, so nothing in recent runs or History.
+  Otherwise search-as-you-type would fill both.
+- **A `Lookup` is shaped like a `Job`,** so changing a tool from one to the other
+  does not mean rewriting it.
+- **Checked** in a throwaway install: a lookup in 40 ms, a form drawn and answered,
+  the time limit in plain words, jobs unchanged. The starter's page now asks a quick
+  tool, and its own route is gone.
 
 ## Ship
 

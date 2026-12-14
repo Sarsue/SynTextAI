@@ -101,6 +101,9 @@ interface ToolsPanelProps {
 
 const keyOf = (tool: { addon: string; name: string }) => `${tool.addon}.${tool.name}`;
 
+/** The id of a quick tool's answer, which has no run behind it. */
+const ANSWER = 'answer';
+
 const FINAL = new Set(['done', 'failed', 'stopped']);
 
 const ToolsPanel: React.FC<ToolsPanelProps> = ({
@@ -247,6 +250,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
             else if (f.type === 'boolean') start[key] = false;
         });
         setValues(start);
+        setOpened(prev => prev?.id === ANSWER ? null : prev);
         setProblem(null);
         setRecipeId('');
         setNaming(null);
@@ -331,6 +335,16 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
             if (!res.ok) {
                 const body = await res.json().catch(() => ({}));
                 setProblem(typeof body.detail === 'string' ? body.detail : t('Could not start the tool.'));
+                return;
+            }
+            const said = await res.json();
+            if (!said.job_id) {
+                // A quick tool answers here and keeps no run, so the answer is
+                // shown until the next one.
+                setOpened({
+                    id: ANSWER, addon: picked.addon, job: picked.name, status: 'done', stopping: false,
+                    progress: null, outputs: [], text: said.text, error: null, started_by_name: null, mine: true,
+                });
                 return;
             }
             setOpened(null);

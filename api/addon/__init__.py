@@ -28,6 +28,8 @@ What it offers:
     addon.on_document_ready(...)  run when a document finishes reading
     addon.on_document_deleted(...) run when a document is deleted
     addon.tool(...)               a tool in the workspace's Tools menu: a job with a form
+    addon.Lookup                  the Context a quick tool runs with (tool(quick=True)),
+                                  which answers straight away, with no job
     addon.page(...)               one of the add-on's own pages, listed beside the tools
     addon.READ, UPLOAD, DELETE, EDIT_WORKSPACE    what a person may do
 
@@ -43,7 +45,8 @@ and keeps them working across releases; it is not a sandbox.
 Background jobs and events: step 3, 2026-12-12 (api/addon/jobs.py).
 The Tools menu: step 4, 2026-12-12 (api/addon/tools.py).
 Pages inside the app: 2026-12-13 (api/addon/pages.py), with the browser helper
-/addon.js (frontend/public/addon.js). Both only add to contract 1.
+/addon.js (frontend/public/addon.js). Both only add to contract 1, as
+quick tools do (2026-12-13, api/addon/tools.py).
 """
 from api.addon.context import (
     DELETE,
@@ -59,7 +62,7 @@ from api.addon.context import (
 from api.addon import answers, conversations, database, documents, jobs, models, pages, results, search, settings, tools
 from api.addon.jobs import Job, Stopped, job, on_document_deleted, on_document_ready
 from api.addon.pages import page
-from api.addon.tools import tool
+from api.addon.tools import Lookup, tool
 
 CONTRACT = 1
 
@@ -68,6 +71,7 @@ __all__ = [
     "Context",
     "Device",
     "Job",
+    "Lookup",
     "Stopped",
     "DELETE",
     "EDIT_WORKSPACE",

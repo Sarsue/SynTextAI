@@ -31,5 +31,5 @@ async def test_the_tool_lists_each_mention_with_its_page(store, tenant, monkeypa
     assert answer["text"].startswith("2 mentions.")
     assert [(p["file_id"], p["page"]) for p in answer["passages"]] == [(document, 1)] * 2
 
-    found = await starter.everywhere(workspace, "art vance", ctx)
+    found = (await addon.tools.answer(ctx, workspace, starter.NAME, "overview", {"phrase": "art vance"}))["answer"]
     assert found["read"] == 1 and found["documents"][0]["count"] == 2
