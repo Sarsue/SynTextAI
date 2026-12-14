@@ -1,66 +1,41 @@
 # Building on Syntext
 
-Syntext is where a company keeps its documents and asks them questions, on its
-own server and in its own language. This guide is for people who want it to do
-more: a clinic that reads its own file format, a studio that cuts clips from
-recordings, a finance team that tidies expenses for the accountant.
-
-You do not need to fork Syntext. You write a plug-in.
-
-Each part of this guide says whether it works **today** or is **planned**.
-Planned parts may change before they ship.
-
-## Three words
-
-| Word | What it is | Example |
-| --- | --- | --- |
-| **Tool** | Does one thing. A form, the work, a result. | Tidy a spreadsheet |
-| **Page** | A screen of your own, when a form is not enough. | A timeline for cutting clips |
-| **Plug-in** | The folder that brings them. One plug-in can hold many tools and pages. | Your company's plug-in |
-
-Start with a tool. Syntext draws its form and its result, so you write only the
-work. Add a page when people need to see, pick or drag something first. Both can
-call the same code.
-
-In code and in the logs a plug-in is called an add-on: the folder is `addons`,
-the label is `addon.json` and the import is `from api import addon`. It is the
-same thing.
+Add what your company needs, without forking Syntext. You write a plug-in: a
+folder of Python that adds a **tool**, a **page** of your own, or both.
 
 ## Your first plug-in
 
-The starter has a tool, **Find every mention**, and a page with a quick tool
-behind it. It asks no AI model, so it runs on any install. From the folder where
-Syntext runs:
+Copy the starter that comes with Syntext. It works as it is, and uses no AI
+model. Run this in the folder Syntext runs from. If you used the download, that
+is `Syntext` in your home folder.
 
 ```bash
 mkdir -p addons
-docker compose -f docker-compose.selfhost.yml cp app:/app/api/examples/starter ./addons/my_plugin
+docker compose -f docker-compose.selfhost.yml cp app:/app/api/examples/starter ./addons/
+docker compose -f docker-compose.selfhost.yml restart app worker
 ```
 
-1. Open `addons/my_plugin/addon.json` and change `"name"` to `"my_plugin"`. It
-   must match the folder. Use small letters, numbers and underscores.
-2. Restart both parts. The app shows your tool, the worker runs it:
+Give it a minute, then open a workspace. **Find every mention** is in the Tools
+list. Run it on a document, and follow **Look in every document** in the result
+to the starter's page.
 
-   ```bash
-   docker compose -f docker-compose.selfhost.yml restart app worker
-   ```
-
-3. Open a workspace. **Find every mention** is in the Tools list. Run it on a
-   document, then follow **Look in every document** to your page. The page is in
-   the list too, as **Mentions everywhere**.
-
-Now make it yours. Everything is in three places:
-
-| File | What to change |
-| --- | --- |
-| `__init__.py` | `find` is the work. `@addon.tool` is the form and the words people read. `addon.page` puts your screen in the list. |
-| `static/page.html`, `page.js`, `page.css` | Your screen. |
-| `tests/test_starter.py` | Its tests. Rename `starter` to your folder's name. |
-
-Restart after each change. If your tool does not appear, see
+On Linux, if the copy is refused, Docker owns the folder. Run
+`sudo chown "$USER" addons` and copy again. For anything else, see
 [When it breaks](#when-it-breaks).
 
+## Make it yours
+
+1. **Name it.** Rename the folder, and change `"name"` in `addon.json` to match.
+   Use small letters, numbers and underscores.
+2. **Change the work.** It is one function, `find`, in `__init__.py`. Below it,
+   `@addon.tool` holds the form and the words people read.
+3. **Change the page,** in `static/`. Many plug-ins need none: Syntext draws a
+   tool's form and its result for you.
+4. **Restart** `app` and `worker` after each change, as above.
+
 ## What you can add
+
+What is under **Today** works now. Planned parts may change before they ship.
 
 | You want to | Today | Planned |
 | --- | --- | --- |
@@ -76,7 +51,8 @@ Restart after each change. If your tool does not appear, see
 ## Plug-ins
 
 A plug-in is a Python package in your install's `addons` folder. Syntext loads it
-when it starts (`api/core/addons.py`).
+when it starts (`api/core/addons.py`). In code and in the logs a plug-in is called
+an add-on. It is the same thing.
 
 ### Trust first
 
@@ -510,7 +486,7 @@ docker compose -f docker-compose.selfhost.yml exec -e SYNTEXT_ADDONS_DIR=/app/ad
 Import `api.app` at the top of your test file, so the plug-ins load before your
 tests import them. The fixtures `client`, `store` and `tenant` give you the real
 app, its database and a company with an owner. The starter's tests are the
-example to copy.
+example to copy: in your copy, change `starter` to your folder's name.
 
 ### When it breaks
 

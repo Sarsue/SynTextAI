@@ -1203,6 +1203,14 @@ repeat the permission and form checks.
   the time limit in plain words, jobs unchanged. The starter's page now asks a quick
   tool, and its own route is gone.
 
+**The guide's opening, shorter** (2026-12-13). One block to copy, with nothing to
+edit: the starter keeps its own name until it works. Renaming comes after. The
+table of words is gone; a tool and a page are explained where they are used.
+Followed for real with the self-host compose file: copy, restart, run, rename.
+That found a trap: on Linux, Docker creates `addons` as root when it is missing, so
+the first copy was refused. The guide now says what to run. The download could
+create the folder itself before starting Syntext; not done.
+
 ## Ship
 
 `develop` for all work; a `master` push deploys. The home server picks it up
