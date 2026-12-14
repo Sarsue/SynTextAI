@@ -1,4 +1,4 @@
-"""A starter plug-in: a tool and a page. Copy this folder and change it.
+"""A starter plug-in: one tool and one page. Copy this folder and change it.
 
     the tool   "Find every mention" in the Tools list. Syntext draws its form
                and its result.
@@ -20,6 +20,8 @@ NAME = __name__            # the folder's name, so renaming the folder is enough
 AROUND = 90                # characters shown on each side of a mention
 MOST = 100                 # mentions listed for one document
 DOCUMENTS = 50             # documents the page reads at once
+
+router = addon.router(NAME)
 
 
 # --- The work: plain Python, easy to test --------------------------------------
@@ -86,30 +88,17 @@ async def mentions(job: addon.Job, inputs: Dict) -> None:
     )
 
 
-# --- The page: your own screen, and the tool it asks --------------------------------
+# --- The page: your own screen, and the address it reads from ---------------------
 
 addon.page(NAME, "everywhere", title="Mentions everywhere", file="page.html",
            translations={"fr": {"title": "Mentions partout"}})
 
-
-# quick: it answers the page straight away, with what it returns.
-# listed=False: only the page runs it, so it is not in the Tools list.
-@addon.tool(
-    NAME, "overview",
-    title="Mentions in every document",
-    form={
-        "type": "object",
-        "properties": {"phrase": {"type": "string", "title": "Name or phrase", "minLength": 2, "maxLength": 100}},
-        "required": ["phrase"],
-    },
-    quick=True,
-    listed=False,
-)
-async def overview(lookup: addon.Lookup, inputs: Dict) -> Dict:
-    documents = await addon.documents.in_workspace(lookup, lookup.workspace_id, limit=DOCUMENTS)
+@router.get("/workspaces/{workspace_id}/mentions")
+async def everywhere(workspace_id: int, phrase: str, ctx: addon.Context = addon.signed_in):
+    documents = await addon.documents.in_workspace(ctx, workspace_id, limit=DOCUMENTS)
     rows = []
     for document in documents:
-        found = find(await addon.documents.pages(lookup, document["id"]), inputs["phrase"])
+        found = find(await addon.documents.pages(ctx, document["id"]), phrase[:100])
         if found:
             rows.append({"id": document["id"], "name": document["name"], "count": len(found),
                          "page": found[0]["page"], "text": found[0]["text"]})
@@ -118,4 +107,5 @@ async def overview(lookup: addon.Lookup, inputs: Dict) -> Dict:
 
 def register(app) -> None:
     """Syntext calls this once, when the app starts."""
+    app.include_router(router)
     addon.static(app, NAME, os.path.join(os.path.dirname(__file__), "static"))

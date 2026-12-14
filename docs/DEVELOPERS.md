@@ -39,7 +39,7 @@ What is under **Today** works now. Planned parts may change before they ship.
 
 | You want to | Today | Planned |
 | --- | --- | --- |
-| Add a job people run on their documents | [A tool](#tools) | Tools offered to connected AI assistants |
+| Add something people run on their documents | [A tool](#tools) | Tools offered to connected AI assistants |
 | Add your own screen | [A page](#pages), shown inside the app | A row in Settings |
 | Add something to the homepage | [A homepage section](#a-section-on-the-homepage) | |
 | React when a document arrives | [Events](#events) | |
@@ -115,8 +115,8 @@ Add-on hello refused: it was built for add-on contract 2; this Syntext supports 
 
 ## Tools
 
-A tool is a job with a title and a form. Syntext draws the form, checks it, runs
-the job, shows its progress and draws the result.
+A tool is a function with a title and a form. Syntext draws the form, checks it,
+runs the function, shows its progress and draws the result.
 
 ```python
 @addon.tool("hello", "sort",
@@ -132,7 +132,7 @@ the job, shows its progress and draws the result.
             needs=addon.UPLOAD, produces="file",
             translations={"fr": {"title": "Trier les dépenses"}})
 async def sort(job: addon.Job, inputs: dict):
-    ...  # the same as any job
+    ...  # see How a tool runs
 ```
 
 The form is JSON Schema, limited to what a form needs:
@@ -180,41 +180,9 @@ a form never breaks in front of someone.
 
 The same tools answer at `GET /api/v1/workspaces/<id>/tools`,
 `POST /api/v1/workspaces/<id>/tools/<addon>/<name>/runs` (the filled-in form as
-JSON; a job answers with a `job_id`, a quick tool with its `answer`) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
+JSON) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
 scripts. `GET /api/v1/workspaces/<id>/history` is the signed-in person's own
 chats, searches and runs.
-
-### Tools that answer straight away
-
-A tool is a job, so it waits its turn, shows progress and can be stopped. A
-lookup needs none of that. Add `quick=True` and it answers in the same moment:
-
-```python
-@addon.tool("hello", "suppliers", title="Find a supplier",
-            form={"type": "object", "required": ["name"],
-                  "properties": {"name": {"type": "string", "title": "Name", "minLength": 2}}},
-            quick=True, listed=False)
-async def suppliers(lookup: addon.Lookup, inputs: dict):
-    found = await addon.documents.in_workspace(lookup, lookup.workspace_id)
-    return [d["name"] for d in found if inputs["name"].lower() in d["name"].lower()]
-```
-
-What the function returns goes to the page that asked, as `answer`. To show
-something on the screen from the tool's own form, call `results.save_text`, as in
-a job. The form, the permission checks and the settings are the same.
-
-| | A job | A quick tool |
-| --- | --- | --- |
-| Time | 10 minutes, 60 at most | 10 seconds, 30 at most |
-| Progress and stop | Yes | No |
-| Recent runs and History | Yes | Nothing is kept |
-| The AI model | Yes | No |
-| Saves a document | Yes | No |
-| Who may run it, unless you say | People who may add documents | Everyone who can read the workspace |
-
-A quick tool runs inside the app, beside everyone else's requests. Keep it to
-reading and looking up. If it calculates for more than a moment, make it a job:
-remove `quick=True`, and say who may run it and what it produces.
 
 ### What a tool can hand back
 
@@ -238,51 +206,49 @@ imports anything else. They are in `api/builtin/`:
   plain code, with tests.
 - `chat.py` asks a question the way Chat does, so a recipe or another tool can.
 
-### Long work in the background
+### How a tool runs
 
-Every tool is a job, unless it is quick. Use `@addon.job` by itself when your own page starts
-the work. Anything that takes more than a few seconds runs as a job on the worker, the
-part of Syntext that reads uploads. The page starts it and gets an id back; the
-person watches it and can stop it.
+A tool runs on the worker, the part of Syntext that reads uploads, so it never
+slows the app. A short one is done before anyone notices. A long one shows its
+progress, and people can stop it. You write both the same way.
 
 ```python
-@addon.job("hello", "sort", needs=addon.UPLOAD, time_limit=600)
+@addon.tool("hello", "sort", title="Sort a document", form=FORM, time_limit=600)
 async def sort(job: addon.Job, inputs: dict):
-    rows = await addon.documents.pages(job, inputs["file_id"])
+    pages = await addon.documents.pages(job, inputs["document"])
     out = []
-    for n, row in enumerate(rows, 1):
-        await job.progress(n, len(rows), f"Sorting sheet {n} of {len(rows)}")
-        out.append(await addon.models.ask(job, f"Categorise:\n{row['text']}"))
-    await addon.results.save_file(job, job.workspace_id, filename="sorted.csv",
-                                  data="\n".join(out).encode())
-
-@router.post("/workspaces/{workspace_id}/sort/{file_id}")
-async def start_sort(workspace_id: int, file_id: int, ctx: addon.Context = addon.signed_in):
-    return {"job_id": await addon.jobs.start(ctx, "hello", "sort", workspace_id, {"file_id": file_id})}
+    for n, page in enumerate(pages, 1):
+        await job.progress(n, len(pages), f"Sorting page {n} of {len(pages)}")
+        out.append(await addon.models.ask(job, f"Categorise:\n{page['text']}"))
+    await addon.results.save_draft(job, job.workspace_id, title="Sorted",
+                                   content="\n\n".join(out), made_by="hello")
 ```
 
-A page follows a job at `GET /api/v1/addon-jobs/<id>` and stops it with
-`POST /api/v1/addon-jobs/<id>/stop`. The person who started it also gets live
-`addon_job` updates. A job is a `Context` too, so it uses the same toolbox, with
-`job.workspace_id` and the `job.device` it was started from.
+`job` says who runs it and where: `job.workspace_id`, `job.language`,
+`job.device`. Every call in the toolbox takes it.
 
-What Syntext promises about every job:
+To start a tool from your own code, such as an event, call
+`addon.tools.run(ctx, workspace_id, "hello", "sort", {"document": 7})`. It gives
+the run's id. Follow a run at `GET /api/v1/addon-jobs/<id>` and stop it with
+`POST /api/v1/addon-jobs/<id>/stop`. The browser helper does both for you.
+
+What Syntext promises about every run:
 
 - **One person, one workspace,** fixed when it starts.
 - **Permission is checked when it runs,** and on every read and save. Remove
-  someone and their job stops at its next step.
+  someone and their tool stops at its next step.
 - **Progress** through `job.progress(done, total, message)`.
 - **Stop** takes effect at the next `progress` or `check_stopped()`. Anything the
-  job saved is removed.
+  run saved is removed.
 - **A time limit:** 10 minutes by default, 60 at most.
-- **No second copies.** What a job saves through `addon.results` is recorded. If
-  the job runs again, after a passing failure or a crashed worker, that output is
+- **No second copies.** What a run saves through `addon.results` is recorded. If
+  it runs again, after a passing failure or a crashed worker, that output is
   removed first.
 - **One retry,** only for a passing problem (the model or storage was down).
   A refusal or a bug is never retried.
-- **Its own lane** on the worker, one plug-in job at a time by default
-  (`ADDON_CONCURRENCY`). Uploads and answers never wait behind plug-in jobs.
-- **At most five** waiting or running jobs per person.
+- **Its own lane** on the worker, one plug-in tool at a time by default
+  (`ADDON_CONCURRENCY`). Uploads and answers never wait behind plug-in tools.
+- **At most five** waiting or running tools per person.
 
 The worker shares memory with document reading. Text work fits well; heavy
 video work does not belong there.
@@ -327,8 +293,7 @@ const run = await syntext.tools.run('sort', { sheet: 12 }, (now) => {
 | --- | --- |
 | `syntext.workspace`, `syntext.language` | The workspace the person is in, and the language of their menus |
 | `syntext.tools.run(name, inputs, onChange)` | Runs a tool and waits. Gives the finished run, with its `text` and `outputs`. `"sort"` is your own tool, `"other.sort"` another plug-in's |
-| `syntext.tools.start`, `watch`, `get`, `stop` | The same, one step at a time, for a job |
-| `(await syntext.tools.run(name, inputs)).answer` | What a [quick tool](#tools-that-answer-straight-away) returned |
+| `syntext.tools.start`, `watch`, `get`, `stop` | The same, one step at a time |
 | `syntext.documents()` | The workspace's documents, newest first |
 | `syntext.search(words)` | The pages that match, best first |
 | `syntext.documentLink(id, page)` | A link to a document, at a page |
@@ -338,9 +303,9 @@ When Syntext refuses, the call fails with an `error.message` you can show to the
 person as it is.
 
 - **Use a tool for the work.** The page runs it, the form runs it, and the
-  permission checks, progress and history come with it. For a lookup, such as
-  results while someone types, use a quick tool. Write your own address only for
-  what neither fits, like receiving a file. `listed=False` keeps a tool out of the list when only your page runs it.
+  permission checks, progress and history come with it. Write your own address
+  only for what a tool does not fit, like looking something up while someone
+  types. `listed=False` keeps a tool out of the list when only your page runs it.
 - **Links.** A tool's result can link to your page, with anything it needs in the
   address, as the starter does. It opens inside the app. Other links in your page
   open in a new tab.
@@ -417,10 +382,9 @@ built for.
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
 | `addon.database` | Your own tables, named `addon_<name>_...`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
-| `addon.tool` | A tool in the workspace's Tools list: a job with a title and a form. |
-| `addon.tool(quick=True)`, `addon.Lookup` | A tool that answers straight away, and what it runs with. |
+| `addon.tool` | A tool in the workspace's Tools list: a function with a title and a form. |
 | `addon.page` | Your own screen, in the Tools list and shown inside the app. |
-| `addon.job`, `addon.jobs` | Background work on the worker: declare a job, then `start`, `get` and `stop` it. |
+| `addon.tools.run` | Starts a tool from your own code, such as an event. |
 | `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
 | `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
 
@@ -443,7 +407,7 @@ async def tidy(ctx: addon.Context, document: dict):
 ```
 
 An event runs as the person who added or deleted the document, with their
-permissions. It has 30 seconds; real work starts a job. A failing handler is
+permissions. It has 30 seconds; real work starts a tool. A failing handler is
 logged and never breaks the upload or the delete.
 
 ### Your own tables
@@ -586,7 +550,7 @@ The plug-in contract is version 1, approved 2026-12-11, for trusted plug-ins
 only. The toolbox may gain things within a contract. Anything that would break a
 plug-in comes with a new contract number.
 
-**Done:** the label, the toolbox, tools, quick tools, jobs, events, pages inside the app with
+**Done:** the label, the toolbox, tools, events, pages inside the app with
 a browser helper, homepage sections.
 
 **Planned, in this order:**

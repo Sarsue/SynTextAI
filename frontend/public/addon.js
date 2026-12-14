@@ -50,24 +50,19 @@
     return `/api/v1/workspaces/${workspace}/${path}`;
   };
 
-  const ask = (name, inputs) => {
-    const [addon, tool] = name.includes('.') ? name.split('.') : [plugin, name];
-    return request('POST', here(`tools/${encodeURIComponent(addon)}/${encodeURIComponent(tool)}/runs`), { body: inputs });
-  };
-
   const tools = {
     /** Start a tool. "sort" is this add-on's own; "other.sort" is another's. Returns the run's id. */
     async start(name, inputs = {}) {
-      const { job_id: id } = await ask(name, inputs);
-      if (!id) throw new Error(`${name} answers straight away. Use syntext.tools.run.`);
-      return id;
+      const [addon, tool] = name.includes('.') ? name.split('.') : [plugin, name];
+      const path = here(`tools/${encodeURIComponent(addon)}/${encodeURIComponent(tool)}/runs`);
+      return (await request('POST', path, { body: inputs })).job_id;
     },
     get: (id) => request('GET', `/api/v1/addon-jobs/${encodeURIComponent(id)}`),
     stop: (id) => request('POST', `/api/v1/addon-jobs/${encodeURIComponent(id)}/stop`),
     /** Follow a run to its end. `onChange(run)` is called each time it moves. */
     async watch(id, onChange) {
       let last = '';
-      for (let pause = 500, missed = 0; ; pause = Math.min(pause * 1.3, 3000)) {
+      for (let pause = 100, missed = 0; ; pause = Math.min(pause * 1.3, 3000)) {
         let run = null;
         try {
           run = await tools.get(id);
@@ -78,18 +73,15 @@
         }
         if (run) {
           const now = JSON.stringify([run.status, run.stopping, run.progress]);
-          if (now !== last) { last = now; pause = 500; onChange?.(run); }
+          if (now !== last) { last = now; pause = Math.min(pause, 500); onChange?.(run); }
           if (FINAL.includes(run.status)) return run;
         }
         await wait(pause);
       }
     },
-    /** Start a tool and wait for it. Gives the finished run; fails if it failed or was stopped.
-        A quick tool's run also has `answer`: what its function returned. */
-    async run(name, inputs = {}, onChange) {
-      const { job_id: id, answer, text } = await ask(name, inputs);
-      if (!id) return { status: 'done', answer, text, outputs: [] };
-      const run = await tools.watch(id, onChange);
+    /** Start a tool and wait for it. Gives the finished run; fails if it failed or was stopped. */
+    async run(name, inputs, onChange) {
+      const run = await tools.watch(await tools.start(name, inputs), onChange);
       if (run.status === 'done') return run;
       const error = new Error(run.error || (run.status === 'stopped' ? 'Stopped.' : 'That did not work. Try again.'));
       error.run = run;

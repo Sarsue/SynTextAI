@@ -51,7 +51,7 @@ async def _run_row(store, job_id):
 
 # --- The jobs these tests run -----------------------------------------------
 
-@addon.job(NAME, "summarise", needs=addon.UPLOAD)
+@jobs.job(NAME, "summarise", needs=addon.UPLOAD)
 async def summarise(job: addon.Job, inputs):
     pages = await addon.documents.pages(job, inputs["file_id"])
     await job.progress(1, 2, "Reading")
@@ -61,7 +61,7 @@ async def summarise(job: addon.Job, inputs):
     calls["summarise"] = {"device": job.device.kind, "language": job.language}
 
 
-@addon.job(NAME, "slow", needs=addon.UPLOAD)
+@jobs.job(NAME, "slow", needs=addon.UPLOAD)
 async def slow(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Partial", content="half", made_by="jobtest slow")
     for n in range(200):
@@ -69,13 +69,13 @@ async def slow(job: addon.Job, inputs):
         await asyncio.sleep(0.05)
 
 
-@addon.job(NAME, "too_long", needs=addon.UPLOAD, time_limit=1)
+@jobs.job(NAME, "too_long", needs=addon.UPLOAD, time_limit=1)
 async def too_long(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Partial", content="half", made_by="jobtest long")
     await asyncio.sleep(5)
 
 
-@addon.job(NAME, "flaky", needs=addon.UPLOAD)
+@jobs.job(NAME, "flaky", needs=addon.UPLOAD)
 async def flaky(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Result", content="once", made_by="jobtest flaky")
     calls["flaky"] = calls.get("flaky", 0) + 1
@@ -83,12 +83,12 @@ async def flaky(job: addon.Job, inputs):
         raise HTTPException(status_code=503, detail="The AI model did not answer.")
 
 
-@addon.job(NAME, "refused", needs=addon.UPLOAD)
+@jobs.job(NAME, "refused", needs=addon.UPLOAD)
 async def refused(job: addon.Job, inputs):
     await addon.documents.pages(job, inputs["file_id"])
 
 
-@addon.job(NAME, "reader", needs=addon.READ)
+@jobs.job(NAME, "reader", needs=addon.READ)
 async def reader(job: addon.Job, inputs):
     await addon.documents.pages(job, inputs["file_id"])
     await calls["reader_hook"]()  # the test removes the person here

@@ -1,9 +1,10 @@
 """Long work for add-ons: background jobs on the worker, and events.
 
-Approved by Osas, 2026-12-12 (step 3 of add-on contract v1). An add-on declares
-a job; a route starts it; the worker runs it; people watch it and can stop it.
+Approved by Osas, 2026-12-12 (step 3 of add-on contract v1). What runs a tool
+(api/addon/tools.py, which declares each tool's job here): the app starts it, the
+worker runs it, people watch it and can stop it. Add-ons declare tools, not jobs.
 
-    @addon.job("expense_presort", "sort", needs=addon.UPLOAD, time_limit=600)
+    @jobs.job("expense_presort", "sort", needs=addon.UPLOAD, time_limit=600)
     async def sort(job: addon.Job, inputs: dict):
         rows = ...
         for n, row in enumerate(rows, 1):
@@ -11,7 +12,7 @@ a job; a route starts it; the worker runs it; people watch it and can stop it.
             ...
         await addon.results.save_file(job, job.workspace_id, filename="sorted.csv", data=out)
 
-    job_id = await addon.jobs.start(ctx, "expense_presort", "sort", workspace_id, {"file_id": 7})
+    job_id = await jobs.start(ctx, "expense_presort", "sort", workspace_id, {"file_id": 7})
 
 Jobs ride the queue uploads and answers already use (agent_runs, run_type
 "addon_job"), in their own lane (worker.py ADDON_CONCURRENCY), so they never
@@ -35,7 +36,7 @@ The guarantees, and where each is kept:
 
 Events (on_document_ready, on_document_deleted) run as the person who added or
 deleted the document, with their permissions. They must be quick: real work
-starts a job.
+starts a tool.
 """
 from __future__ import annotations
 
@@ -213,7 +214,7 @@ async def start(ctx: Context, addon: str, name: str, workspace_id: int, inputs: 
     """Queue a job for the worker and return its id."""
     spec = _jobs.get(f"{addon}.{name}")
     if spec is None:
-        raise ValueError(f"No job {addon}.{name}; declare it with @addon.job")
+        raise ValueError(f"No job {addon}.{name}; declare it with @addon.tool")
     await ctx.require(spec.needs, workspace_id)
     encoded = json.dumps(inputs or {})
     if len(encoded.encode("utf-8")) > MAX_INPUT_BYTES:

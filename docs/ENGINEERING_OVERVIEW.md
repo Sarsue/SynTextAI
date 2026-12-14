@@ -1184,24 +1184,28 @@ and stop a tool, list documents, search, call the add-on's own addresses. Contra
   from the helper answered, but with no AI model there, so its results were not
   judged.
 
-**Step 9: quick tools** (2026-12-13). `quick=True` on `addon.tool` runs the
-function inside the request and answers 200, instead of 202 and a job id, at the
-same address. Before this a lookup had to be a job (a queue, a worker and polling
-for an answer that takes milliseconds) or the add-on's own route, which had to
-repeat the permission and form checks.
+**Step 9: one kind of tool** (2026-12-14). `quick=True` (a tool that answered inside
+the request, no job) shipped on 2026-12-13 and was taken out the next day, with
+`addon.job` (a job declared apart from a tool). Osas: "a tool runs, you can't know if
+it's quick or not". It had been built on the guess that a job is too slow for a
+lookup, which nobody had timed. The same lookup, 15 times each, in a throwaway
+install:
 
-- **Same checks** as a job: `_check_run` in `api/addon/tools.py` serves both.
-- **Limits, because it runs in the app's one process:** 10 seconds (30 at most), 5
-  at once per person, no AI model, no saved documents. The time limit cannot cut
-  off a function that calculates without pausing; that would hold up everyone, so
-  the guide sends such work to a job.
-- **Nothing kept:** no `agent_runs` row, so nothing in recent runs or History.
-  Otherwise search-as-you-type would fill both.
-- **A `Lookup` is shaped like a `Job`,** so changing a tool from one to the other
-  does not mean rewriting it.
-- **Checked** in a throwaway install: a lookup in 40 ms, a form drawn and answered,
-  the time limit in plain words, jobs unchanged. The starter's page now asks a quick
-  tool, and its own route is gone.
+| | Median |
+| --- | --- |
+| Quick tool | 21 ms |
+| The add-on's own address | 18 ms |
+| Ordinary tool | 102 ms |
+| Ordinary tool through `/addon.js` | 579 ms, because it first looked after 500 ms |
+
+So the fix was the helper, which now first looks after 100 ms. Search-as-you-type
+uses the add-on's own address, as before. `addon.job` was the same thing as a tool
+with `listed=False`, and nothing used it. Both were in contract 1 for days and no
+known add-on used either, so the number stays 1.
+
+Left as it is: add-on tools run one at a time (`ADDON_CONCURRENCY`), so one behind a
+12-second run took 11 seconds. Raising it needs a memory measurement, because they
+share the worker with document reading.
 
 **The guide's opening, shorter** (2026-12-13). One block to copy, with nothing to
 edit: the starter keeps its own name until it works. Renaming comes after. The

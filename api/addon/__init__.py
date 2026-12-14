@@ -23,13 +23,11 @@ What it offers:
     addon.results                 save a draft or a file into a workspace
     addon.settings                the add-on's own settings, per install or workspace
     addon.database                the add-on's own tables, named addon_<name>_...
-    addon.job(...)                declare a background job; addon.jobs.start/get/stop
-    addon.Job                     the Context a job runs with: progress(), check_stopped()
+    addon.tool(...)               a tool in the workspace's Tools menu: a function with a form
+    addon.Job                     the Context a tool runs with: progress(), check_stopped()
+    addon.tools.run               start a tool from code; addon.jobs.get and stop follow it
     addon.on_document_ready(...)  run when a document finishes reading
     addon.on_document_deleted(...) run when a document is deleted
-    addon.tool(...)               a tool in the workspace's Tools menu: a job with a form
-    addon.Lookup                  the Context a quick tool runs with (tool(quick=True)),
-                                  which answers straight away, with no job
     addon.page(...)               one of the add-on's own pages, listed beside the tools
     addon.READ, UPLOAD, DELETE, EDIT_WORKSPACE    what a person may do
 
@@ -42,11 +40,12 @@ What it does not do: contain an add-on. An add-on is trusted code with the
 app's full reach (core/addons.py). The toolbox makes add-ons steady to write
 and keeps them working across releases; it is not a sandbox.
 
-Background jobs and events: step 3, 2026-12-12 (api/addon/jobs.py).
+Background jobs and events: step 3, 2026-12-12 (api/addon/jobs.py). Declaring a
+job apart from a tool (addon.job) was taken out on 2026-12-14, unused: a tool
+with listed=False is the same thing.
 The Tools menu: step 4, 2026-12-12 (api/addon/tools.py).
 Pages inside the app: 2026-12-13 (api/addon/pages.py), with the browser helper
-/addon.js (frontend/public/addon.js). Both only add to contract 1, as
-quick tools do (2026-12-13, api/addon/tools.py).
+/addon.js (frontend/public/addon.js). Both only add to contract 1.
 """
 from api.addon.context import (
     DELETE,
@@ -60,9 +59,9 @@ from api.addon.context import (
     static,
 )
 from api.addon import answers, conversations, database, documents, jobs, models, pages, results, search, settings, tools
-from api.addon.jobs import Job, Stopped, job, on_document_deleted, on_document_ready
+from api.addon.jobs import Job, Stopped, on_document_deleted, on_document_ready
 from api.addon.pages import page
-from api.addon.tools import Lookup, tool
+from api.addon.tools import tool
 
 CONTRACT = 1
 
@@ -71,7 +70,6 @@ __all__ = [
     "Context",
     "Device",
     "Job",
-    "Lookup",
     "Stopped",
     "DELETE",
     "EDIT_WORKSPACE",
@@ -81,7 +79,6 @@ __all__ = [
     "conversations",
     "database",
     "documents",
-    "job",
     "jobs",
     "models",
     "on_document_deleted",

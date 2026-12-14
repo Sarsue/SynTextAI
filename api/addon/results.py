@@ -23,13 +23,6 @@ MAX_TEXT_BYTES = 200 * 1024
 MAX_FILE_BYTES = 100 * 1024 * 1024  # the upload limit for documents (routes/files.py)
 
 
-def _may_save(ctx: Context) -> None:
-    # A quick tool (api/addon/tools.py) can be cut off at its time limit, with
-    # nothing to clean up after it as a job has.
-    if getattr(ctx, "saves_documents", True) is False:
-        raise ValueError("A quick tool may not save a document. Make it a job: remove quick=True")
-
-
 async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: str, made_by: str,
                      request: Optional[str] = None, sources: Optional[List[Dict[str, Any]]] = None) -> int:
     """Save Markdown as a draft in the workspace, and return its id.
@@ -43,7 +36,6 @@ async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: st
     A draft is not searched until a person approves it, as with Write. Everyone
     looking at the workspace sees it appear.
     """
-    _may_save(ctx)
     await ctx.require(UPLOAD, workspace_id)
     title = (title or "").strip()[:200]
     if not title or not (content or "").strip():
@@ -91,12 +83,12 @@ async def save_text(ctx: Context, *, title: str = "", text: str = "",
     tables     a look at some rows: {"name", "headers", "rows", "row_count"}
     private    only the person who ran it sees the text, as with a conversation
 
-    Only inside a tool or job. A job's text is kept on the run, for everyone who
-    may read the workspace, and goes when the run does. A quick tool's is shown once.
+    Only inside a job: the text is kept on the run, for everyone who may read
+    the workspace, and goes when the run does.
     """
     record = getattr(ctx, "record_text", None)
     if record is None:
-        raise ValueError("save_text() works inside a tool or a job")
+        raise ValueError("save_text() works inside a job")
     if not ((text or "").strip() or passages or tables):
         raise ValueError("save_text() needs text, passages or tables")
     def placed(items):
@@ -117,7 +109,6 @@ async def save_file(ctx: Context, workspace_id: int, *, filename: str, data: byt
     citations like any upload. Only file types Syntext can read are accepted,
     and a name already in the workspace is refused, as with an upload.
     """
-    _may_save(ctx)
     await ctx.require(UPLOAD, workspace_id)
     filename = (filename or "").strip().replace("/", "_").replace("\\", "_")[:200]
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
