@@ -209,12 +209,12 @@ way twice.
 
 | Questions about | Right page cited | Three runs |
 | --- | --- | --- |
-| HVAC service manuals | 16.7 of 20 | 17, 16, 17 |
-| Small-business guides (IRS, OSHA, ADA, SBA) | 17.0 of 27 | 16, 17, 18 |
+| HVAC service manuals | 15.3 of 20 | 16, 15, 15 |
+| Small-business guides (IRS, OSHA, ADA, SBA) | 16.0 of 27 | 16, 17, 15 |
 | Official documents, questions in 11 languages | 42.7 of 51 | 41, 43, 44 |
 
-The small-business set also asks four things its documents do not cover. All four
-were declined in all three runs.
+The small-business set also asks four things its documents do not cover. They
+were declined 11 times out of 12.
 
 On ViDoRe we asked 100 of the English questions and had another model compare each
 answer with the reference answer. 57 were right and 63 cited a right page. Questions
