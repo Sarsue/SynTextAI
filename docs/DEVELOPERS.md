@@ -229,7 +229,8 @@ async def sort(job: addon.Job, inputs: dict):
 
 To start a tool from your own code, such as an event, call
 `addon.tools.run(ctx, workspace_id, "hello", "sort", {"document": 7})`. It gives
-the run's id. Follow a run at `GET /api/v1/addon-jobs/<id>` and stop it with
+the run's id. Follow it with `addon.jobs.get(ctx, id)` and stop it with
+`addon.jobs.stop(ctx, id)`. From a browser, use `GET /api/v1/addon-jobs/<id>` and
 `POST /api/v1/addon-jobs/<id>/stop`. The browser helper does both for you.
 
 What Syntext promises about every run:
@@ -238,8 +239,9 @@ What Syntext promises about every run:
 - **Permission is checked when it runs,** and on every read and save. Remove
   someone and their tool stops at its next step.
 - **Progress** through `job.progress(done, total, message)`.
-- **Stop** takes effect at the next `progress` or `check_stopped()`. Anything the
-  run saved is removed.
+- **Stop** takes effect at the next `progress` or `check_stopped()`, which raise
+  `addon.Stopped`. Let it pass up; to tidy something first, catch it and raise
+  it again. Anything the run saved is removed.
 - **A time limit:** 10 minutes by default, 60 at most.
 - **No second copies.** What a run saves through `addon.results` is recorded. If
   it runs again, after a passing failure or a crashed worker, that output is
@@ -385,8 +387,11 @@ built for.
 | `addon.tool` | A tool in the workspace's Tools list: a function with a title and a form. |
 | `addon.page` | Your own screen, in the Tools list and shown inside the app. |
 | `addon.tools.run` | Starts a tool from your own code, such as an event. |
+| `addon.jobs.get`, `addon.jobs.stop` | Follow or stop a run you started. |
+| `addon.Stopped` | Raised inside a run when someone presses stop. |
 | `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
 | `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
+| `addon.CONTRACT` | The contract this Syntext's toolbox keeps: `1`. |
 
 **Every helper checks permission itself, every time.** Pass it the `Context` and
 the workspace or document. It answers only if that person may, right now. A
@@ -518,8 +523,9 @@ Five containers run from `docker-compose.selfhost.yml`:
 - `postgres` stores everything, including the search index.
 - `redis` passes jobs from `app` to `worker`.
 
-The code is in modules under `api/`: ingestion (reading files), language, query
-(search and answers) and operations. A device gateway comes with the desktop app. The
+The code is under `api/`. Reading files is in `ingestion`, languages in
+`language`, and search in `query`. Answering is in `agents`, and the database in
+`repositories`. A device gateway comes with the desktop app. The
 [README](../README.md) explains how a document is read and how a question is
 answered.
 
