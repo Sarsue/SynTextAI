@@ -112,7 +112,6 @@ WATCHED = [
     "api/language",
     "api/operations",
     "api/workflows",
-    "api/prompts",
     "api/rag",
     "api/services",
     "api/repositories",
