@@ -13,7 +13,7 @@ depends on remembering it is a habit; this makes it a step.
 
 HOW IT WORKS
 
-`record` is run on the host after both benchmarks, three passes each, on
+`record` is run on the host after both benchmarks, one pass each, on
 COMMITTED code. It checks the runs are complete and newer than the last
 commit to the answer path, re-scores every pass's saved answers under the
 question sets as they are now, compares the mean against the floors below,
@@ -118,9 +118,14 @@ WATCHED = [
     "api/workers",
 ]
 
-MIN_REPEAT = 3
+# One pass. Osas, 2026-12-16: "dont ask 3 times just once", to spend fewer
+# tokens per release. The floors below already sit about 3 under the mean,
+# which is the swing of one pass, so a single pass of good code clears them.
+# What one pass cannot do is tell a 1-question change from noise: for a
+# before-and-after on purpose, run --repeat 3 by hand.
+MIN_REPEAT = 1
 
-# Floors on the mean of three passes, per question set, as scored by today's
+# Floors on the mean of the passes run (one, since 2026-12-16), per question set, as scored by today's
 # rules. Set 2026-10-15 from 331b9d4 (retries, fallback, marker fix), three
 # passes each:
 #
@@ -304,7 +309,7 @@ def check(rev: str, base: str) -> int:
         "\nrelease gate: this push changes how answers are made "
         f"({', '.join(WATCHED)}) and no benchmark has passed on this code.\n\n"
         "  1. commit, with the local stack running on it\n"
-        "  2. run both benchmarks, --repeat 3 (docs/ENGINEERING_OVERVIEW.md, Ship)\n"
+        "  2. run both benchmarks once (docs/ENGINEERING_OVERVIEW.md, Ship)\n"
         "  3. api/evals/retrieval_check.py for each set (in the container)\n"
         "  4. python3 api/evals/release_gate.py record <hvac.json> <smb.json> <both retrieval json>\n\n"
         "An outage fix that cannot wait: SKIP_BENCH_GATE=1 git push, and run the\n"

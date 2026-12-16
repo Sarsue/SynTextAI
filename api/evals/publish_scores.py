@@ -14,7 +14,7 @@ saved run file, and the file names are written next to them.
 
 WHAT IT PUBLISHES
 One measure everywhere: questions answered with the right page cited, the mean
-of the passes (three in a gate run). Small business also says how many of the
+of the passes (one in a gate run since 2026-12-16). Small business also says how many of the
 questions the documents do not cover were declined, in every pass. The
 multilingual run is split into questions asked in the document's own language
 and questions asked in another, and per asking language.
@@ -135,12 +135,10 @@ def main() -> int:
     ml = args.multilingual or next(
         (p for p in sorted(RESULTS.glob("*.json"), reverse=True)
          if isinstance(r := json.loads(p.read_text()), dict) and r.get("spec") == "multilingual_benchmark.yaml"
-         and r.get("kind") != "retrieval" and (r.get("repeat") or 1) >= 3 and not r.get("only")),
+         and r.get("kind") != "retrieval" and not r.get("only")),
         None)
     if ml is None:
-        sys.exit("no complete three-pass multilingual run in results")
-    if (json.loads(ml.read_text()).get("repeat") or 1) < 3:
-        sys.exit(f"{ml}: fewer than three passes; publish only three-pass runs")
+        sys.exit("no complete multilingual run in results")
 
     measured, suites = gate_suites(gate.resolve())
     out = {

@@ -1,6 +1,6 @@
 // The scores the home page publishes. The numbers come from
 // publishedScores.json, which api/evals/publish_scores.py writes from saved
-// benchmark runs (the release gate record and the newest three-pass
+// benchmark runs (the release gate record and the newest complete
 // multilingual run). Never edit the numbers by hand: run the script.
 // Only the words live here.
 

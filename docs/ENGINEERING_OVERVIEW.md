@@ -1311,7 +1311,11 @@ Confirm the live bundle changed.
 
 **Release gate** (`api/evals/release_gate.py`, `.githooks/pre-push`; per clone
 `git config core.hooksPath .githooks`): a `master` push changing the answer path
-needs both sets `--repeat 3` and both retrieval checks, then `record`.
+needs both sets run once and both retrieval checks, then `record`. One pass
+since 2026-12-16 (was three), to spend fewer tokens per release: the floors
+sit about 3 below the mean, the swing of one pass, so they still catch a
+real drop. One pass cannot show a one-question change; for a deliberate
+before-and-after, run `--repeat 3` by hand.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 Paused 2026-12-09 for the module rebuild, back on 2026-12-12 with both sets
 above their floors. It now watches the module folders too.
