@@ -273,10 +273,13 @@ docker compose -f docker-compose.local.yml --env-file .env.dev up --build -d
 - Changing a model setting in `.env.dev` means the next `docker compose up`
   recreates the app container. Don't do that mid-benchmark.
 
-Tests run against a real Postgres, in their own database:
+Tests run against a real Postgres, in their own database. Their settings are
+in `api/pytest.ini`, so no extra flags. Tests that run the real OCR readers
+(two-thirds of the time) are left out; add `-m ocr` when changing how documents
+or pictures are read:
 
 ```bash
-docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cacheprovider --rootdir /app -o asyncio_mode=auto -o asyncio_default_test_loop_scope=session -o asyncio_default_fixture_loop_scope=session
+docker exec -w /app syntextaiapp-local python -m pytest api/tests -q -p no:cacheprovider
 ```
 
 ## Interface translation
@@ -1316,6 +1319,15 @@ since 2026-12-16 (was three), to spend fewer tokens per release: the floors
 sit about 3 below the mean, the swing of one pass, so they still catch a
 real drop. One pass cannot show a one-question change; for a deliberate
 before-and-after, run `--repeat 3` by hand.
+
+**Tokens spent on testing** (2026-12-16, after a DeepInfra balance ran out
+mid-run). Answers are cheap: about $0.0003 each, so a gate run is cents. The
+cost is search over ViDoRe: the reranker reads ~13,000 tokens a question, 25M a
+full 1,908-question run. Use `vidore.py retrieval --quick` (400 fixed
+questions, reranker off) to compare; the full run only for a published number.
+A throwaway install for a gate or benchmark run keeps its database and data
+volumes between runs: reading the documents again costs another pass of
+embeddings and page reads for nothing.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 Paused 2026-12-09 for the module rebuild, back on 2026-12-12 with both sets
 above their floors. It now watches the module folders too.

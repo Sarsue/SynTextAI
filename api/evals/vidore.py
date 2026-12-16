@@ -1,7 +1,7 @@
 """Our pipeline on ViDoRe V3, the public benchmark for questions over real PDFs.
 
     python -m api.evals.vidore fetch     --set hr --data <dir>
-    python -m api.evals.vidore retrieval --set hr --data <dir> --workspace <id>
+    python -m api.evals.vidore retrieval --set hr --data <dir> --workspace <id> [--quick [--rerank]]
     python -m api.evals.vidore answers   --set hr --data <dir> --workspace <id> \
         --base-url http://... --token <session> [--limit 100]
 
@@ -25,6 +25,12 @@ detection are the product's own, then:
   page with the whole answer, 1 for a page with part of it). Plus the share of
   questions with a right page in the first 5, which is what one search hands
   the model. No model writes anything, so the same code gives the same number.
+  As run, it is every question with the reranker, the published number. The
+  reranker reads about 13,000 tokens a question, 25 million a full run, so for
+  a before-and-after use `--quick`: the same 400 questions every time and the
+  reranker off (`--rerank` keeps it). Measured 2026-12-16: random 300s land
+  within 3 points of the full 53.7, too loose to publish, fine for comparing
+  two runs over the same questions.
 - `answers` asks the questions through the API like a person and has a second
   model mark each answer right or wrong against the reference, as the paper
   does. The paper's judge is another model, so compare the totals loosely.
@@ -40,6 +46,7 @@ import datetime as dt
 import json
 import math
 import os
+import random
 import re
 import time
 import urllib.request
@@ -54,6 +61,8 @@ RESULTS = Path(__file__).resolve().parent / "results"
 # Passages asked for, so ten different pages come back even when one page
 # fills several places.
 DEPTH = 60
+# Questions in a --quick run: a fixed draw, so two runs ask the same ones.
+QUICK = 400
 COLUMNS = {
     "queries": ["query_id", "query", "language", "query_types", "query_format", "content_type", "answer"],
     "qrels": ["query_id", "corpus_id", "score"],
@@ -138,12 +147,17 @@ def _table(rows: List[dict], by, measures: Tuple[str, ...]) -> None:
 
 
 async def retrieval(args) -> None:
+    if args.quick and not args.rerank:
+        os.environ["RERANK_URL"] = "off"  # read when retrieval is imported, below
     from api.query.retrieval import RERANK_URL, retrieve
     from api.repositories.repository_manager import RepositoryManager
 
     queries, right = load(args.data)
     if args.languages:
         queries = [q for q in queries if q["language"] in args.languages]
+    if args.quick and len(queries) > QUICK:
+        queries = sorted(random.Random(0).sample(sorted(queries, key=lambda q: q["query_id"]), QUICK),
+                         key=lambda q: q["query_id"])
     store, gate, rows = RepositoryManager(), asyncio.Semaphore(args.parallel), []
 
     async def one(q: dict) -> None:
@@ -168,7 +182,7 @@ async def retrieval(args) -> None:
     _table(rows, lambda r: [r["language"]], measures)
     _table(rows, lambda r: r["content_type"], measures)
     print(_save("retrieval", args.set, {
-        "kind": "vidore-retrieval", "set": args.set, "label": args.label,
+        "kind": "vidore-retrieval", "set": args.set, "label": args.label, "quick": args.quick,
         "rerank": RERANK_URL or None, "summary": summary, "rows": rows}))
 
 
@@ -260,6 +274,8 @@ def main() -> None:
     ap.add_argument("--base-url")
     ap.add_argument("--token", default=os.getenv("BENCH_TOKEN"))
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--quick", action="store_true", help=f"retrieval: the same {QUICK} questions, reranker off")
+    ap.add_argument("--rerank", action="store_true", help="with --quick: keep the reranker on")
     ap.add_argument("--judge", default="deepseek-ai/DeepSeek-V3.2")
     args = ap.parse_args()
     if args.what == "fetch":

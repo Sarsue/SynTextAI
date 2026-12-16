@@ -68,6 +68,7 @@ def _photo(orientation: int = 1, mode: str = "RGB") -> bytes:
     return out.getvalue()
 
 
+@pytest.mark.ocr
 @pytest.mark.parametrize("name,data", [
     ("shot.png", _photo()),
     ("sideways.jpg", _photo(orientation=6)),

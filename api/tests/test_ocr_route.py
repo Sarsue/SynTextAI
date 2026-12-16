@@ -45,16 +45,19 @@ def scan(text: str) -> bytes:
     return out.getvalue()
 
 
+@pytest.mark.ocr
 def test_an_english_scan_goes_to_the_default_reader():
     route, why = dp._ocr_route(scan(TEXT["en"]))
     assert route == "rapidocr:default", why
 
 
+@pytest.mark.ocr
 def test_a_russian_scan_goes_to_the_cyrillic_reader():
     route, why = dp._ocr_route(scan(TEXT["ru"]))
     assert route == "rapidocr:cyrillic", why
 
 
+@pytest.mark.ocr
 def test_a_vietnamese_scan_goes_to_tesseract_vietnamese():
     # Latin script, like English: only a first reading can tell them apart.
     route, why = dp._ocr_route(scan(TEXT["vi"]))
@@ -88,6 +91,7 @@ def sign(*lines: str) -> bytes:
     return dp._image_as_pdf(out.getvalue())
 
 
+@pytest.mark.ocr
 @pytest.mark.parametrize("lines, reader", [
     (("CHEMICAL STORE", "Keep below 25 C", "Emergency shower: corridor B", "Contact: ext. 4471"), "default"),
     (("ВЫХОД", "Не загораживать"), "cyrillic"),
@@ -98,6 +102,7 @@ def test_a_sign_goes_to_the_reader_surest_of_its_words(lines, reader):
     assert route == f"rapidocr:{reader}", why
 
 
+@pytest.mark.ocr
 def test_comparing_readers_leaves_the_shared_one_working():
     """RapidOCR keeps use_det and use_rec from the last call made on it."""
     import numpy as np
@@ -124,6 +129,7 @@ def test_arabic_script_goes_to_the_pack_for_its_language(text, route):
     assert arabic_script_route(text) == route
 
 
+@pytest.mark.ocr
 def test_one_word_on_a_photo_is_read():
     """Docling calls a sign a picture and drops its words."""
     img = Image.new("RGB", (1400, 900), "white")
