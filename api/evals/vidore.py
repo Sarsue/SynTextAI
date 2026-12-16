@@ -156,6 +156,9 @@ async def retrieval(args) -> None:
             "query_id": q["query_id"], "language": q["language"], "content_type": q["content_type"],
             "format": q["query_format"], "ndcg": ndcg(pages, grades), "first_right": first,
             "in_5": float(bool(first and first <= 5)), "in_10": float(bool(first and first <= 10)),
+            # The pages in order, so another ranking can be blended in later
+            # without asking again.
+            "pages": [f"{f}|{n}" for f, n in pages[:40]],
         })
 
     await asyncio.gather(*(one(q) for q in queries))
