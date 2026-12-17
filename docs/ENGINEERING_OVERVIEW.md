@@ -1275,8 +1275,16 @@ Found on the way:
   32.8), a larger index and 480 ms a search against 1 ms.
 - Page pictures: Nemotron 3.5 Embed 1B on page images scored 41.5 alone and lifted
   the old search from 33.0 to 46.6. With a reranker in place it added little (46.8
-  to 48.9 on the old search). Not built. It is the next thing to try for charts,
-  the weakest kind of page (46.3).
+  to 48.9 on the old search). Not built.
+  Tried again 2026-12-17 on top of search as shipped (53.7, right page in first 5
+  83.9). Each page embedded three ways (picture; picture with "passage:"; page
+  text with picture), blended by rank at weights 0.3 to 1, or only reordering
+  what search found. Best: text with picture, reorder only, 54.2 and 83.5. Charts
+  46.8 to 49.5, infographics 49.7 to 51.6, tables level, first-5 slightly down.
+  Half a point is noise, and the cost is real: a vision embedding of every page
+  at upload, a second index, and page pictures the privacy filter cannot mask.
+  Dropped. Charts are better served by reading them: table squashing and "see
+  Table 3" references cost more pages than pictures would win.
 - Better search alone did not move our own answer scores beyond noise. Reading the
   failures showed why: "what accounting method should I use" was refused with the
   right page in hand, in seven of nine passes. The writer was told to decline
