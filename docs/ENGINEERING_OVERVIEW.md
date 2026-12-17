@@ -1371,6 +1371,13 @@ numbers.
 - **Existing documents keep their one cell** until they are read again.
 - "Table 3 lists the periods" is chosen without Table 3 on the page before. The
   instructions ask for it twice and it is still left out, so code has to follow it.
+  Tried 2026-12-17 and dropped: after choosing passages, look for each "Table N",
+  "Figure N", "Annex N" they mention (in 22 words across the languages), in the
+  same document, and add the passage whose title line carries it (at most 3,
+  5 seconds). It fired 36 times on 100 English ViDoRe HR questions and added the
+  table each time, but answers did not improve: right 58 to 56, cited right 61 to
+  63, with 12 questions flipping each way, which is the size of run-to-run noise.
+  Having the table is not the problem; reading it is.
 
 ## Ship
 
