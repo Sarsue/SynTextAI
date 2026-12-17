@@ -148,9 +148,9 @@ and EasyOCR/RapidOCR; never deployed). Production Docling options throughout.
   12 s but wrong elsewhere on the page: R written as A, "29 = 2.1 Tons" for 2½,
   "39 = 2.1 Tons" for 3, half the blower diagram missing. Invented numbers in a
   product that cites sources rule them out; OCR is faster and faithful.
-- Open: TableFormer discards the structure of large tables (Trane p15-20,
-  49x17 grids) when it hits its 1,024-step decode limit, keeping each table as
-  one cell of text.
+- TableFormer discards the structure of large tables (Trane p15-20, 49x17
+  grids) when it hits its 1,024-step decode limit, keeping each table as one
+  cell of text. Rebuilt from word positions since 2026-12-17; see Ship.
 
 **Table decoding speed** (2026-12-06, `api/ingestion/tableformer_cache.py`).
 TableFormer writes a table's structure one token at a time, and at every step
@@ -1343,7 +1343,32 @@ five of a search with the question. So the next work is reading, not finding:
 - Tables squashed into one cell. Docling returned Romania's statistics page as a
   single cell; cut into passages, the pieces lose "Romania 2019 2020 2021", and the
   writer declines a row of bare numbers with the right page in hand. On 76 of the
-  644 pages with a table across our five test workspaces.
+  644 pages with a table across our five test workspaces. Fixed 2026-12-17, below.
+
+**Squashed tables, rebuilt from word positions** (2026-12-17,
+`_rebuild_discarded_tables` in `api/ingestion/docling_processor.py`). TableFormer
+writes a table one step at a time and stops at 1,024 steps, a limit set by the
+size of its position table, so a 70-row annex has no structure and Docling keeps
+it as one cell. In the 14 ViDoRe HR reports 25 tables were dropped this way: 16
+statistical annexes (79x7, the limit) and 9 "no row break" pages. The fix reads
+the words and their boxes from the PDF (pypdfium2), groups them into rows and
+columns, and replaces the one cell with a real table. The chunker then repeats
+its header row in every passage, so "Croatia | 2019 | 2020" travels with the
+numbers.
+
+- **Guards, from the pages that went wrong:** a gap counts as a word break at
+  0.6 of the table's median letter height (the digit "1" is narrow, so "1 768"
+  and "Populatio n" came apart below that); a grid where numbers land on numbers
+  in more than 2% of cells is refused (posting_of_workers p39); a grid where
+  fewer than half the rows hold two numbers is refused (a grid of coloured
+  squares, labour market p76). A refused table stays one cell, as before.
+- **Measured** on the 48 HR questions (8 English, 6 languages) whose answer is on
+  an annex page, re-reading only that report: search NDCG 56.3 to 64.0, right page
+  in the first 10 from 83.3% to 95.8%, in the first 5 flat at 77.1%; 18 questions
+  better, 1 worse. Answers to the 8 English ones, one pass, judged by
+  DeepSeek-V3.2: 3 right to 6, cited right 3 to 4, none worse. Small sets, but
+  both point the same way.
+- **Existing documents keep their one cell** until they are read again.
 - "Table 3 lists the periods" is chosen without Table 3 on the page before. The
   instructions ask for it twice and it is still left out, so code has to follow it.
 

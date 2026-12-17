@@ -57,8 +57,8 @@ from docling_core.transforms.chunker.hierarchical_chunker import (
 from docling_core.transforms.chunker.hybrid_chunker import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
 from docling_core.transforms.serializer.markdown import MarkdownTableSerializer
-from docling_core.types.doc import ContentLayer, DoclingDocument, PictureItem
-import pypdfium2  # Docling's own PDF dependency; used here only to count pages
+from docling_core.types.doc import ContentLayer, DoclingDocument, PictureItem, TableCell, TableData
+import pypdfium2  # Docling's own PDF dependency: counts pages, and the word boxes of _grid_from_words
 from transformers import AutoTokenizer
 
 from api.language.languages import (
@@ -205,6 +205,151 @@ def _tools(route: str = DEFAULT_OCR_ROUTE):
                 tokenizer=tokenizer, serializer_provider=_MarkdownTables()
             )
         return _shared["converter"], _shared["chunker"]
+
+
+# A table whose structure TableFormer could not finish is rebuilt from the
+# PDF's own word positions. TableFormer writes at most 1,024 structure tokens
+# (its position table is that size, so the limit cannot be raised), and on a
+# larger table Docling throws the structure away and keeps the text as one
+# cell. Measured 2026-12-17 on ViDoRe HR: 25 tables in 14 reports, among them
+# every country page of the statistical annex (69 to 76 rows). Cut into
+# passages, "Young (15-24) 27.7 25.6 25.8" kept neither the country nor the
+# years, and the writer declined a row of bare numbers with the right page in
+# hand. With rows and columns back, the chunker repeats the header row in
+# every passage of the table (HybridChunker.repeat_table_header).
+#
+# Words on one line within half a line height are a row; words closer than
+# PHRASE_GAP line heights are one phrase ("Population (LFS, total)");
+# columns are the gaps no phrase crosses, over the rows that have more than
+# one phrase. A grid that is not at least 2 by 2, or loses words, is not used.
+PHRASE_GAP = 1.6
+# A value, as opposed to a label: "3 325", "-7.1 %", "0.2 pps", ":".
+_NUMBER = re.compile(r"[-+\u2212]?[\d\s.,:%]+(?:pps|pp)?")
+
+
+def _words_in(page, box) -> List[Tuple[float, float, float, float, str]]:
+    """(left, bottom, right, top, text) of each word inside box, PDF points.
+
+    Gaps are judged against the table's typical character height, not each
+    character's own box: a "." or an "n" is short, and judged by itself
+    "65.4" came out as "65 .4" and "Population" as "Populatio n". A "1" is
+    narrower than the room it takes, so up to 0.6 of a height is one word.
+    """
+    tp = page.get_textpage()
+    chars = []
+    for i in range(tp.count_chars()):
+        ch = tp.get_text_range(i, 1)
+        l, b, r, t = tp.get_charbox(i)
+        inside = box.l - 2 <= l and r <= box.r + 2 and box.b - 2 <= b and t <= box.t + 2
+        chars.append((ch, l, b, r, t, inside))
+    tall = sorted(t - b for ch, l, b, r, t, inside in chars if inside and ch.strip())
+    if not tall:
+        return []
+    h = tall[len(tall) // 2] or 1.0
+    words, cur = [], None
+    for ch, l, b, r, t, inside in chars:
+        if not ch.strip() or not inside or (cur and (l - cur[2] > 0.6 * h or abs((b + t) / 2 - cur[5]) > 0.5 * h)):
+            if cur:
+                words.append(tuple(cur[:5]))
+            cur = None
+            if not ch.strip() or not inside:
+                continue
+        if cur is None:
+            cur = [l, b, r, t, ch, (b + t) / 2]
+        else:
+            cur[1:5] = [min(cur[1], b), r, max(cur[3], t), cur[4] + ch]
+    if cur:
+        words.append(tuple(cur[:5]))
+    return words
+
+
+def _grid_from_words(words) -> Optional[List[List[str]]]:
+    """Rows of cells, or None when the words do not make a grid."""
+    if not words:
+        return None
+    height = sorted(w[3] - w[1] for w in words)[len(words) // 2] or 1.0
+    rows: List[List[Any]] = []
+    for w in sorted(words, key=lambda w: (-(w[1] + w[3]) / 2, w[0])):
+        mid = (w[1] + w[3]) / 2
+        if rows and abs(rows[-1][0] - mid) < 0.5 * height:
+            rows[-1][1].append(w)
+        else:
+            rows.append([mid, [w]])
+    phrases: List[List[List[Any]]] = []
+    for _, ws in rows:
+        line: List[List[Any]] = []
+        for w in sorted(ws, key=lambda w: w[0]):
+            if line and w[0] - line[-1][1] < PHRASE_GAP * height:
+                line[-1][1], line[-1][2] = w[2], line[-1][2] + " " + w[4]
+            else:
+                line.append([w[0], w[2], w[4]])
+        phrases.append(line)
+    # Columns: the x ranges covered by some phrase of a row with several.
+    spans = sorted((p[0], p[1]) for line in phrases if len(line) > 1 for p in line)
+    if not spans:
+        return None
+    cols = [list(spans[0])]
+    for l, r in spans[1:]:
+        if l <= cols[-1][1]:
+            cols[-1][1] = max(cols[-1][1], r)
+        else:
+            cols.append([l, r])
+    if len(rows) < 2 or len(cols) < 2:
+        return None
+    grid = [["" for _ in cols] for _ in phrases]
+    collisions = filled = 0
+    for i, line in enumerate(phrases):
+        for l, r, text in line:
+            mid = (l + r) / 2
+            j = min(range(len(cols)), key=lambda k: 0 if cols[k][0] <= mid <= cols[k][1] else min(abs(mid - cols[k][0]), abs(mid - cols[k][1])))
+            collisions += bool(_NUMBER.fullmatch(grid[i][j]) and _NUMBER.fullmatch(text))
+            filled += 1
+            grid[i][j] = (grid[i][j] + " " + text).strip()
+    # Two numbers of one row in one cell: columns too close to tell apart
+    # (posting_of_workers p39, 28 countries across with "3 325" style
+    # numbers). A grid that pairs numbers with the wrong column misleads
+    # where one cell of text only fails to help, so it is not used.
+    if collisions > 0.02 * filled:
+        return None
+    # Most rows hold values. A grid of coloured squares (labour market p76:
+    # deciles by country, marked by colour) has labels and nothing under
+    # them, and is no better than the text.
+    valued = sum(sum(bool(c) and bool(_NUMBER.fullmatch(c)) for c in row) >= 2 for row in grid[1:])
+    if valued < 0.5 * (len(grid) - 1):
+        return None
+    return grid
+
+
+def _rebuild_discarded_tables(doc: DoclingDocument, data: bytes) -> int:
+    """Give tables Docling kept as one cell their rows and columns back."""
+    pdf, rebuilt = None, 0
+    for table in doc.tables:
+        if table.data.num_rows > 1 or table.data.num_cols > 1 or not table.prov:
+            continue
+        prov = table.prov[0]
+        try:
+            pdf = pdf or pypdfium2.PdfDocument(data)
+            page = pdf[prov.page_no - 1]
+            words = _words_in(page, prov.bbox.to_bottom_left_origin(page.get_size()[1]))
+            grid = _grid_from_words(words)
+        except Exception:
+            logger.exception(f"Rebuilding the table on page {prov.page_no} failed; it stays one cell")
+            continue
+        if grid is None:
+            continue
+        table.data = TableData(num_rows=len(grid), num_cols=len(grid[0]), table_cells=[
+            TableCell(text=text, start_row_offset_idx=i, end_row_offset_idx=i + 1,
+                      start_col_offset_idx=j, end_col_offset_idx=j + 1, column_header=i == 0)
+            for i, row in enumerate(grid) for j, text in enumerate(row) if text
+        ])
+        # The text Docling kept under the table would be written out twice.
+        kept = [c.resolve(doc) for c in table.children]
+        if kept:
+            doc.delete_items(node_items=kept)
+        rebuilt += 1
+    if pdf is not None:
+        pdf.close()
+    return rebuilt
 
 
 def _first_page(chunk) -> Optional[int]:
@@ -609,6 +754,9 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
             ).document
             for start in range(1, total + 1, PAGE_WINDOW)
         ])
+        rebuilt = _rebuild_discarded_tables(doc, data)
+        if rebuilt:
+            logger.info(f"{filename}: {rebuilt} table(s) rebuilt from word positions")
     else:
         doc = converter.convert(DocumentStream(name=name, stream=io.BytesIO(data))).document
 
