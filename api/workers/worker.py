@@ -1029,6 +1029,10 @@ async def main():
     demo_task = asyncio.create_task(demo.serve(
         get_repository_manager(), lambda: ingest_semaphore._value < INGEST_CONCURRENCY, shutdown_event))
 
+    # A watched folder, when an owner has chosen a workspace for it (api/watch.py).
+    from api import watch
+    watch_task = asyncio.create_task(watch.serve(get_repository_manager(), shutdown_event))
+
     # Start the worker loop
     try:
         await worker_loop()
@@ -1045,7 +1049,7 @@ async def main():
             pass
 
         shutdown_event.set()
-        await asyncio.gather(demo_task, return_exceptions=True)
+        await asyncio.gather(demo_task, watch_task, return_exceptions=True)
 
         # Wait for remaining tasks to complete on shutdown
         if running_tasks:

@@ -838,5 +838,38 @@
   "Seeing a warning when you open it?": "Появляется предупреждение при открытии?",
   "Open source, and yours to build on.": "Открытый код, который вы можете развивать.",
   "Add your own tools": "Добавить свои инструменты",
-  "Learn more": "Подробнее"
+  "Learn more": "Подробнее",
+  "Watched folder": "Отслеживаемая папка",
+  "Syntext can keep a workspace in step with a folder on this computer, such as your OneDrive, Dropbox or Google Drive folder. New and changed files are read, and removed files are removed. Syntext only reads the folder and never changes it.": "Syntext может поддерживать рабочее пространство в соответствии с папкой на этом компьютере, например с папкой OneDrive, Dropbox или Google Drive. Новые и изменённые файлы читаются, а удалённые убираются. Syntext только читает папку и никогда её не меняет.",
+  "To choose the folder, set WATCH_FOLDER in the .env file next to Syntext, then restart Syntext.": "Чтобы выбрать папку, задайте WATCH_FOLDER в файле .env рядом с Syntext и перезапустите Syntext.",
+  "Add its files to": "Добавлять файлы в",
+  "Not watching": "Не отслеживать",
+  "Files are added as you. Changing the workspace starts afresh; documents already added stay.": "Файлы добавляются от вашего имени. Смена рабочего пространства начинает всё заново; уже добавленные документы остаются.",
+  "Waiting for the first check, within a minute.": "Ожидание первой проверки, в течение минуты.",
+  "No folder found. Set WATCH_FOLDER in .env and restart Syntext.": "Папка не найдена. Задайте WATCH_FOLDER в .env и перезапустите Syntext.",
+  "Last checked {time}.": "Последняя проверка: {time}.",
+  "That check: {added} added, {updated} updated, {removed} removed.": "Эта проверка: добавлено {added}, обновлено {updated}, убрано {removed}.",
+  "Not added": "Не добавлены",
+  "The person who chose this workspace can no longer add documents to it. Choose the workspace again.": "Человек, выбравший это рабочее пространство, больше не может добавлять в него документы. Выберите рабочее пространство снова.",
+  "The folder is empty or missing, so nothing was removed. Check that WATCH_FOLDER still points to it.": "Папка пуста или отсутствует, поэтому ничего не убрано. Проверьте, что WATCH_FOLDER всё ещё указывает на неё.",
+  "The new version could not be read; the old one stays.": "Новую версию не удалось прочитать; старая остаётся.",
+  "Many files disappeared at once, so nothing was removed. If you meant it, choose the workspace again to start afresh.": "Сразу исчезло много файлов, поэтому ничего не убрано. Если так и задумано, выберите рабочее пространство снова, чтобы начать заново.",
+  "It is empty.": "Файл пуст.",
+  "Recordings need the speech service, which is off.": "Для записей нужна служба распознавания речи, а она выключена.",
+  "It is over 100 MB.": "Файл больше 100 МБ.",
+  "Another document in the workspace has this name.": "Другой документ в рабочем пространстве уже носит это имя.",
+  "It could not be opened. If it is only in the cloud, make it available on this computer.": "Файл не удалось открыть. Если он есть только в облаке, сделайте его доступным на этом компьютере.",
+  "It could not be stored. It will be tried again.": "Файл не удалось сохранить. Попытка будет повторена.",
+  "{count} files Syntext can read.": {
+    "one": "{count} файл, который Syntext может прочитать.",
+    "few": "{count} файла, которые Syntext может прочитать.",
+    "many": "{count} файлов, которые Syntext может прочитать.",
+    "other": "{count} файла, которые Syntext может прочитать."
+  },
+  "{count} still saving.": {
+    "one": "{count} ещё сохраняется.",
+    "few": "{count} ещё сохраняются.",
+    "many": "{count} ещё сохраняются.",
+    "other": "{count} ещё сохраняются."
+  }
 }

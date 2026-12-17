@@ -882,6 +882,43 @@ Its final backup is on the server as `backups/digitalocean-final-20261205.tar.gz
 The "Deploy SynTextAI" GitHub workflow, `deploy.sh` and `docker-compose.yml`
 targeted the droplet and were deleted on 2026-12-09.
 
+## A watched folder
+
+Added 2026-12-17 (`api/watch.py`, `api/routes/watch.py`,
+`frontend/src/components/WatchPanel.tsx`). Osas, asked whether connectors make
+self-hosting hard: "we can just monitor the one drive". OneDrive, Dropbox,
+Google Drive for desktop and iCloud all keep an ordinary folder, so watching it
+needs no app registered with Microsoft or Google, no sign-in to keep alive and
+no public address. It is the first connector, and the one that suits an install
+on one computer.
+
+- **Set up:** `WATCH_FOLDER` in `.env`, mounted read-only at `/app/watched` in
+  the worker only. An owner or admin picks the workspace in Settings; documents
+  are added as that person, through `add_document_bytes`, the same path as an
+  upload, and only while they may still upload there.
+- **A check a minute** in the worker, one worker at a time (advisory lock).
+  Polling, because file events do not cross Docker Desktop's mount reliably.
+  New files are added; files changed in the last 30 s wait; hidden and Office
+  `~$` files are skipped.
+- **A changed file** gets a new document; the old one keeps answering until the
+  new one is processed, and stays if the new one fails.
+- **A removed file** is removed, except when the folder is missing or empty, or
+  more than half of it vanished at once: then nothing is removed and Settings
+  says why. A drive that did not mount must not empty a workspace.
+- **A document someone deleted in Syntext** stays deleted until its file changes.
+- **Same name in two subfolders:** the second is "<subfolder> - <name>", for
+  the one name per workspace rule.
+- **Kept** in `addon_settings` under "syntext" (no migration): the choice, each
+  file's size, time and document, and the last check's report.
+- **Checked** 2026-12-17 in a throwaway install: three files added within a
+  minute, a changed file re-read and the old version removed once the new one
+  was ready, a question answered from the new version, a deleted file removed,
+  and an emptied folder left everything in place with the warning shown.
+  `test_watch.py` covers each rule.
+- **Not done:** a folder on another person's PC sending to a team server (the
+  desktop app would watch and upload; it only works while that PC is on), and
+  mail or chat, which keep no readable files and need their own connectors.
+
 ## Search engine boundary
 
 Added 2026-12-02. All search goes through `store.search_index.search(...)`, a

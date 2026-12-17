@@ -170,6 +170,8 @@ services:
       - ./api/config/ca-certificate.crt:/app/api/config/ca-certificate.crt:ro
       # Same document volume as the API, at the same path.
       - document_storage:/app/data
+      # A watched folder (api/watch.py), as in docker-compose.selfhost.yml.
+      - ${WATCH_FOLDER:-./watched}:/app/watched:ro
     depends_on:
       redis:
         condition: service_healthy

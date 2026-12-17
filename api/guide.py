@@ -92,7 +92,7 @@ PAGES = (
           "limitations", "support-and-sponsorship")),
     Page("/run", "Run it",
          "Reach Syntext from anywhere, use your own AI models, back it up and keep it up to date.",
-         ("two-ways-to-run-it", "reach-it-from-anywhere", "audio-and-video", "configuration",
+         ("two-ways-to-run-it", "reach-it-from-anywhere", "audio-and-video", "a-watched-folder", "configuration",
           "roles-and-security", "backup-and-restore", "nightly-backups-automatically", "updating",
           "for-developers-run-from-source")),
     Page("/build", "Build on it",

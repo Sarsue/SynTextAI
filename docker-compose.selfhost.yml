@@ -158,6 +158,10 @@ services:
       - document_storage:/app/data
       # The same add-ons as the app: it lists their tools, this runs them.
       - ./addons:/app/addons:ro
+      # A watched folder (api/watch.py): set WATCH_FOLDER in .env to a folder on
+      # this computer, such as your OneDrive folder, then pick its workspace in
+      # Settings > Watched folder. Read only: Syntext never changes your files.
+      - ${WATCH_FOLDER:-./watched}:/app/watched:ro
     # The shared image's healthcheck probes port 3000, which the worker does not
     # serve; assert liveness from the heartbeat file it writes instead.
     healthcheck:

@@ -10,6 +10,7 @@ import UsagePanel from './UsagePanel';
 import ConnectionsPanel from './ConnectionsPanel';
 import PrivacyPanel from './PrivacyPanel';
 import DemoPanel from './DemoPanel';
+import WatchPanel from './WatchPanel';
 import ChangePasswordForm from './ChangePasswordForm';
 import LanguageSetting, { InterfaceLanguageSetting } from './LanguageSetting';
 import { useT } from '../i18n';
@@ -43,6 +44,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
         { id: 'usage', label: t('Usage'), when: !!orgContext?.can_manage_members },
         { id: 'connections', label: t('Connections'), when: !!orgContext?.can_manage_members },
         { id: 'privacy', label: t('Privacy'), when: !!orgContext?.can_manage_members },
+        { id: 'watch', label: t('Watched folder'), when: !!orgContext?.can_manage_members },
         { id: 'demo', label: t('Homepage demo'), when: !!orgContext?.can_manage_members },
         { id: 'language', label: t('Language'), when: true },
         { id: 'password', label: t('Password'), when: true },
@@ -295,6 +297,13 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ user }) => {
                             <div className="settings-section">
                                 <h2 className="section-title">{t('Privacy')}</h2>
                                 <PrivacyPanel />
+                            </div>
+                    )}
+
+                    {active === 'watch' && (
+                            <div className="settings-section">
+                                <h2 className="section-title">{t('Watched folder')}</h2>
+                                <WatchPanel />
                             </div>
                     )}
 

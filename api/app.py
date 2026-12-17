@@ -363,6 +363,7 @@ from .routes.addon_tools import addon_tools_router
 from .addon.pages import may_be_framed, report_unserved
 from .routes.privacy_settings import privacy_router
 from .routes.demo import demo_router
+from .routes.watch import watch_router
 from .routes.guide import guide_router
 from . import builtin  # noqa: F401  Syntext's own tools (Write), declared like an add-on's
 from .routes.setup import setup_router
@@ -401,6 +402,7 @@ app.include_router(addon_jobs_router)
 app.include_router(addon_tools_router)
 app.include_router(privacy_router)
 app.include_router(demo_router)
+app.include_router(watch_router)
 app.include_router(guide_router)
 
 # Define the build path for React app

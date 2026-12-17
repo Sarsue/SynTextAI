@@ -76,6 +76,7 @@ EXEMPT = {
     ("demo.py", "get_settings"): "install-wide, owners and admins only (_admin), no workspace data (test_demo.py)",
     ("demo.py", "put_settings"): "install-wide, owners and admins only (_admin), no workspace data (test_demo.py)",
     ("demo.py", "remove_link"): "install-wide, owners and admins only (_admin), no workspace data (test_demo.py)",
+    ("watch.py", "get_watch"): "install-wide, owners and admins only (_admin): the chosen workspace id and the last check (test_watch.py)",
     ("addon_tools.py", "get_tool_settings"): "tools.get_settings requires the tool's needs in the workspace (test_tool_settings.py)",
     ("addon_tools.py", "put_tool_settings"): "settings.put requires EDIT_WORKSPACE (api/addon/settings.py, test_tool_settings.py)",
     ("addon_tools.py", "list_tool_recipes"): "tools.recipes requires the tool's needs in the workspace (test_tool_settings.py)",

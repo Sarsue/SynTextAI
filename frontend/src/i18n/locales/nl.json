@@ -790,5 +790,34 @@
   "Seeing a warning when you open it?": "Zie je een waarschuwing bij het openen?",
   "Open source, and yours to build on.": "Open source, en van jou om op voort te bouwen.",
   "Add your own tools": "Voeg je eigen tools toe",
-  "Learn more": "Meer informatie"
+  "Learn more": "Meer informatie",
+  "Watched folder": "Gevolgde map",
+  "Syntext can keep a workspace in step with a folder on this computer, such as your OneDrive, Dropbox or Google Drive folder. New and changed files are read, and removed files are removed. Syntext only reads the folder and never changes it.": "Syntext kan een werkruimte gelijk houden met een map op deze computer, zoals je OneDrive-, Dropbox- of Google Drive-map. Nieuwe en gewijzigde bestanden worden gelezen en verwijderde bestanden worden verwijderd. Syntext leest de map alleen en wijzigt hem nooit.",
+  "To choose the folder, set WATCH_FOLDER in the .env file next to Syntext, then restart Syntext.": "Kies de map door WATCH_FOLDER in te stellen in het .env-bestand naast Syntext, en start Syntext daarna opnieuw.",
+  "Add its files to": "Bestanden toevoegen aan",
+  "Not watching": "Niet volgen",
+  "Files are added as you. Changing the workspace starts afresh; documents already added stay.": "Bestanden worden toegevoegd namens jou. Een andere werkruimte kiezen begint opnieuw; al toegevoegde documenten blijven.",
+  "Waiting for the first check, within a minute.": "Wachten op de eerste controle, binnen een minuut.",
+  "No folder found. Set WATCH_FOLDER in .env and restart Syntext.": "Geen map gevonden. Stel WATCH_FOLDER in .env in en start Syntext opnieuw.",
+  "Last checked {time}.": "Laatst gecontroleerd: {time}.",
+  "That check: {added} added, {updated} updated, {removed} removed.": "Die controle: {added} toegevoegd, {updated} bijgewerkt, {removed} verwijderd.",
+  "Not added": "Niet toegevoegd",
+  "The person who chose this workspace can no longer add documents to it. Choose the workspace again.": "De persoon die deze werkruimte koos, mag er geen documenten meer aan toevoegen. Kies de werkruimte opnieuw.",
+  "The folder is empty or missing, so nothing was removed. Check that WATCH_FOLDER still points to it.": "De map is leeg of ontbreekt, dus er is niets verwijderd. Controleer of WATCH_FOLDER er nog naar wijst.",
+  "The new version could not be read; the old one stays.": "De nieuwe versie kon niet worden gelezen; de oude blijft.",
+  "Many files disappeared at once, so nothing was removed. If you meant it, choose the workspace again to start afresh.": "Veel bestanden verdwenen tegelijk, dus er is niets verwijderd. Was dat de bedoeling, kies de werkruimte dan opnieuw om opnieuw te beginnen.",
+  "It is empty.": "Het is leeg.",
+  "Recordings need the speech service, which is off.": "Opnamen hebben de spraakdienst nodig, en die staat uit.",
+  "It is over 100 MB.": "Het is groter dan 100 MB.",
+  "Another document in the workspace has this name.": "Een ander document in de werkruimte heeft deze naam.",
+  "It could not be opened. If it is only in the cloud, make it available on this computer.": "Het kon niet worden geopend. Staat het alleen in de cloud, maak het dan beschikbaar op deze computer.",
+  "It could not be stored. It will be tried again.": "Het kon niet worden opgeslagen. Het wordt opnieuw geprobeerd.",
+  "{count} files Syntext can read.": {
+    "one": "{count} bestand dat Syntext kan lezen.",
+    "other": "{count} bestanden die Syntext kan lezen."
+  },
+  "{count} still saving.": {
+    "one": "{count} wordt nog opgeslagen.",
+    "other": "{count} worden nog opgeslagen."
+  }
 }

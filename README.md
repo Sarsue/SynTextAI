@@ -360,6 +360,30 @@ takes about 1.5 GB of the card's memory. A recording can be up to 2 GB
 (`MAX_MEDIA_SIZE_MB`). Behind Cloudflare's free plan, no upload over 100 MB gets
 through.
 
+### A watched folder
+
+Syntext can keep a workspace in step with a folder on the computer it runs on,
+such as your OneDrive, Dropbox or Google Drive folder. Name the folder in `.env`
+and start again:
+
+```
+WATCH_FOLDER=/Users/you/OneDrive - Your Company
+```
+
+Then, as an owner or admin, open **Settings > Watched folder** and choose the
+workspace. Every minute, Syntext adds new files, reads changed files again, and
+removes documents whose files were deleted. The old version keeps answering
+until the new one is ready. Syntext only reads the folder and never changes it.
+
+- If the folder goes missing or empty, or most of it vanishes at once, nothing
+  is removed, and Settings says why.
+- A file that is only in the cloud cannot be read. Make the folder available
+  on this computer (in OneDrive, "Always keep on this device").
+- Files are added as the person who chose the workspace, so the folder's
+  documents are visible to everyone in that workspace.
+- On a team server, the folder must be on the server. Mail and chat apps keep
+  no readable files, so they need their own connectors.
+
 ## Configuration
 
 Nothing is required: `docker-compose.selfhost.yml` has a default for every

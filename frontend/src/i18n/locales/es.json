@@ -790,5 +790,34 @@
   "Seeing a warning when you open it?": "¿Ves un aviso al abrirlo?",
   "Open source, and yours to build on.": "Código abierto, para que construyas sobre él.",
   "Add your own tools": "Añade tus propias herramientas",
-  "Learn more": "Más información"
+  "Learn more": "Más información",
+  "Watched folder": "Carpeta vigilada",
+  "Syntext can keep a workspace in step with a folder on this computer, such as your OneDrive, Dropbox or Google Drive folder. New and changed files are read, and removed files are removed. Syntext only reads the folder and never changes it.": "Syntext puede mantener un espacio de trabajo al día con una carpeta de este ordenador, como tu carpeta de OneDrive, Dropbox o Google Drive. Los archivos nuevos y modificados se leen, y los eliminados se quitan. Syntext solo lee la carpeta y nunca la cambia.",
+  "To choose the folder, set WATCH_FOLDER in the .env file next to Syntext, then restart Syntext.": "Para elegir la carpeta, define WATCH_FOLDER en el archivo .env junto a Syntext y reinicia Syntext.",
+  "Add its files to": "Añadir sus archivos a",
+  "Not watching": "Sin vigilar",
+  "Files are added as you. Changing the workspace starts afresh; documents already added stay.": "Los archivos se añaden a tu nombre. Cambiar de espacio de trabajo empieza de cero; los documentos ya añadidos se quedan.",
+  "Waiting for the first check, within a minute.": "Esperando la primera comprobación, en menos de un minuto.",
+  "No folder found. Set WATCH_FOLDER in .env and restart Syntext.": "No se encontró ninguna carpeta. Define WATCH_FOLDER en .env y reinicia Syntext.",
+  "Last checked {time}.": "Última comprobación: {time}.",
+  "That check: {added} added, {updated} updated, {removed} removed.": "Esa comprobación: {added} añadidos, {updated} actualizados, {removed} quitados.",
+  "Not added": "No añadidos",
+  "The person who chose this workspace can no longer add documents to it. Choose the workspace again.": "La persona que eligió este espacio de trabajo ya no puede añadir documentos en él. Vuelve a elegir el espacio de trabajo.",
+  "The folder is empty or missing, so nothing was removed. Check that WATCH_FOLDER still points to it.": "La carpeta está vacía o no existe, así que no se quitó nada. Comprueba que WATCH_FOLDER sigue apuntando a ella.",
+  "The new version could not be read; the old one stays.": "No se pudo leer la nueva versión; la anterior se queda.",
+  "Many files disappeared at once, so nothing was removed. If you meant it, choose the workspace again to start afresh.": "Desaparecieron muchos archivos a la vez, así que no se quitó nada. Si era tu intención, vuelve a elegir el espacio de trabajo para empezar de cero.",
+  "It is empty.": "Está vacío.",
+  "Recordings need the speech service, which is off.": "Las grabaciones necesitan el servicio de voz, que está apagado.",
+  "It is over 100 MB.": "Supera los 100 MB.",
+  "Another document in the workspace has this name.": "Otro documento del espacio de trabajo tiene este nombre.",
+  "It could not be opened. If it is only in the cloud, make it available on this computer.": "No se pudo abrir. Si solo está en la nube, haz que esté disponible en este ordenador.",
+  "It could not be stored. It will be tried again.": "No se pudo guardar. Se volverá a intentar.",
+  "{count} files Syntext can read.": {
+    "one": "{count} archivo que Syntext puede leer.",
+    "other": "{count} archivos que Syntext puede leer."
+  },
+  "{count} still saving.": {
+    "one": "{count} todavía guardándose.",
+    "other": "{count} todavía guardándose."
+  }
 }
