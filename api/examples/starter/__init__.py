@@ -63,7 +63,7 @@ def find(pages: List[Dict], phrase: str) -> List[Dict]:
         },
         "required": ["document", "phrase"],
     },
-    needs=addon.READ,      # anyone who can read the workspace may run it
+    needs="read",      # anyone who can read the workspace may run it
     produces="text",       # an answer on the screen, no new document
     uses_model=False,      # a promise Syntext holds it to
     translations={

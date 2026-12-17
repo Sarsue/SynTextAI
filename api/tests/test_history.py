@@ -18,7 +18,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 NAME = "historytest"
 
 
-@addon.tool(NAME, "count", title="Count words", needs=addon.READ, produces="text",
+@addon.tool(NAME, "count", title="Count words", needs="read", produces="text",
             form={"type": "object", "properties": {
                 "document": {"type": "integer", "format": "document", "title": "Document"}}},
             translations={"fr": {"title": "Compter les mots"}})

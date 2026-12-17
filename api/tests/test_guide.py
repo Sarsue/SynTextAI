@@ -1,5 +1,6 @@
 """The docs at /docs, in every interface language (api/guide.py)."""
 import re
+from html import escape
 
 import pytest
 
@@ -104,9 +105,11 @@ def test_a_page_is_whole_without_its_script(language, page):
     assert "**" not in re.sub(r"<(pre|code).*?</\1>", "", html, flags=re.S)
     assert html.count("<h1>") == 1
     # Search engines want every language to name all of them, itself included.
-    for code in guide.NAMES:
+    # The developer guide is English everywhere, so it names only the English.
+    original = "en" if guide.english_only(page) else language
+    for code in ("en",) if guide.english_only(page) else guide.NAMES:
         assert f'href="https://syntextai.com/docs/{code}{page.path}">' in html
-    assert f'<link rel="canonical" href="https://syntextai.com/docs/{language}{page.path}">' in html
+    assert f'<link rel="canonical" href="https://syntextai.com/docs/{original}{page.path}">' in html
     # Every link inside the docs goes somewhere, on this page or another.
     assert set(re.findall(r'href="#([^"]+)"', html)) <= set(re.findall(r'id="([^"]+)"', html))
     for path, part in re.findall(r'href="/docs/[a-z]+(/[a-z]+)?#([^"]+)"', html):
@@ -160,4 +163,17 @@ async def test_the_sitemap_lists_every_language(client):
 
     found = await client.as_(None).get("/sitemap.xml")
     places = [e.text for e in ET.fromstring(found.text).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-    assert places == ["https://syntextai.com/", *(f"https://syntextai.com/docs/{c}{p.path}" for p in guide.PAGES for c in guide.NAMES)]
+    assert places == ["https://syntextai.com/", *(
+        f"https://syntextai.com/docs/{c}{p.path}"
+        for p in guide.PAGES for c in (("en",) if guide.english_only(p) else guide.NAMES))]
+
+
+def test_the_developer_guide_is_english_in_every_language():
+    build = next(p for p in guide.PAGES if guide.english_only(p))
+    french = guide.html("fr", build)
+    assert escape(guide.translations("fr")[guide.ENGLISH_ONLY]) in french
+    assert '<link rel="canonical" href="https://syntextai.com/docs/en/build">' in french
+    assert '<main class="docs-body" lang="en">' in french
+    assert ">Getting started<" in french
+    # Its menu still speaks French.
+    assert escape(guide.translations("fr")["Install and use"]) in french

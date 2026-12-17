@@ -1,11 +1,13 @@
 # Building on Syntext
 
-Add what your company needs, without forking Syntext. You write a plug-in: a
-folder of Python that adds a **tool**, a **page** of your own, or both.
+Add what your company needs without forking Syntext. You write a plug-in: a
+folder of Python that adds a **tool**, a **page** of your own, or both. Syntext
+gives it the documents, search, the AI model, permissions and background work.
+The plug-in brings the business logic.
 
-## Your first plug-in
+## Getting started
 
-Copy the starter that comes with Syntext. It works as it is, and uses no AI
+Copy the starter that comes with Syntext. It works as it is and uses no AI
 model. Run this in the folder Syntext runs from. If you used the download, that
 is `Syntext` in your home folder.
 
@@ -23,7 +25,7 @@ On Linux, if the copy is refused, Docker owns the folder. Run
 `sudo chown "$USER" addons` and copy again. For anything else, see
 [When it breaks](#when-it-breaks).
 
-## Make it yours
+To make it yours:
 
 1. **Name it.** Rename the folder, and change `"name"` in `addon.json` to match.
    Use small letters, numbers and underscores.
@@ -33,27 +35,6 @@ On Linux, if the copy is refused, Docker owns the folder. Run
    tool's form and its result for you.
 4. **Restart** `app` and `worker` after each change, as above.
 
-## What you can add
-
-What is under **Today** works now. Planned parts may change before they ship.
-
-| You want to | Today | Planned |
-| --- | --- | --- |
-| Add something people run on their documents | [A tool](#tools) | Tools offered to connected AI assistants |
-| Add your own screen | [A page](#pages), shown inside the app | A row in Settings |
-| Add something to the homepage | [A homepage section](#a-section-on-the-homepage) | |
-| React when a document arrives | [Events](#events) | |
-| Read a new file format | Change `api/ingestion` in your own copy | A plug-in registers a reader |
-| Use your own AI models | Settings in `.env`, any OpenAI-compatible server | |
-| Call Syntext from your own software or AI assistant | [API keys and MCP](#calling-syntext-from-outside) | |
-| Use software the server does not have | Listed in the label; you install it | |
-
-## Plug-ins
-
-A plug-in is a Python package in your install's `addons` folder. Syntext loads it
-when it starts (`api/core/addons.py`). In code and in the logs a plug-in is called
-an add-on. It is the same thing.
-
 ### Trust first
 
 A plug-in is Python that runs inside the Syntext app, with the app's full
@@ -62,78 +43,80 @@ contains it. Install only plug-ins you wrote or trust as much as Syntext itself.
 The same goes for a plug-in's scripts in the browser: served from Syntext's own
 address, they can read anything the app can.
 
-Syntext has no plug-in sandbox and no plug-in store. Plug-ins that run apart
-from the app, with their own narrow permissions, may come later. Until then,
-treat every plug-in as part of your install.
+Syntext has no plug-in sandbox and no plug-in store. Until plug-ins can run
+apart from the app with their own narrow permissions, treat every plug-in as
+part of your install.
 
-### The folder
+### The folder and the label
 
 ```
 syntext/
   docker-compose.selfhost.yml
   addons/                 <- your plug-ins, mounted read only at /app/addons
     my_addon/
-      addon.json          <- its label: name, version, contract
-      __init__.py         <- register(app), and HOME_ASSETS if it has a home section
-      static/
-        home.js
-        home.css
+      addon.json          <- its label
+      __init__.py         <- its tools and pages, and register(app)
+      static/             <- its page's files, if it has a page
 ```
 
 The folder is ignored by git, so your plug-ins never mix with Syntext's code. Keep
 each plug-in in its own repository and clone it here.
 
-### The label
-
-Every plug-in has an `addon.json` beside its `__init__.py`. Syntext reads it
-before running any of the plug-in's code.
+Syntext reads `addon.json` before running any of the plug-in's code:
 
 ```json
 {
   "name": "hello",
   "version": "1.0.0",
-  "contract": 1,
+  "contract": 2,
   "description": "Says hello to whoever is signed in.",
   "requires": []
 }
 ```
 
-- `name` is the plug-in's folder name.
+- `name` is the folder's name.
 - `version` is your plug-in's version, like `1.0.0`.
-- `contract` is the plug-in contract you built it for. This Syntext supports
-  contract 1.
+- `contract` is the plug-in contract you built it for: `2`. Plug-ins built for
+  contract 1 still load.
 - `description` is one plain line.
 - `requires`, optional, lists software the server must have, such as `ffmpeg`.
   Syntext does not install it. Your install steps say how.
 
 With no label, a broken label, or a contract this Syntext does not support, the
-plug-in is refused and none of its code runs. The log says why:
-
-```
-Add-on hello refused: it was built for add-on contract 2; this Syntext supports 1
-```
+plug-in is refused and none of its code runs. The log says why.
 
 ## Tools
 
-A tool is a function with a title and a form. Syntext draws the form, checks it,
-runs the function, shows its progress and draws the result.
+A tool is a function with a title and a form. Syntext draws the form, checks
+what people fill in, runs the function in the background, shows its progress,
+and draws the result.
 
 ```python
+from api import addon
+
 @addon.tool("hello", "sort",
             title="Sort expenses",
             description="Suggests a category for each line, for your accountant.",
             form={"type": "object",
                   "properties": {
                       "sheet": {"type": "integer", "format": "document",
-                                "title": "Spreadsheet", "accept": [".xlsx", ".csv"]},
-                      "country": {"type": "string", "title": "Country",
-                                  "enum": ["Canada", "United States"]}},
+                                "title": "Spreadsheet", "accept": [".xlsx", ".csv"]}},
                   "required": ["sheet"]},
-            needs=addon.UPLOAD, produces="file",
-            translations={"fr": {"title": "Trier les dépenses"}})
+            needs="upload", produces="file")
 async def sort(job: addon.Job, inputs: dict):
-    ...  # see How a tool runs
+    pages = await addon.documents.pages(job, inputs["sheet"])
+    out = []
+    for n, page in enumerate(pages, 1):
+        await job.progress(n, len(pages), f"Sorting page {n} of {len(pages)}")
+        out.append(await addon.models.ask(job, f"Categorise:\n{page['text']}"))
+    await addon.results.save_file(job, job.workspace_id, filename="sorted.md",
+                                  data="\n\n".join(out).encode())
 ```
+
+`job` says who runs it and where: `job.user_id`, `job.workspace_id`,
+`job.language`, `job.device`, `job.settings`. Every call in the toolbox takes it.
+
+### The form
 
 The form is JSON Schema, limited to what a form needs:
 
@@ -147,51 +130,67 @@ The form is JSON Schema, limited to what a form needs:
 | A list of text, one per line | `{"type": "array", "items": {"type": "string"}, "maxItems": 50}` |
 
 Anything else is refused when the plug-in loads, with the reason in the log, so
-a form never breaks in front of someone.
+a form never breaks in front of someone. The server checks every value against
+the schema again, and a picked document must be in this workspace and of an
+accepted type.
 
-- **Who sees it:** people allowed `needs` in that workspace. Staff who can only
-  read never see a tool that writes.
-- **Its own place:** `listed=False` keeps a tool out of the menu when your own
-  page starts it, as Write's own box starts Write. Its runs stay out of the list
-  too.
-- **An answer on the screen:** declare `produces="text"` and call
-  `addon.results.save_text` with `text` (Markdown), `passages` (quoted sentences,
-  each with its file and page) or `tables` (a look at some rows). Syntext draws
-  it with links to the pages. `private=True` shows it only to the person who ran
-  it.
-- **No AI model:** `uses_model=False` promises the tool never asks one, so it
-  costs nothing to run. `addon.models` and `addon.answers` refuse if it tries.
-- **Settings:** `settings=` takes a second form, without documents. People who
-  manage the workspace fill it in once, and each run reads it as `job.settings`.
-- **Recipes:** anyone can save a filled-in form under a name and run it again on
-  another document. You write nothing for this.
-- **Where:** `devices=("desktop",)` hides a tool on phones and tablets. The
-  default is every device.
-- **Checked again on the server:** every value against the schema, and a picked
-  document must be in this workspace and of an accepted type.
-- **Recent runs:** everyone in the workspace sees who ran what and how it went.
-  The person who started a run watches it live and can stop it.
-- **History:** a run also appears in that person's own History, with your tool's
-  name, and opens back in your tool. You write nothing for this. Its title is
-  what the run made, or the document it read, or the first text in the form.
-- **Words:** the menu is in every language Syntext speaks. Your tool's title,
-  description and field names come from you; add `translations` keyed by
-  language code (`fr`, `es`, `zh`, ...), or they show as written.
+### What a tool can say about itself
 
-The same tools answer at `GET /api/v1/workspaces/<id>/tools`,
-`POST /api/v1/workspaces/<id>/tools/<addon>/<name>/runs` (the filled-in form as
-JSON) and `GET /api/v1/workspaces/<id>/tool-runs`, for your own pages or
-scripts. `GET /api/v1/workspaces/<id>/history` is the signed-in person's own
-chats, searches and runs.
+| Option | What it does |
+| --- | --- |
+| `needs` | What a person must be allowed in the workspace: `"read"`, `"upload"`, `"delete"` or `"edit"`. Others never see the tool. |
+| `produces` | What it hands back: `"text"`, `"draft"`, `"file"` or `"nothing"`. See below. |
+| `uses_model=False` | A promise it never asks the AI model, so it costs nothing to run. `addon.models` and `addon.answers` refuse if it tries. |
+| `settings=` | A second form, without documents. People who manage the workspace fill it in once; each run reads it as `job.settings`. |
+| `devices=("desktop",)` | Hides it on phones and tablets. The default is every device. |
+| `listed=False` | Keeps it out of the Tools list, when only your own page starts it. |
+| `time_limit=` | Seconds it may run. 600 by default, 3600 at most. |
+| `translations=` | Its title, description and field names in other languages, keyed by code: `{"fr": {"title": ...}}`. Without them they show as written. |
 
-### What a tool can hand back
+People can save a filled-in form as a recipe and run it again next month. Runs
+show in the workspace's recent runs and in the person's own History. You write
+nothing for any of this.
+
+### What a tool hands back
 
 | `produces` | Call | People get |
 | --- | --- | --- |
-| `"text"` | `results.save_text` | An answer on the screen, with links to the pages it came from |
+| `"text"` | `results.save_text` | An answer on the screen, with links to the pages it came from. `private=True` shows it only to the person who ran it. |
 | `"draft"` | `results.save_draft` | A document to check, then add to the knowledge base |
 | `"file"` | `results.save_file`, `results.save_table` | A new file in the workspace, read and searched like an upload |
 | `"nothing"` | | The tool does something elsewhere |
+
+### How a run behaves
+
+Every tool runs on the worker, the part of Syntext that reads uploads, so it
+never slows the app. A short one is done before anyone notices. A long one shows
+its progress, and people can stop it. You write both the same way.
+
+- **Starting** gives a run id at once. People watch it in the app; your page
+  follows it with the browser helper; your code with `addon.jobs.get`.
+- **Progress** comes from `job.progress(done, total, message)`.
+- **Stop** takes effect at the next `progress` or `job.check_stopped()`, which
+  raise `addon.Stopped`. Let it pass up; to tidy something first, catch it and
+  raise it again. Anything the run saved is removed.
+- **Permission is checked when the run starts,** and again on every read and
+  save. Someone removed from the workspace is refused at the next call.
+- **Failure** ends the run with a plain message people see; the details go to
+  the log. A passing problem (the model or storage was down) is retried once. A
+  refusal or a bug is never retried.
+- **A restarted worker** runs it again from the start. What the first attempt
+  saved through `addon.results` is removed first, so there is never a second
+  copy.
+- **Limits:** one plug-in run at a time on the worker by default
+  (`ADDON_CONCURRENCY`), and at most five waiting or running per person. Uploads
+  and answers never wait behind plug-in tools.
+
+To start a tool from code, call
+`addon.tools.run(ctx, workspace_id, "hello", "sort", {"sheet": 7})`. It returns
+the run id. Follow it with `addon.jobs.get(ctx, id)` and stop it with
+`addon.jobs.stop(ctx, id)`.
+
+The worker shares memory with document reading. Text work fits well; heavy video
+work does not belong there.
 
 ### Built-in tools to copy
 
@@ -206,72 +205,24 @@ imports anything else. They are in `api/builtin/`:
   plain code, with tests.
 - `chat.py` asks a question the way Chat does, so a recipe or another tool can.
 
-### How a tool runs
-
-A tool runs on the worker, the part of Syntext that reads uploads, so it never
-slows the app. A short one is done before anyone notices. A long one shows its
-progress, and people can stop it. You write both the same way.
-
-```python
-@addon.tool("hello", "sort", title="Sort a document", form=FORM, time_limit=600)
-async def sort(job: addon.Job, inputs: dict):
-    pages = await addon.documents.pages(job, inputs["document"])
-    out = []
-    for n, page in enumerate(pages, 1):
-        await job.progress(n, len(pages), f"Sorting page {n} of {len(pages)}")
-        out.append(await addon.models.ask(job, f"Categorise:\n{page['text']}"))
-    await addon.results.save_draft(job, job.workspace_id, title="Sorted",
-                                   content="\n\n".join(out), made_by="hello")
-```
-
-`job` says who runs it and where: `job.workspace_id`, `job.language`,
-`job.device`. Every call in the toolbox takes it.
-
-To start a tool from your own code, such as an event, call
-`addon.tools.run(ctx, workspace_id, "hello", "sort", {"document": 7})`. It gives
-the run's id. Follow it with `addon.jobs.get(ctx, id)` and stop it with
-`addon.jobs.stop(ctx, id)`. From a browser, use `GET /api/v1/addon-jobs/<id>` and
-`POST /api/v1/addon-jobs/<id>/stop`. The browser helper does both for you.
-
-What Syntext promises about every run:
-
-- **One person, one workspace,** fixed when it starts.
-- **Permission is checked when it runs,** and on every read and save. Remove
-  someone and their tool stops at its next step.
-- **Progress** through `job.progress(done, total, message)`.
-- **Stop** takes effect at the next `progress` or `check_stopped()`, which raise
-  `addon.Stopped`. Let it pass up; to tidy something first, catch it and raise
-  it again. Anything the run saved is removed.
-- **A time limit:** 10 minutes by default, 60 at most.
-- **No second copies.** What a run saves through `addon.results` is recorded. If
-  it runs again, after a passing failure or a crashed worker, that output is
-  removed first.
-- **One retry,** only for a passing problem (the model or storage was down).
-  A refusal or a bug is never retried.
-- **Its own lane** on the worker, one plug-in tool at a time by default
-  (`ADDON_CONCURRENCY`). Uploads and answers never wait behind plug-in tools.
-- **At most five** waiting or running tools per person.
-
-The worker shares memory with document reading. Text work fits well; heavy
-video work does not belong there.
-
 ## Pages
 
-A page is your own HTML, script and style, shown inside the app. It is in the
-Tools list beside the tools, and it knows the workspace, the language, and
-whether the app is light or dark. Build it with plain files or any framework
-that compiles to them.
+A page is your own HTML, script and style, shown inside the app beside the tools.
+It knows the workspace, the language, and whether the app is light or dark.
+Build it with plain files or any framework that compiles to them.
 
 ```python
-addon.page("hello", "review", title="Review expenses", file="review.html",
-           needs=addon.READ, translations={"fr": {"title": "Vérifier les dépenses"}})
+import os
+from api import addon
+
+addon.page("hello", "review", title="Review expenses", file="review.html", needs="read")
 
 def register(app):
     addon.static(app, "hello", os.path.join(os.path.dirname(__file__), "static"))
 ```
 
-`file` is in your `static` folder. `needs` and `devices` work as they do for a
-tool: people who may not open the page never see it.
+`file` is in your `static` folder. `needs`, `devices` and `translations` work as
+they do for a tool.
 
 ### The browser helper
 
@@ -282,8 +233,8 @@ Two lines in your page:
 <script src="/addon.js"></script>
 ```
 
-The first makes the page light or dark like the app. The second gives your script
-`syntext`:
+The first makes the page light or dark like the app. The second gives your
+script `syntext`:
 
 ```js
 const run = await syntext.tools.run('sort', { sheet: 12 }, (now) => {
@@ -301,148 +252,60 @@ const run = await syntext.tools.run('sort', { sheet: 12 }, (now) => {
 | `syntext.documentLink(id, page)` | A link to a document, at a page |
 | `syntext.get(path, query)`, `syntext.post(path, body)` | Your own addresses, from `addon.router` |
 
-When Syntext refuses, the call fails with an `error.message` you can show to the
-person as it is.
+When Syntext refuses, the call fails with an `error.message` you can show as it
+is.
 
-- **Use a tool for the work.** The page runs it, the form runs it, and the
-  permission checks, progress and history come with it. Write your own address
-  only for what a tool does not fit, like looking something up while someone
-  types. `listed=False` keeps a tool out of the list when only your page runs it.
-- **Links.** A tool's result can link to your page, with anything it needs in the
-  address, as the starter does. It opens inside the app. Other links in your page
-  open in a new tab.
+- **Use a tool for the work.** The page runs it, and the permission checks,
+  progress and history come with it. Write your own address with
+  `addon.router` only for what a tool does not fit, like looking something up
+  while someone types. Those addresses are for signed-in people only.
 - **Permission is checked on the server,** on every call. The helper saves you
   typing; it does not limit what your page can do.
-- **Scripts in files.** The security rules run scripts from your own server only:
-  no inline scripts, no CDN. Bundle what you need.
+- **Scripts in files.** The security rules run scripts from your own server
+  only: no inline scripts, no CDN. Bundle what you need.
 - **`textContent`, never `innerHTML`,** for anything from a document or a person.
-- **Only your declared pages can be shown in a frame,** and only by Syntext
-  itself. Every other address refuses.
+- **Phones.** `ctx.device` says what the person is holding. Shorten what you
+  show on a phone, and if something cannot work there, say so.
 
-Which screen to write?
-
-| People need to | Build |
-| --- | --- |
-| Fill in a form and get a result | A tool. Syntext draws both |
-| Look at something, then choose | A page that runs a tool |
-| Do the same thing every month | A tool. They save it as a recipe |
-
-### A section on the homepage
-
-Declare a script and a stylesheet. The home page loads them, from your own
-server only, and gives the script an empty `<div id="home-addons">` to fill.
-
-```python
-import os
-from api import addon
-
-HOME_ASSETS = [{"script": "/addons/hello/static/home.js",
-                "style": "/addons/hello/static/home.css"}]
-
-def register(app):
-    addon.static(app, "hello", os.path.join(os.path.dirname(__file__), "static"))
-```
-
-The page's security rules allow scripts from your own server only, so bundle
-what you need. Write text with `textContent`, never `innerHTML`, so nothing a
-visitor typed can run as code. The app is a single-page app: the slot can be
-drawn again after someone navigates away and back, so fill it whenever it
-appears empty.
-
-### Works on every device
-
-People use Syntext from a phone, a computer and the installed app, sometimes all
-in one day. The app tells the server which, on every request, and the toolbox
-hands it to you as `ctx.device`. Shorten what you show on a phone, and if a tool
-cannot work on one, say so instead of showing something broken. Every plug-in
-Osas Inc sells works on a phone or says clearly that it does not.
+A plug-in can also put a section on the home page: list
+`HOME_ASSETS = [{"script": "/addons/hello/static/home.js", "style": "/addons/hello/static/home.css"}]`
+in `__init__.py`, and the script fills the empty `<div id="home-addons">`. The
+same script rules apply.
 
 ## The toolbox
 
-A plug-in uses one part of Syntext and nothing else: the toolbox.
-
-```python
-from api import addon
-```
-
-Everything behind it can change between releases. The toolbox can gain things, but
-nothing in it breaks without a new contract number. Your label says which one you
-built for.
+A plug-in uses one part of Syntext: `from api import addon`. Everything behind
+it can change between releases. Nothing in it breaks without a new contract
+number.
 
 | Helper | What it does |
 | --- | --- |
-| `addon.router(name)` | Your web addresses, under `/addons/<name>/api`, open only to signed-in people. `public=True` opens them. |
-| `addon.signed_in` | Gives a route the `Context` of the person calling it. |
-| `addon.Context` | `user_id`, `language` (the answer language they chose, or None), `device`, and `can()` / `require()`. |
-| `ctx.device` | `kind` (`phone`, `tablet`, `desktop` or `unknown`), `installed` (the installed app or a browser tab), `width`. |
+| `addon.tool`, `addon.page` | Declare a tool or a page, as above. |
+| `addon.Job`, `addon.Stopped` | What a run gets, and what stop raises. |
+| `addon.tools.run`, `addon.jobs.get`, `addon.jobs.stop` | Start, follow and stop a run from code. |
+| `addon.router(name)` | Your own web addresses, under `/addons/<name>/api`, for signed-in people only. |
+| `addon.signed_in`, `addon.Context` | The person calling a route: `user_id`, `language`, `device`, and `can(needs, workspace)` / `require(needs, workspace)`. |
+| `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
 | `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds), `original` (the file as uploaded) and `table` (a spreadsheet's sheets as headers and rows). |
 | `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
-| `addon.models.ask` | Ask the install's own AI model, the same one its answers use. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. |
 | `addon.answers.ask` | Ask the documents a question the way Chat does: the answer and its sources. |
-| `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. A chat from another workspace reads as empty. |
-| `addon.results` | `save_draft` (Markdown, approved by a person before it is searched; with the `request` and the `sources` it was written from) and `save_file` (read and searched like an upload). `save_table` writes sheets to a new .xlsx. `save_text` shows text in the app and saves no document. The others count against the plan's document limit. |
-| `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets. |
-| `addon.database` | Your own tables, named `addon_<name>_...`. |
-| `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
-| `addon.tool` | A tool in the workspace's Tools list: a function with a title and a form. |
-| `addon.page` | Your own screen, in the Tools list and shown inside the app. |
-| `addon.tools.run` | Starts a tool from your own code, such as an event. |
-| `addon.jobs.get`, `addon.jobs.stop` | Follow or stop a run you started. |
-| `addon.Stopped` | Raised inside a run when someone presses stop. |
-| `addon.on_document_ready`, `addon.on_document_deleted` | Run something when a document finishes reading or is deleted. |
-| `addon.READ`, `UPLOAD`, `DELETE`, `EDIT_WORKSPACE` | What a person may do in a workspace. |
-| `addon.CONTRACT` | The contract this Syntext's toolbox keeps: `1`. |
+| `addon.models.ask` | Ask the install's own AI model. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. |
+| `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. |
+| `addon.results` | `save_text`, `save_draft`, `save_file`, `save_table`. Drafts and files count against the plan's document limit. |
+| `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets: read keys from the server's environment. |
+| `addon.CONTRACT` | The contract this toolbox keeps: `2`. |
 
-**Every helper checks permission itself, every time.** Pass it the `Context` and
+**Every helper checks permission itself, every time.** Pass it the context and
 the workspace or document. It answers only if that person may, right now. A
-document in a workspace they cannot open is "not found", so nobody can learn
-which documents exist elsewhere. Someone removed from a workspace is refused on
-the very next call.
+document in a workspace they cannot open is "not found", so nobody learns which
+documents exist elsewhere.
 
-### Events
+Contract 2 is contract 1 made smaller. Permissions became words (`"read"`
+instead of `addon.READ`), and document events, plug-in tables and public
+addresses were taken out, unused. If your plug-in needs one of them, open an
+issue that says what you are building.
 
-```python
-@addon.on_document_ready("hello")
-async def offer(ctx: addon.Context, document: dict):
-    ...  # document: id, name, workspace_id, type
-
-@addon.on_document_deleted("hello")
-async def tidy(ctx: addon.Context, document: dict):
-    ...
-```
-
-An event runs as the person who added or deleted the document, with their
-permissions. It has 30 seconds; real work starts a tool. A failing handler is
-logged and never breaks the upload or the delete.
-
-### Your own tables
-
-Settings cover most needs. For more, declare your own tables, named
-`addon_<name>_...`, and Syntext creates them when it starts:
-
-```python
-from sqlalchemy import Column, Integer, MetaData, String, Table
-from api import addon
-
-metadata = MetaData()
-notes = Table("addon_hello_notes", metadata,
-              Column("id", Integer, primary_key=True),
-              Column("text", String, nullable=False))
-
-def register(app):
-    addon.database.create_tables(app, "hello", metadata)
-
-async def add_note(text):
-    async with addon.database.engine().begin() as conn:
-        await conn.execute(notes.insert().values(text=text))
-```
-
-A table without the prefix is refused. Syntext never migrates your tables: if
-you change one, change it yourself. Backups include them. Read Syntext's own
-data through `documents`, `search` and `settings`, which check permission; use
-the engine for your own tables only.
-
-## Testing it
+## Testing and sharing
 
 Test against a copy of Syntext you develop on, never the install your company
 uses: the tests make and delete people and workspaces in its database. With your
@@ -455,12 +318,12 @@ docker compose -f docker-compose.selfhost.yml exec -e SYNTEXT_ADDONS_DIR=/app/ad
 Import `api.app` at the top of your test file, so the plug-ins load before your
 tests import them. The fixtures `client`, `store` and `tenant` give you the real
 app, its database and a company with an owner. The starter's tests are the
-example to copy: in your copy, change `starter` to your folder's name.
+example to copy.
 
 ### When it breaks
 
 A plug-in that fails to load is logged and skipped, and the rest of Syntext keeps
-running. Look in the log:
+running.
 
 ```bash
 docker compose -f docker-compose.selfhost.yml logs app worker | grep -i add-on
@@ -476,137 +339,35 @@ docker compose -f docker-compose.selfhost.yml logs app worker | grep -i add-on
 A tool that shows in the list but never starts usually means the worker was not
 restarted.
 
-## Rules every plug-in follows
+### Rules every plug-in follows
 
 1. Trusted code only. Never describe a plug-in as sandboxed.
-2. A label (`addon.json`) that says which contract it was built for.
+2. A label that says which contract it was built for.
 3. Uses only the toolbox (`from api import addon`).
-4. Same permissions as Syntext. Read through the toolbox, which checks every
-   call. Never read another workspace's data.
-5. Its own tables, prefixed `addon_<name>_`. No Syntext migrations.
-6. Fails alone. Never take the app down; show errors in your own part of the
-   page.
-7. Results are ordinary documents. Save what a tool makes as a file or draft, so
-   people can search, cite and delete it.
-8. No secrets in code or in the browser. Read keys from the environment on the
-   server.
-9. Write for people: plain words, and say if your plug-in is English only.
-10. Measure what you claim on real data before you call it done.
+4. Reads through the toolbox, which checks every call. Never reads another
+   workspace's data.
+5. Fails alone. Never takes the app down.
+6. Results are ordinary documents, so people can search, cite and delete them.
+7. No secrets in code or in the browser.
+8. Plain words for people, and says if it speaks only English.
 
-## Sharing and selling yours
+### Sharing and selling
 
 Syntext is Apache-2.0. Your plug-ins are yours, under the license you choose.
-Give them away, sell them, or keep them for one customer.
-
-Keep each in its own repository. People install it by cloning it into `addons`
-and restarting. There is no plug-in directory yet. In your README, say what it
-does in one line, which contract it needs, what software it requires, what it
-sends outside the install, and which languages it speaks.
+Give them away, sell them, or keep them for one customer. People install one by
+cloning it into `addons` and restarting. In its README, say what it does in one
+line, which contract it needs, what software it requires, what it sends outside
+the install, and which languages it speaks.
 
 Build a plug-in when the feature is yours: your format, your workflow, your
 brand. Send a change to Syntext when it would help everyone, like a common file
-format or a fix. Open an issue first for anything large, so we can agree on the
-shape before you build it.
-
-If the toolbox is missing something you need, open an issue that says what you
-are building. That is how the toolbox grows.
-
-## Outside a plug-in
-
-### How Syntext is put together
-
-Five containers run from `docker-compose.selfhost.yml`:
-
-- `app` serves the web app and the API.
-- `worker` reads uploads and writes answers in the background.
-- `migrate` updates the database, then exits.
-- `postgres` stores everything, including the search index.
-- `redis` passes jobs from `app` to `worker`.
-
-The code is under `api/`. Reading files is in `ingestion`, languages in
-`language`, and search in `query`. Answering is in `agents`, and the database in
-`repositories`. A device gateway comes with the desktop app. The
-[README](../README.md) explains how a document is read and how a question is
-answered.
-
-### Your own AI models
-
-Syntext talks to any server that speaks the OpenAI API: a provider, or your own
-vLLM, Ollama or LM Studio. Set the addresses and model names in `.env`. See
-**Configuration** in the [README](../README.md#configuration).
-
-Changing the answering model is a settings change. Changing the embedding model
-means uploading your documents again, because stored vectors belong to the model
-that made them.
+format or a fix. Open an issue first for anything large.
 
 ### Calling Syntext from outside
 
-**Today.**
-
-- **API keys.** An owner or admin creates a key for a workspace in Settings. A
-  key can never do more than the person who made it, and it stops working when
-  it is revoked or that person loses access.
-- **MCP.** Claude and other AI assistants can connect to Syntext and search your
-  documents. Three tools, all read only: search the knowledge base, read a page
-  in full, and list drafts. Every answer carries its citation.
-
-## What is done and what is next
-
-The plug-in contract is version 1, approved 2026-12-11, for trusted plug-ins
-only. The toolbox may gain things within a contract. Anything that would break a
-plug-in comes with a new contract number.
-
-**Done:** the label, the toolbox, tools, events, pages inside the app with
-a browser helper, homepage sections.
-
-**Planned, in this order:**
-
-1. **Readers.** A plug-in registers a reader for a file extension.
-2. **Plug-ins that run apart from the app,** with only the permissions the owner
-   approves. Until then, trust is the only protection.
-3. **Tools for connected AI assistants,** off by default, turned on one at a time.
-
-## Two plug-ins we want to make possible
-
-### A clinic's own file format
-
-A clinic wants Syntext to read its exported visit notes, saved as `.visit` files.
-
-**Planned, with readers.** The plug-in registers a reader for `visit`. A reader
-turns a file into passages. Each passage is a dict:
-
-```python
-{"page_num": 3,                 # where it is, for the citation
- "text": "...",                 # what is searched and embedded
- "page_text": "...",            # the whole page, shown when a citation is opened
- "flags": {...}}                # optional: what kind of passage it is
-```
-
-Syntext does the rest: it embeds the passages, detects the language, and cites
-them in answers.
-
-**Today, in your own copy.** Write a reader beside the others in
-`api/ingestion/` (`spreadsheet.py` is the simplest to copy), and add its
-extension to `factory.py` and to the list in `api/ingestion/__init__.py`.
-
-Medical records are sensitive. Run your own models
-([Two ways to run it](../README.md#two-ways-to-run-it)) if nothing may leave your
-network, and follow your own rules on what may be stored.
-
-### Clips from recorded lectures
-
-A studio wants to turn recorded lectures into short captioned clips for social
-media.
-
-A tool and a page on a recording:
-
-1. Reads the transcript with timings, through the helpers.
-2. Asks the model for strong short moments.
-3. Lets a person pick, trim and edit the caption words.
-4. Makes the clip from the audio, the words and an image, with video software
-   the plug-in declares and you install on the server.
-5. Saves each clip into the workspace.
-
-Today Syntext keeps a recording's transcript in one-minute passages. Exact clips
-need the timing of each sentence. The speech step already works it out, but
-Syntext throws it away today. Keeping it comes first.
+Your own software can use Syntext without a plug-in. An owner or admin creates
+an API key for a workspace in Settings; a key never does more than the person
+who made it, and stops when it is revoked or they lose access. AI assistants
+such as Claude connect through MCP to search the documents, read a page and
+list drafts, read only. How Syntext is built, and how to use your own AI models,
+is in the [README](../README.md).

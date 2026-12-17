@@ -1,10 +1,10 @@
-"""Long work for add-ons: background jobs on the worker, and events.
+"""Long work for add-ons: background jobs on the worker.
 
 Approved by Osas, 2026-12-12 (step 3 of add-on contract v1). What runs a tool
 (api/addon/tools.py, which declares each tool's job here): the app starts it, the
 worker runs it, people watch it and can stop it. Add-ons declare tools, not jobs.
 
-    @jobs.job("expense_presort", "sort", needs=addon.UPLOAD, time_limit=600)
+    @jobs.job("expense_presort", "sort", needs="upload", time_limit=600)
     async def sort(job: addon.Job, inputs: dict):
         rows = ...
         for n, row in enumerate(rows, 1):
@@ -34,9 +34,8 @@ The guarantees, and where each is kept:
                                was unavailable); never for a refusal or a bug
     failures say why           a plain message on the run; details in the log
 
-Events (on_document_ready, on_document_deleted) run as the person who added or
-deleted the document, with their permissions. They must be quick: real work
-starts a tool.
+Document events (on_document_ready, on_document_deleted) were taken out in
+contract 2, 2026-12-17: nothing used them.
 """
 from __future__ import annotations
 
@@ -50,7 +49,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import text
 
-from api.addon.context import DELETE, READ, UPLOAD, Context, Device, check_name
+from api.addon.context import DELETE, READ, UPLOAD, Context, Device, check_name, need
 from api.core.permissions import Capability
 
 logger = logging.getLogger(__name__)
@@ -82,11 +81,9 @@ class JobSpec:
 
 
 _jobs: Dict[str, JobSpec] = {}
-_ready_handlers: List[tuple] = []
-_deleted_handlers: List[tuple] = []
 
 
-def job(addon: str, name: str, *, needs: Capability = UPLOAD, time_limit: int = DEFAULT_TIME_LIMIT,
+def job(addon: str, name: str, *, needs: Any = "upload", time_limit: int = DEFAULT_TIME_LIMIT,
         uses_model: bool = True):
     """Declare a job. `needs` is what the person must be allowed to do in the
     workspace, checked when it starts and again when it runs."""
@@ -96,27 +93,7 @@ def job(addon: str, name: str, *, needs: Capability = UPLOAD, time_limit: int = 
         raise ValueError(f"Job {addon}.{name}: time_limit must be 1 to {MAX_TIME_LIMIT} seconds")
 
     def register(func):
-        _jobs[f"{addon}.{name}"] = JobSpec(addon, name, func, needs, int(time_limit), uses_model)
-        return func
-    return register
-
-
-def on_document_ready(addon: str):
-    """Declare a handler for "a document finished reading": (ctx, document)."""
-    check_name(addon)
-
-    def register(func):
-        _ready_handlers.append((addon, func))
-        return func
-    return register
-
-
-def on_document_deleted(addon: str):
-    """Declare a handler for "a document was deleted": (ctx, document)."""
-    check_name(addon)
-
-    def register(func):
-        _deleted_handlers.append((addon, func))
+        _jobs[f"{addon}.{name}"] = JobSpec(addon, name, func, need(needs), int(time_limit), uses_model)
         return func
     return register
 
@@ -417,39 +394,4 @@ async def run_job(store, job_id: str) -> str:
     return "succeeded"
 
 
-# --- Events -------------------------------------------------------------------
-
-async def _fire(handlers: List[tuple], store, user_id: Optional[int], document: Dict[str, Any], what: str) -> None:
-    if not handlers or user_id is None:
-        return
-    ctx = Context(user_id=int(user_id), language=None, device=Device(), store=store)
-    for addon, func in handlers:
-        try:
-            await asyncio.wait_for(func(ctx, dict(document)), timeout=30)
-        except Exception:
-            logger.exception("Add-on %s: %s handler failed", addon, what)
-
-
-async def document_ready(store, *, user_id: Optional[int], file_id: int) -> None:
-    """Tell add-ons a document finished reading. Run by the worker after an ingest."""
-    if not _ready_handlers:
-        return
-    record = await store.file_repo.get_file_by_id(int(file_id))
-    if record and record.get("workspace_id") is not None:
-        await _fire(_ready_handlers, store, user_id, {
-            "id": record["id"], "name": record["file_name"], "workspace_id": record["workspace_id"],
-            "type": record.get("file_type"),
-        }, "document ready")
-
-
-async def document_deleted(store, *, user_id: Optional[int], record: Dict[str, Any]) -> None:
-    """Tell add-ons a document was deleted. Run by the app after the delete."""
-    if record and record.get("workspace_id") is not None:
-        await _fire(_deleted_handlers, store, user_id, {
-            "id": record["id"], "name": record["file_name"], "workspace_id": record["workspace_id"],
-            "type": record.get("file_type"),
-        }, "document deleted")
-
-
-__all__ = ["Job", "Stopped", "declared", "document_deleted", "document_ready", "get", "job",
-           "on_document_deleted", "on_document_ready", "run_job", "start", "stop"]
+__all__ = ["Job", "Stopped", "declared", "get", "job", "run_job", "start", "stop"]

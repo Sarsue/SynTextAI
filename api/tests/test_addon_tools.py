@@ -28,18 +28,18 @@ SHEET_FORM = {
 
 
 @addon.tool(NAME, "sort", title="Sort expenses", description="Suggests a category for each line.",
-            form=SHEET_FORM, needs=addon.UPLOAD, produces="file",
+            form=SHEET_FORM, needs="upload", produces="file",
             translations={"fr": {"title": "Trier les dépenses"}})
 async def sort(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Sorted", content=str(inputs), made_by="tooltest")
 
 
-@addon.tool(NAME, "peek", title="Peek", needs=addon.READ, produces="nothing")
+@addon.tool(NAME, "peek", title="Peek", needs="read", produces="nothing")
 async def peek(job: addon.Job, inputs):
     pass
 
 
-@addon.tool(NAME, "editor", title="Clip editor", needs=addon.UPLOAD, devices=("desktop",))
+@addon.tool(NAME, "editor", title="Clip editor", needs="upload", devices=("desktop",))
 async def editor(job: addon.Job, inputs):
     pass
 

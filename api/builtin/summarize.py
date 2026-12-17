@@ -327,7 +327,7 @@ TRANSLATIONS = {
 
 @addon.tool("syntext", "summarize", title="Summarize a document",
             description="Picks the key sentences from a document, each with its page. Uses no AI model.",
-            form=FORM, needs=addon.READ, produces="text", uses_model=False, translations=TRANSLATIONS)
+            form=FORM, needs="read", produces="text", uses_model=False, translations=TRANSLATIONS)
 async def summarize_document(job: addon.Job, inputs: Dict) -> None:
     await job.progress(1, 2, "Reading the document")
     document = await addon.documents.get(job, inputs["document"])

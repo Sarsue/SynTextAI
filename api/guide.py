@@ -10,7 +10,12 @@ copy of the text:
 
     /docs/fr            Install and use     sections of README.md
     /docs/fr/run        Run it              sections of README.md
-    /docs/fr/build      Build on it         docs/DEVELOPERS.md
+    /docs/fr/build      Build on it         docs/DEVELOPERS.md, in English
+
+The developer guide is English in every language (Osas, 2026-12-17): people
+writing Python for Syntext read English, and translating a 600-line guide ten
+times on every edit cost more than it gave. Its menu and the words around it
+are still translated, and its address in each language stays, so links hold.
 
 docs/translations/<lang>.json holds the other languages, keyed by the English
 text, the same way the interface is translated (frontend/src/i18n). So when
@@ -93,7 +98,12 @@ PAGES = (
     Page("/build", "Build on it",
          "How to add your own tools, pages and AI models to Syntext.", None),
 )
-PAGE_WORDS = (*_AROUND, *(p.name for p in PAGES), *(p.about for p in PAGES))
+ENGLISH_ONLY = "This page is for developers, and is in English."
+PAGE_WORDS = (*_AROUND, ENGLISH_ONLY, *(p.name for p in PAGES), *(p.about for p in PAGES))
+
+
+def english_only(page: Page) -> bool:
+    return page.sections is None
 
 _FENCE = re.compile(r"^\s*```")
 _HEADING = re.compile(r"^(#{1,6}) +(.*)$")
@@ -213,7 +223,8 @@ def english(page: Page) -> str:
 
 
 def all_english() -> str:
-    return "\n".join(english(page) for page in PAGES)
+    """What is translated: every page but the developer guide."""
+    return "\n".join(english(page) for page in PAGES if not english_only(page))
 
 
 def _path(language: str) -> str:
@@ -319,7 +330,7 @@ def address(language: str, page: Page) -> str:
 def html(language: str, page: Page) -> str:
     """One page in one language. Made once; the files ship with the release."""
     markdown, known = english(page), translations(language)
-    sections, md = build(markdown, known), _renderer(language, page)
+    sections, md = build(markdown, {} if english_only(page) else known), _renderer(language, page)
 
     def say(text: str) -> str:
         return escape(known.get(text) or text)
@@ -334,10 +345,12 @@ def html(language: str, page: Page) -> str:
     picker = "".join(
         f'<li><a href="/docs/{code}{page.path}" hreflang="{_tag(code)}" lang="{_tag(code)}"'
         f'{current if code == language else ""}>{name}</a></li>' for code, name in NAMES.items())
-    alternates = "".join(
+    alternates = "" if english_only(page) else "".join(
         f'<link rel="alternate" hreflang="{_tag(code)}" href="{address(code, page)}">\n' for code in NAMES)
     note = ""
-    if language != "en":
+    if language != "en" and english_only(page):
+        note = f'<p class="docs-note">{say(ENGLISH_ONLY)}</p>\n'
+    elif language != "en":
         partly = f" {say(PARTLY)}" if _untranslated(markdown, known) else ""
         note = f'<p class="docs-note">{say(BY_AI)}{partly}</p>\n'
 
@@ -356,7 +369,7 @@ def html(language: str, page: Page) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} | Syntext</title>
 <meta name="description" content="{say(page.about)}">
-<link rel="canonical" href="{address(language, page)}">
+<link rel="canonical" href="{address("en" if english_only(page) else language, page)}">
 {alternates}<link rel="alternate" hreflang="x-default" href="{address("en", page)}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="{title}">
@@ -375,7 +388,7 @@ def html(language: str, page: Page) -> str:
 </header>
 <div class="docs-layout">
 <nav class="docs-menu" aria-label="{say(CONTENTS)}"><ul>{menu}</ul></nav>
-<main class="docs-body">
+<main class="docs-body"{' lang="en"' if english_only(page) and language != "en" else ""}>
 <nav class="docs-tabs">{tabs}</nav>
 {"".join(body)}</main>
 </div>
@@ -388,6 +401,9 @@ def sitemap() -> str:
     """What search engines should read: the home page and every page in each language."""
     urls = [f"<url><loc>{SITE}/</loc></url>\n"]
     for page in PAGES:
+        if english_only(page):
+            urls.append(f"<url><loc>{address('en', page)}</loc></url>\n")
+            continue
         others = "".join(
             f'<xhtml:link rel="alternate" hreflang="{_tag(c)}" href="{address(c, page)}"/>' for c in NAMES)
         urls += [f"<url><loc>{address(c, page)}</loc>{others}</url>\n" for c in NAMES]

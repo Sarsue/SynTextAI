@@ -55,17 +55,6 @@ def test_the_sample_addon_has_a_good_label():
     assert read_label(str(FIXTURES), "toolbox_demo")["contract"] == addon.CONTRACT
 
 
-def test_addon_tables_must_carry_the_addon_prefix():
-    from sqlalchemy import Column, Integer, MetaData, Table
-    good, bad = MetaData(), MetaData()
-    Table("addon_hello_notes", good, Column("id", Integer, primary_key=True))
-    Table("users_copy", bad, Column("id", Integer, primary_key=True))
-    app = FastAPI()
-    addon.database.create_tables(app, "hello", good)
-    with pytest.raises(ValueError, match="must start with addon_hello_"):
-        addon.database.create_tables(app, "hello", bad)
-
-
 def test_addon_names_are_checked():
     with pytest.raises(ValueError):
         addon.router("Bad Name")

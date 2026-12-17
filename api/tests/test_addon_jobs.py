@@ -51,7 +51,7 @@ async def _run_row(store, job_id):
 
 # --- The jobs these tests run -----------------------------------------------
 
-@jobs.job(NAME, "summarise", needs=addon.UPLOAD)
+@jobs.job(NAME, "summarise", needs="upload")
 async def summarise(job: addon.Job, inputs):
     pages = await addon.documents.pages(job, inputs["file_id"])
     await job.progress(1, 2, "Reading")
@@ -61,7 +61,7 @@ async def summarise(job: addon.Job, inputs):
     calls["summarise"] = {"device": job.device.kind, "language": job.language}
 
 
-@jobs.job(NAME, "slow", needs=addon.UPLOAD)
+@jobs.job(NAME, "slow", needs="upload")
 async def slow(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Partial", content="half", made_by="jobtest slow")
     for n in range(200):
@@ -69,13 +69,13 @@ async def slow(job: addon.Job, inputs):
         await asyncio.sleep(0.05)
 
 
-@jobs.job(NAME, "too_long", needs=addon.UPLOAD, time_limit=1)
+@jobs.job(NAME, "too_long", needs="upload", time_limit=1)
 async def too_long(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Partial", content="half", made_by="jobtest long")
     await asyncio.sleep(5)
 
 
-@jobs.job(NAME, "flaky", needs=addon.UPLOAD)
+@jobs.job(NAME, "flaky", needs="upload")
 async def flaky(job: addon.Job, inputs):
     await addon.results.save_draft(job, job.workspace_id, title="Result", content="once", made_by="jobtest flaky")
     calls["flaky"] = calls.get("flaky", 0) + 1
@@ -83,12 +83,12 @@ async def flaky(job: addon.Job, inputs):
         raise HTTPException(status_code=503, detail="The AI model did not answer.")
 
 
-@jobs.job(NAME, "refused", needs=addon.UPLOAD)
+@jobs.job(NAME, "refused", needs="upload")
 async def refused(job: addon.Job, inputs):
     await addon.documents.pages(job, inputs["file_id"])
 
 
-@jobs.job(NAME, "reader", needs=addon.READ)
+@jobs.job(NAME, "reader", needs="read")
 async def reader(job: addon.Job, inputs):
     await addon.documents.pages(job, inputs["file_id"])
     await calls["reader_hook"]()  # the test removes the person here
@@ -259,35 +259,6 @@ async def test_an_uninstalled_tool_fails_plainly(store, tenant):
         payload={"addon": "gone", "job": "nope", "inputs": {}}, user_id=tenant.owner, workspace_id=ws)
     assert await jobs.run_job(store, run_id) == "failed"
     assert (await _run_row(store, run_id))["result"]["error"] == "That tool is not installed on this server any more."
-
-
-# --- Events -------------------------------------------------------------------
-
-async def test_events_act_as_the_person_and_never_break_the_action(store, tenant, client):
-    seen = []
-
-    @addon.on_document_ready(NAME)
-    async def ready(ctx, document):
-        seen.append(("ready", ctx.user_id, document["name"]))
-
-    @addon.on_document_deleted(NAME)
-    async def deleted(ctx, document):
-        seen.append(("deleted", ctx.user_id, document["name"]))
-
-    @addon.on_document_deleted(NAME)
-    async def broken(ctx, document):
-        raise RuntimeError("a buggy add-on")
-
-    try:
-        ws = await tenant.workspace("Events")
-        file_id = await _document(store, tenant.owner, ws, "e.md", "x")
-        await jobs.document_ready(store, user_id=tenant.owner, file_id=file_id)
-        res = await client.as_(tenant.owner).delete(f"/api/v1/files/{file_id}")
-        assert res.status_code == 204
-        assert seen == [("ready", tenant.owner, "e.md"), ("deleted", tenant.owner, "e.md")]
-    finally:
-        jobs._ready_handlers.clear()
-        jobs._deleted_handlers.clear()
 
 
 async def test_the_job_routes_answer_through_the_toolbox(store, tenant, client):

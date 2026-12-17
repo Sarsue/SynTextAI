@@ -515,11 +515,6 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
                     "processed" if result.get("success", False) else "failed",
                 )
                 await update_file_status(int(file_id), final_status)
-                if final_status == "processed":
-                    try:
-                        await addon_jobs.document_ready(store, user_id=int(user_id), file_id=int(file_id))
-                    except Exception:
-                        logger.exception(f"Add-on document-ready handlers failed for file {file_id}")
 
                 await update_agent_run(
                     run_id,

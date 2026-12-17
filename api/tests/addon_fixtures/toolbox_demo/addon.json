@@ -1,6 +1,6 @@
 {
   "name": "toolbox_demo",
   "version": "1.0.0",
-  "contract": 1,
+  "contract": 2,
   "description": "Summarises a document into a draft. Proves an add-on needs only the toolbox."
 }

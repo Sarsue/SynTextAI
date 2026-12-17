@@ -16,7 +16,7 @@ NAME = "settingtest"
 seen = {}
 
 
-@addon.tool(NAME, "clean", title="Clean a list", needs=addon.READ, produces="nothing",
+@addon.tool(NAME, "clean", title="Clean a list", needs="read", produces="nothing",
             form={"type": "object", "properties": {
                 "sheet": {"type": "integer", "format": "document", "title": "Spreadsheet"},
                 "purpose": {"type": "string", "title": "What it is for"},

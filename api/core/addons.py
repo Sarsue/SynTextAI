@@ -13,7 +13,7 @@ An add-on package provides:
     addon.json, its label, read before any of its code runs:
         {"name": "supporters",      the folder's own name
          "version": "1.0.0",        the add-on's version
-         "contract": 1,             the add-on contract it was built for
+         "contract": 2,             the add-on contract it was built for
          "description": "...",      one plain line
          "requires": ["ffmpeg"]}    optional: software the server must have
         No label, a bad label, or a contract this Syntext does not support:
@@ -50,8 +50,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_DIR = "/app/addons"
 
 # The add-on contract versions this Syntext supports. Version 1: trusted
-# add-ons, approved 2026-12-11.
-CONTRACT_VERSIONS = (1,)
+# add-ons, approved 2026-12-11. Version 2, 2026-12-17: version 1 made smaller
+# (api/addon/__init__.py). Version 1 still loads, because what was taken out
+# had no user and syntextai.com's supporters add-on is labelled 1.
+CONTRACT_VERSIONS = (1, 2)
 
 _VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 
@@ -140,10 +142,10 @@ def load(app: Any) -> List[str]:
 
 
 def load_for_worker() -> List[str]:
-    """Import every add-on for the worker, so its jobs and event handlers exist.
+    """Import every add-on for the worker, so its tools exist there.
 
     The worker serves no web pages, so register(app) is not called; importing
-    is what declares jobs (@addon.job) and handlers. Same label check, same
+    is what declares tools (@addon.tool). Same label check, same
     rule that a broken add-on is skipped and never stops the worker.
     """
     loaded = []

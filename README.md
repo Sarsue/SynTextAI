@@ -7,14 +7,19 @@ came from. Syntext is free, open source software (Apache-2.0) that a company run
 on its own infrastructure with the AI model it chooses.
 
 The application, accounts, document database, uploaded files and chat history run
-on your infrastructure. If you use an outside AI provider, each question and the
-passages needed to answer it are sent to that provider; run the models yourself
-and nothing leaves. There is no sign-up with us, no per-seat price, and nothing is
+on your infrastructure. If you use an outside AI provider, the text of each
+document is sent to it once to be indexed, and each question with the passages
+that answer it; run the models yourself and nothing leaves. There is no sign-up with us, no per-seat price, and nothing is
 sent to us.
 
 ## Get started
 
 Install once. Use it on every device.
+
+Your server keeps the documents, but the AI does not have to run there. With an
+outside AI provider, your documents' text and your questions go to that
+provider. With your own models, nothing leaves. See
+[Two ways to run it](#two-ways-to-run-it).
 
 1. **Download.** Install Syntext on one computer or server: download it from
    [syntextai.com](https://syntextai.com) for Mac, Windows or Linux. For a team,

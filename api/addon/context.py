@@ -25,6 +25,19 @@ UPLOAD = Capability.UPLOAD_DOCUMENT
 DELETE = Capability.DELETE_DOCUMENT
 EDIT_WORKSPACE = Capability.EDIT_WORKSPACE
 
+# What an add-on says a person needs, in words (contract 2). The words, not
+# Syntext's internal capability names, are the contract: those may be renamed.
+NEEDS = {"read": READ, "upload": UPLOAD, "delete": DELETE, "edit": EDIT_WORKSPACE}
+
+
+def need(value: Any) -> Capability:
+    """A `needs` word as the capability it stands for."""
+    if isinstance(value, Capability) and value in NEEDS.values():
+        return value
+    if value in NEEDS:
+        return NEEDS[value]
+    raise ValueError(f"needs={value!r}: use one of {', '.join(map(repr, NEEDS))}")
+
 DEVICE_HEADER = "x-syntext-device"
 DEVICE_KINDS = ("phone", "tablet", "desktop")
 
@@ -98,14 +111,15 @@ class Context:
     device: Device
     store: Any = field(repr=False, compare=False)
 
-    async def can(self, capability: Capability, workspace_id: int) -> bool:
-        """Whether this person may do `capability` in the workspace, right now."""
+    async def can(self, needs: Any, workspace_id: int) -> bool:
+        """Whether this person may do `needs` ("read", "upload", "delete",
+        "edit") in the workspace, right now."""
         role = await self.store.workspace_repo.get_user_role_in_workspace(int(workspace_id), self.user_id)
-        return can(role, capability)
+        return can(role, need(needs))
 
-    async def require(self, capability: Capability, workspace_id: int) -> None:
+    async def require(self, needs: Any, workspace_id: int) -> None:
         """Refuse (403, in Syntext's own words) unless this person may, right now."""
-        await assert_workspace_capability(self.store, self.user_id, int(workspace_id), capability)
+        await assert_workspace_capability(self.store, self.user_id, int(workspace_id), need(needs))
 
     async def is_install_admin(self) -> bool:
         """Whether this person runs the install: an owner or admin of its company."""
@@ -132,18 +146,18 @@ async def _context(
 signed_in = Depends(_context)
 
 
-def router(name: str, *, public: bool = False) -> APIRouter:
-    """An APIRouter for the add-on's own addresses, under /addons/<name>/api.
+def router(name: str) -> APIRouter:
+    """An APIRouter for the add-on's own addresses, under /addons/<name>/api,
+    locked to signed-in people.
 
-    Locked to signed-in people unless public=True. A public route must limit
-    how often it can be called and must never read a workspace.
+    Contract 1 had public=True, which opened every route on the router and
+    asked the add-on to limit callers itself. Nothing used it, and an open
+    door on a self-hosted server is not a default to offer: taken out in
+    contract 2, 2026-12-17. An add-on that truly needs a public address
+    writes its own FastAPI route and owns what that means.
     """
     check_name(name)
-    return APIRouter(
-        prefix=f"/addons/{name}/api",
-        dependencies=[] if public else [signed_in],
-        tags=[f"add-on: {name}"],
-    )
+    return APIRouter(prefix=f"/addons/{name}/api", dependencies=[signed_in], tags=[f"add-on: {name}"])
 
 
 def static(app: Any, name: str, folder: str) -> None:

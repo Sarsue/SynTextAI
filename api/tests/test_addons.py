@@ -56,7 +56,7 @@ def test_an_addon_without_a_good_label_is_refused_before_its_code_runs(tmp_path,
         "no_label": None,
         "bad_json": "{not json",
         "wrong_name": {"name": "other", "version": "1.0.0", "contract": 1, "description": "x"},
-        "future_contract": {"name": "future_contract", "version": "1.0.0", "contract": 2, "description": "x"},
+        "future_contract": {"name": "future_contract", "version": "1.0.0", "contract": 3, "description": "x"},
         "bad_version": {"name": "bad_version", "version": "one", "contract": 1, "description": "x"},
         "no_description": {"name": "no_description", "version": "1.0.0", "contract": 1},
     }
@@ -68,7 +68,7 @@ def test_an_addon_without_a_good_label_is_refused_before_its_code_runs(tmp_path,
         assert addons.load(FastAPI()) == []
         for name in cases:
             assert not (tmp_path / name / "ran").exists(), name
-        assert "built for add-on contract 2; this Syntext supports 1" in caplog.text
+        assert "built for add-on contract 3; this Syntext supports 1, 2" in caplog.text
         assert "it has no addon.json" in caplog.text
     finally:
         _clean(tmp_path, *cases)

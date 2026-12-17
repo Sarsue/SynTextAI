@@ -323,7 +323,7 @@ shows, with no second copy of any text:
 | --- | --- | --- |
 | `/docs/<language>` | Install and use | sections of `README.md` |
 | `/docs/<language>/run` | Run it | sections of `README.md` |
-| `/docs/<language>/build` | Build on it | `docs/DEVELOPERS.md` |
+| `/docs/<language>/build` | Build on it | `docs/DEVELOPERS.md`, English in every language |
 
 Every install shows them for its own version, with no internet. Each is a whole
 page the server writes (`api/guide.py`, `api/routes/guide.py`, style in
@@ -352,6 +352,10 @@ to the browser's language and the page that has the section.
   one page to them. Now each language has its own address, names the other ten
   (`hreflang`), and is in `/sitemap.xml`. Every install's copy names
   syntextai.com as the original. Being listed is up to the search engine.
+- **The developer guide is not translated** (2026-12-17). People writing
+  Python for Syntext read English, and ten translations of 600 lines on every
+  edit cost more than they gave. Its address in each language stays, says so in
+  that language, and names the English page as the original.
 - **Translations** are in `docs/translations/<lang>.json`, keyed by the
   English text, one entry per paragraph, list item or table cell. An edited
   paragraph shows in English until it is translated; the rest stays.
@@ -969,10 +973,9 @@ a dead worker, a stop and a timeout all leave one copy or none. Retry only on
 502/503/504 or a connection error; refusals (4xx), bugs and timeouts fail at
 once with a plain message. Five waiting or running jobs per person.
 `GET /api/v1/addon-jobs/{id}` and `POST .../stop` go through the toolbox (404
-outside the workspace; stop by the starter or someone with DELETE). Events:
-`on_document_ready` (worker, after an ingest reaches processed) and
-`on_document_deleted` (app, after the delete), as the person who did it, 30
-seconds each, failures logged and never fatal. `test_addon_jobs.py` covers each
+outside the workspace; stop by the starter or someone with DELETE). Events
+(`on_document_ready`, `on_document_deleted`) were here until contract 2 took
+them out. `test_addon_jobs.py` covers each
 promise, including the worker's lane check. Run for real on a throwaway worker
 and database: the worker loaded the add-on, live progress steps 1 to 5, the draft
 saved, a second job stopped at step 3.
@@ -1226,6 +1229,36 @@ known add-on used either, so the number stays 1.
 Left as it is: add-on tools run one at a time (`ADDON_CONCURRENCY`), so one behind a
 12-second run took 11 seconds. Raising it needs a memory measurement, because they
 share the worker with document reading.
+
+**Contract 2: smaller, then frozen** (2026-12-17). Asked "can our plug-in design
+and documentation be simpler?", and an outside review agreed on what to cut. Each
+part was taken out only if no known add-on (the starter, the built-in tools,
+syntextai.com's supporters add-on) used it:
+
+- **Permissions are words:** `needs="read"`, `"upload"`, `"delete"`, `"edit"`
+  (`addon.context.need`). The constants `addon.READ` and friends still work inside
+  Syntext but are no longer exported.
+- **Document events** (`on_document_ready`, `on_document_deleted`) are gone, with
+  the worker and delete-route calls. Nothing used them, and each was a second way
+  to start work beside a tool.
+- **Add-on tables** (`addon.database`) are gone. Settings cover what add-ons
+  store today; tables come back when one needs them, with migrations thought
+  through.
+- **`router(public=True)`** is gone. It opened every route on the router to
+  anyone. A public address should be one route, named and reviewed, not a flag.
+- **Kept:** settings, pages, `HOME_ASSETS` (the supporters add-on's homepage
+  section), and the internal job engine, which every tool runs on. There is still
+  no public "job" to declare; a tool is the one thing.
+
+`CONTRACT = 2`, and `CONTRACT_VERSIONS = (1, 2)`, because the supporters add-on is
+labelled 1 and loads unchanged (checked against the changed code). Agreed with
+the review: add-on features are frozen after this. Contract 2 stays small,
+documented and tested.
+
+The developer guide was rewritten at the same time, English only, in five parts:
+getting started, tools, pages, the toolbox, testing and sharing. It now says what
+a run does when it starts, reports progress, is stopped, fails, or meets a
+restarted worker. It went from 613 lines to 373.
 
 **The guide's opening, shorter** (2026-12-13). One block to copy, with nothing to
 edit: the starter keeps its own name until it works. Renaming comes after. The

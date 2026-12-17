@@ -28,7 +28,7 @@ def declared(tmp_path, monkeypatch):
     (tmp_path / "edit.html").write_text("<p>edit</p>")
     (tmp_path / "other.html").write_text("<p>not declared</p>")
     addon.page(NAME, "read", title="Read", file="read.html", translations={"fr": {"title": "Lire"}})
-    addon.page(NAME, "edit", title="Edit", file="edit.html", needs=addon.UPLOAD, devices=("desktop",))
+    addon.page(NAME, "edit", title="Edit", file="edit.html", needs="upload", devices=("desktop",))
     return tmp_path
 
 

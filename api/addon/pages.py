@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
-from api.addon.context import DEVICE_KINDS, READ, Context, check_name
+from api.addon.context import DEVICE_KINDS, READ, Context, check_name, need
 from api.core.permissions import Capability
 
 logger = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ class PageSpec:
 _pages: Dict[str, PageSpec] = {}
 
 
-def page(addon: str, name: str, *, title: str, file: str, needs: Capability = READ,
+def page(addon: str, name: str, *, title: str, file: str, needs: str = "read",
          devices: Sequence[str] = DEVICE_KINDS, translations: Optional[Dict[str, Any]] = None) -> None:
     """List one of the add-on's own pages beside the tools, shown inside the app."""
     from api.addon import tools
@@ -66,7 +66,7 @@ def page(addon: str, name: str, *, title: str, file: str, needs: Capability = RE
     key = f"{addon}.{name}"
     if key in tools.declared():
         raise ValueError(f"{where}: a tool already has this name")
-    _pages[key] = PageSpec(addon, name, title, file, needs, tuple(devices), translations or {})
+    _pages[key] = PageSpec(addon, name, title, file, need(needs), tuple(devices), translations or {})
 
 
 def declared() -> List[str]:

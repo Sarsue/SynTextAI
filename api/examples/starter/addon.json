@@ -1,6 +1,6 @@
 {
   "name": "starter",
   "version": "1.0.0",
-  "contract": 1,
+  "contract": 2,
   "description": "Finds every mention of a name or phrase. Copy this folder to start your own plug-in."
 }

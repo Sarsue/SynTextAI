@@ -14,7 +14,7 @@ form from the tool's JSON Schema, so a simple tool needs no screens of its own.
                           "country": {"type": "string", "title": "Country",
                                       "enum": ["Canada", "United States"]}},
                       "required": ["sheet"]},
-                needs=addon.UPLOAD, produces="file")
+                needs="upload", produces="file")
     async def sort(job: addon.Job, inputs: dict):
         ...
 
@@ -61,7 +61,7 @@ from jsonschema.exceptions import SchemaError
 from sqlalchemy import text
 
 from api.addon import jobs
-from api.addon.context import DEVICE_KINDS, EDIT_WORKSPACE, READ, UPLOAD, Context, check_name, not_found
+from api.addon.context import DEVICE_KINDS, EDIT_WORKSPACE, READ, UPLOAD, Context, check_name, need, not_found
 from api.core.permissions import Capability
 
 PRODUCES = ("text", "draft", "file", "nothing")
@@ -153,7 +153,7 @@ def _check_form(where: str, form: Dict[str, Any], documents: bool = True) -> Dic
 
 
 def tool(addon: str, name: str, *, title: str, description: str = "", form: Optional[Dict[str, Any]] = None,
-         needs: Capability = UPLOAD, produces: str = "draft", devices: Sequence[str] = DEVICE_KINDS,
+         needs: str = "upload", produces: str = "draft", devices: Sequence[str] = DEVICE_KINDS,
          time_limit: int = jobs.DEFAULT_TIME_LIMIT, translations: Optional[Dict[str, Any]] = None,
          listed: bool = True, settings: Optional[Dict[str, Any]] = None, uses_model: bool = True):
     """Declare a tool for the Tools menu. The function is its job: (job, inputs).
@@ -177,6 +177,7 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
         raise ValueError(f"{where}: devices must be from {DEVICE_KINDS}")
     checked = _check_form(where, copy.deepcopy(form or {"type": "object", "properties": {}}))
     checked_settings = _check_form(f"{where} settings", copy.deepcopy(settings), documents=False) if settings else None
+    needs = need(needs)
     declare_job = jobs.job(addon, name, needs=needs, time_limit=time_limit, uses_model=uses_model)
 
     def register(func):

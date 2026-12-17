@@ -46,7 +46,7 @@ FORM = {
 
 @addon.tool("syntext", "write", title="Write a document",
             description="Writes a document from this workspace's documents, as a draft to check.",
-            form=FORM, needs=addon.UPLOAD, produces="draft", listed=False)
+            form=FORM, needs="upload", produces="draft", listed=False)
 async def write(job: addon.Job, inputs: Dict) -> None:
     request = inputs["request"].strip()
     await job.progress(1, 3, "Finding what your documents say")

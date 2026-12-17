@@ -691,7 +691,7 @@ async def tidy_table(ask: Callable[..., Awaitable[str]], progress: Callable[...,
 
 @addon.tool("syntext", "tidy", title="Tidy a spreadsheet",
             description="Keeps the columns that matter for what you need and applies your own rules to the rows.",
-            form=FORM, needs=addon.UPLOAD, produces="file", devices=("desktop", "tablet"),
+            form=FORM, needs="upload", produces="file", devices=("desktop", "tablet"),
             time_limit=1800, translations=TRANSLATIONS, settings=SETTINGS)
 async def tidy(job: addon.Job, inputs: Dict) -> None:
     purpose = inputs["purpose"].strip()
