@@ -1435,6 +1435,20 @@ above their floors. It now watches the module folders too.
   writing from whole pages (HVAC 18.3 to 15.7, 1.55x the cost and time).
 - No "which manual do you mean?" step (2026-10-15): untuned, it asked on 3 of 6
   real conflicts and wrongly on 5 of 18 plain ones. Q11/Q18 accept either brand.
+- No GraphRAG for now (Osas, 2026-12-17). Search with meaning, words and the
+  reranker stays the foundation. A graph is worth building only as an optional
+  way to find evidence for questions that need links across documents ("which
+  projects had the same supplier, and what went wrong?") or a view of the whole
+  collection ("recurring risks"). It must never be a source of truth: every
+  answer still cites original passages and pages. It is not a route to
+  multilingual answers; multilingual embeddings already do that. Before any
+  graph code: 100 to 200 questions on realistic company documents, labelled
+  single-document, cross-document, multi-hop, whole-collection, cross-language
+  and not-in-the-documents, measured for correct answers, evidence found,
+  citations, correct refusals, indexing cost and wait. Build it only if
+  graph-assisted search wins there. Order of work: multilingual search,
+  citations, reading tables and spreadsheets, cross-document search, then a
+  graph if it earns it.
 
 ## Known risks
 
