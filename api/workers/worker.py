@@ -945,9 +945,14 @@ async def worker_loop() -> None:
             # slot, or new work was announced. At capacity the announcement is
             # not interesting yet, but waking on it is harmless, because the
             # next fetch simply claims nothing.
+            # A stop request wakes it too. Without it an idle worker slept out
+            # the rest of POLL_INTERVAL (up to 30 s) after SIGTERM, past
+            # Docker's 10 s grace, and was killed instead of stopping cleanly
+            # (seen 2026-12-17: 25 s to stop with -t 30, exit 137 with -t 10).
             waiters = set(running_tasks)
             announcement = asyncio.create_task(work_available.wait())
-            waiters.add(announcement)
+            stopping = asyncio.create_task(shutdown_event.wait())
+            waiters.update((announcement, stopping))
             try:
                 await asyncio.wait(
                     waiters,
@@ -955,10 +960,11 @@ async def worker_loop() -> None:
                     return_when=asyncio.FIRST_COMPLETED,
                 )
             finally:
-                # Nothing else awaits this task, so an uncancelled one left
+                # Nothing else awaits these tasks, so an uncancelled one left
                 # behind on every iteration is a slow leak.
-                if not announcement.done():
-                    announcement.cancel()
+                for waiter in (announcement, stopping):
+                    if not waiter.done():
+                        waiter.cancel()
 
         except Exception as e:
             logger.exception(f"Error in worker loop: {str(e)}")
@@ -987,9 +993,15 @@ async def main():
         f"max in-flight={MAX_INFLIGHT})"
     )
     
-    # Register signal handlers
-    signal.signal(signal.SIGINT, handle_shutdown)
-    signal.signal(signal.SIGTERM, handle_shutdown)
+    # Register signal handlers with the event loop, not signal.signal: a plain
+    # handler runs only when the loop next wakes, and an idle worker's loop can
+    # sleep past Docker's 10 s grace, so `docker stop` killed it (2026-12-17).
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, handle_shutdown, sig, None)
+        except (NotImplementedError, RuntimeError):     # not on Unix's main thread
+            signal.signal(sig, handle_shutdown)
     
     # Preload models to avoid OOM crashes during first file processing
     logger.info("Preloading models...")
