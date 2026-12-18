@@ -121,6 +121,29 @@ async def test_a_file_is_read_then_deleted(on, store, redis):
     assert (await on.get("/api/v1/demo/results/guess")).status_code == 404
 
 
+async def test_the_model_sums_up_what_was_read_and_its_text_is_not_kept(on, store, redis, monkeypatch):
+    from api.services import llm_service
+    asked = []
+
+    async def chat(prompt, **kw):
+        asked.append(prompt)
+        return "  A short summary.  " if len(asked) == 1 else ""
+    monkeypatch.setattr(llm_service, "gradient_chat", chat)
+    read = {"result": {**DONE["result"], "source": "Every word that was read."}}
+    for want in ("A short summary.", None):          # the second time the model gives nothing
+        job_id = (await _send(on, name="notes.md")).json()["id"]
+        await demo.handle(store, FakeReader(read), job_id, lambda: False)
+        found = (await on.get(f"/api/v1/demo/results/{job_id}")).json()["result"]
+        assert found["text"] == want and found["passages"] and "source" not in found
+    assert "Every word that was read." in asked[0]
+    job = {"id": demo.new_id(), "kind": "page", "name": "x", "url": "https://example.com/a", "slots": []}
+    asked.clear()
+    await demo.expect(job)
+    await demo.handle(store, FakeReader({"result": {**read["result"], "url": job["url"]}}), job["id"], lambda: False)
+    listed = (await demo.recent(store))[0]
+    assert listed["text"] == "A short summary." and "source" not in listed
+
+
 async def test_the_limits_hold_across_visitors_and_for_one(on, redis):
     assert (await _send(on, "a.csv", b"a,b\n1,2", "8.8.8.8")).status_code == 202
     other = await _send(on, "b.csv", b"a,b\n1,2", "1.1.1.1")

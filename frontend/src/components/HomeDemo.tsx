@@ -14,7 +14,7 @@ import TextResult, { TextAnswer } from './TextResult';
 import './ToolsPanel.css';
 import './HomeDemo.css';
 
-interface DemoLink { id: string; kind: string; url: string; title: string; passages: TextAnswer['passages']; note?: TextAnswer['note'] }
+interface DemoLink { id: string; kind: string; url: string; title: string; text?: string; passages: TextAnswer['passages']; note?: TextAnswer['note'] }
 interface Demo { on: boolean; extensions: string[]; max_mb: Record<string, number>; youtube: boolean; links: DemoLink[] }
 interface Result { status: 'waiting' | 'reading' | 'done' | 'failed'; name: string; result?: TextAnswer; error?: string }
 
@@ -126,7 +126,7 @@ const HomeDemo: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 onFiles={([file]) => addFile(file)}
                 onLink={url => start(url, () => apiFetch('/api/v1/demo/link', { method: 'POST', body: JSON.stringify({ url }) }))} />
             <p className="tools-note home-demo-note">
-                {t('See what Syntext reads. Your file is deleted as soon as it is read. No account, and no AI model.')}
+                {t('See what Syntext reads and how it sums it up. Your file is deleted as soon as it is read. No account needed.')}
             </p>
 
             <div aria-live="polite">
@@ -154,7 +154,7 @@ const HomeDemo: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                     {demo.links.map(link => (
                         <details key={link.id}>
                             <summary>{link.title}</summary>
-                            <TextResult answer={{ passages: link.passages, note: link.note }} />
+                            <TextResult answer={{ text: link.text, passages: link.passages, note: link.note }} />
                             <a href={link.url} target="_blank" rel="nofollow noopener noreferrer ugc">{t('Open the original')}</a>
                         </details>
                     ))}

@@ -1539,7 +1539,12 @@ service manuals, where it picks narrow sentences. Tried and removed: keywords
 (form labels and part numbers won every time).
 
 *The homepage demo* (`api/demo.py`, Settings > Homepage demo, OFF by default).
-A visitor adds one file or link and sees the same summary. Limits are per five
+A visitor adds one file or link and sees the same key sentences, and since
+2026-12-18 a short summary above them written by the install's chat model (Osas:
+picked sentences alone were not a good summary). The reader hands the text it read
+to the worker, which asks the model, so the reader still holds no keys. The model is
+told the language by name: told "the text's language", it summed up an English page
+in German. No summary from the model, and the key sentences show alone. Limits are per five
 minutes across everyone (3 documents, 5 pages, 1 spreadsheet, 1 recording, 1
 video) and 3 per visitor. Files are deleted once read; only public links are
 listed, the last 10, and an admin can remove one. The reader is a separate

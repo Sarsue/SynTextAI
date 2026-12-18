@@ -3,7 +3,14 @@
 Step 7 part 2 (Osas, 2026-12-12): "they can just get summaries and see how good
 our ingestion is, that is the real sales for the product". It is the same
 reading customers get (Docling, the spreadsheet reader, the speech service, the
-link reader) and the same Summarize. No AI model is asked, no account is made.
+link reader) and the same Summarize, with no account made.
+
+THE SUMMARY (Osas, 2026-12-18: picked sentences "isn't a good summary"). The
+reader picks the key sentences with their pages, as before, and hands back the
+text it read. The worker, which has the model keys, asks the install's chat
+model for a short summary of that text, in the language detected in it, shown above the
+key sentences. If the model gives nothing, the key sentences are shown alone.
+The slots below cap how many summaries strangers can cost per five minutes.
 
 OFF BY DEFAULT. A company's own install must never take files from strangers,
 so an admin turns it on in Settings > Homepage demo.
@@ -51,8 +58,8 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "on": {"type": "boolean", "title": "Let visitors try Syntext on the homepage",
-               "description": "Anyone can add a file or a link and see its summary. Their files are deleted once "
-                              "read. It uses no AI model."},
+               "description": "Anyone can add a file or a link and see its summary, written by your AI "
+                              "model. Their files are deleted once read."},
         "show_links": {"type": "boolean", "title": "Show the last 10 public links visitors added",
                        "description": "Only YouTube and web page links, never files."},
     },
@@ -80,6 +87,9 @@ RESULT_TTL_S = 3600
 READ_TIMEOUT_S = int(os.getenv("DEMO_READ_TIMEOUT_S", "420"))
 READER_IDLE_S = 600
 MAX_INTERRUPTIONS = 3
+# The text the model summarizes: about 15 pages, a few tenths of a cent.
+SUMMARY_SOURCE_CHARS = 40_000
+SUMMARY_MAX_TOKENS = 600
 PREFIX = "demo/"
 
 BUSY = "Syntext is busy right now. Try again in a few minutes."
@@ -152,12 +162,42 @@ def public_link(kind: str, url: str) -> bool:
     return not (parsed.query or parsed.fragment or parsed.username or parsed.password)
 
 
+SUMMARY_PROMPT = """Summarize the text below for someone deciding whether to read it.
+
+Write 3 to 5 plain sentences, in {language}. Say what it is
+and its main points. Use only what the text says: no outside facts, no opinions, no
+preamble like "This text". No headings or lists.
+
+TEXT
+{text}
+"""
+
+
+async def summary(source: str) -> Optional[str]:
+    """A short summary written by the install's chat model, or None."""
+    from api.language.languages import detect_language, language_name
+    from api.services import llm_service
+
+    # Named, not "the text's language": told that, the model wrote an English
+    # page's summary in German (2026-12-18).
+    language = language_name(detect_language(source[:5000])) or "the language the text is written in"
+    try:
+        reply = await llm_service.gradient_chat(SUMMARY_PROMPT.format(language=language,
+                                                                      text=source[:SUMMARY_SOURCE_CHARS]),
+                                                max_tokens=SUMMARY_MAX_TOKENS, reasoning_effort="low")
+    except Exception as exc:
+        logger.warning("Homepage demo: no summary: %s: %s", type(exc).__name__, exc)
+        return None
+    return (reply or "").strip() or None
+
+
 async def _remember_link(store: Any, kind: str, result: Dict[str, Any]) -> None:
     url = result.get("url")
     if not url or not public_link(kind, url) or not (await settings(store))["show_links"]:
         return
     entry = {"id": hashlib.sha256(url.encode()).hexdigest()[:16], "kind": kind, "url": url, "at": int(time.time()),
-             "title": result["title"], "passages": result["passages"], "note": result.get("note")}
+             "title": result["title"], "text": result.get("text"), "passages": result["passages"],
+             "note": result.get("note")}
     await _change_recent(store, lambda links: ([entry] + [l for l in links if l["url"] != url])[:RECENT])
 
 
@@ -341,9 +381,13 @@ async def handle(store: Any, reader: Reader, job_id: str, busy: Callable[[], boo
             await client.delete(*client_slots)
         await _save(client, {**job, "status": "failed", "error": answer["error"], "slots": []})
         return
-    await _save(client, {**job, "status": "done", "result": answer["result"]})
+    result = {k: v for k, v in answer["result"].items() if k != "source"}
+    source = answer["result"].get("source")
+    if source:
+        result["text"] = await summary(source)
+    await _save(client, {**job, "status": "done", "result": result})
     if job.get("url"):
-        await _remember_link(store, job["kind"], answer["result"])
+        await _remember_link(store, job["kind"], result)
 
 
 async def sweep() -> int:
@@ -452,7 +496,7 @@ def _read_speech(path: str) -> tuple:
 
 
 def read_item(item: Dict[str, Any]) -> Dict[str, Any]:
-    """{"title", "url", "passages": [{"text", "place"}], "tables", "note"}."""
+    """{"title", "url", "passages": [{"text", "place"}], "tables", "note", "source"}. source is the text read, for summary()."""
     from api.builtin.summarize import overview, summarize
     from api.core.storage_backends import get_backend
     from api.ingestion import place_label
@@ -513,6 +557,7 @@ def read_item(item: Dict[str, Any]) -> Dict[str, Any]:
     if not found:
         raise Refused("There are too few full sentences in that to summarize.")
     return {"title": title, "url": url, "tables": [], "note": note,
+            "source": "\n\n".join(p["text"] for p in pages if p.get("text"))[:SUMMARY_SOURCE_CHARS],
             "passages": [{"text": s["text"], "place": place_label(placed, s["page"]) if placed else None}
                          for s in found]}
 

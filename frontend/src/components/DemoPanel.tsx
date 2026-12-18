@@ -18,7 +18,7 @@ interface Loaded {
 // The settings' words come from the server (api/demo.py SCHEMA).
 export const SERVER_WORDS = [
     N_('Let visitors try Syntext on the homepage'),
-    N_('Anyone can add a file or a link and see its summary. Their files are deleted once read. It uses no AI model.'),
+    N_('Anyone can add a file or a link and see its summary, written by your AI model. Their files are deleted once read.'),
     N_('Show the last 10 public links visitors added'),
     N_('Only YouTube and web page links, never files.'),
 ];
