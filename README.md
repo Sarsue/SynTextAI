@@ -180,7 +180,7 @@ why: decisions, measurements, and what was tried and dropped.
 
 ## How well it answers
 
-Measured on 14 December 2026 with the default models, through the app, the way you
+Measured on 14 and 18 December 2026 with the default models, through the app, the way you
 would use it. Every number comes from a script in `api/evals/`, so you can check
 them or run them on your own documents.
 
@@ -209,17 +209,17 @@ read the PDFs itself.
 ### Answering
 
 An answer counts only when it cites the page that holds the answer. The first three
-sets are ours. Each was run three times, because a model does not answer the same
-way twice.
+sets are ours. A model does not answer the same way twice, so one run moves by about
+3 either way.
 
-| Questions about | Right page cited | Three runs |
+| Questions about | Right page cited | Runs |
 | --- | --- | --- |
-| HVAC service manuals | 15.3 of 20 | 16, 15, 15 |
-| Small-business guides (IRS, OSHA, ADA, SBA) | 16.0 of 27 | 16, 17, 15 |
-| Official documents, questions in 11 languages | 42.7 of 51 | 41, 43, 44 |
+| HVAC service manuals | 16 of 20 | one, 18 December |
+| Small-business guides (IRS, OSHA, ADA, SBA) | 18 of 27 | one, 18 December |
+| Official documents, questions in 11 languages | 42.7 of 51 | three, 14 December: 41, 43, 44 |
 
-The small-business set also asks four things its documents do not cover. They
-were declined 11 times out of 12.
+The small-business set also asks four things its documents do not cover. All four
+were declined.
 
 On ViDoRe we asked 100 of the English questions and had another model compare each
 answer with the reference answer. 57 were right and 63 cited a right page. Questions
