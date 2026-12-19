@@ -651,6 +651,7 @@
   "Only YouTube and web page links, never files.": "YouTube와 웹페이지 링크만 표시되며 파일은 표시되지 않습니다.",
   "Could not load the settings.": "설정을 불러올 수 없습니다.",
   "The demo needs Redis, which is not running.": "데모에는 Redis가 필요하지만 실행 중이 아닙니다.",
+  "Key sentences": "핵심 문장",
   "Links people tried": "다른 사람들이 시도한 링크",
   "Remove {name}": "{name} 제거",
   "Homepage demo": "홈페이지 데모",

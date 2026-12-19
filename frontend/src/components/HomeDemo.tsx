@@ -142,7 +142,7 @@ const HomeDemo: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 {result?.status === 'done' && result.result && (
                     <div className="home-demo-result">
                         <h3>{result.result.title}</h3>
-                        <TextResult answer={result.result} />
+                        <TextResult answer={result.result} passagesTitle={t('Key sentences')} />
                         <p className="home-demo-next">{t('In your own Syntext you can ask it questions, in any language.')}</p>
                     </div>
                 )}
@@ -154,7 +154,7 @@ const HomeDemo: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                     {demo.links.map(link => (
                         <details key={link.id}>
                             <summary>{link.title}</summary>
-                            <TextResult answer={{ text: link.text, passages: link.passages, note: link.note }} />
+                            <TextResult answer={{ text: link.text, passages: link.passages, note: link.note }} passagesTitle={t('Key sentences')} />
                             <a href={link.url} target="_blank" rel="nofollow noopener noreferrer ugc">{t('Open the original')}</a>
                         </details>
                     ))}

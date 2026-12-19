@@ -166,15 +166,22 @@ SUMMARY_PROMPT = """Summarize the text below for someone deciding whether to rea
 
 Write 3 to 5 plain sentences, in {language}. Say what it is
 and its main points. Use only what the text says: no outside facts, no opinions, no
-preamble like "This text". No headings or lists.
+preamble like "This text". No headings or lists.{spoken}
 
 TEXT
 {text}
 """
 
 
-async def summary(source: str) -> Optional[str]:
-    """A short summary written by the install's chat model, or None."""
+# Speech recognition guesses how a name is spelled: the first video on our own
+# homepage had its speaker's name wrong (2026-12-19).
+SPOKEN = (" The text was\nheard from a recording, so people's names in it may be misspelled: never name a "
+          "person,\nsay \"the speaker\" or what they do instead.")
+
+
+async def summary(source: str, spoken: bool = False) -> Optional[str]:
+    """A short summary written by the install's chat model, or None. `spoken`
+    says the text was heard, not read."""
     from api.language.languages import detect_language, language_name
     from api.services import llm_service
 
@@ -182,7 +189,7 @@ async def summary(source: str) -> Optional[str]:
     # page's summary in German (2026-12-18).
     language = language_name(detect_language(source[:5000])) or "the language the text is written in"
     try:
-        reply = await llm_service.gradient_chat(SUMMARY_PROMPT.format(language=language,
+        reply = await llm_service.gradient_chat(SUMMARY_PROMPT.format(language=language, spoken=SPOKEN if spoken else "",
                                                                       text=source[:SUMMARY_SOURCE_CHARS]),
                                                 max_tokens=SUMMARY_MAX_TOKENS, reasoning_effort="low")
     except Exception as exc:
@@ -384,7 +391,7 @@ async def handle(store: Any, reader: Reader, job_id: str, busy: Callable[[], boo
     result = {k: v for k, v in answer["result"].items() if k != "source"}
     source = answer["result"].get("source")
     if source:
-        result["text"] = await summary(source)
+        result["text"] = await summary(source, spoken=job["kind"] in ("recording", "video"))
     await _save(client, {**job, "status": "done", "result": result})
     if job.get("url"):
         await _remember_link(store, job["kind"], result)

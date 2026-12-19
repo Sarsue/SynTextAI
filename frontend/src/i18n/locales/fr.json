@@ -711,6 +711,7 @@
   "Only YouTube and web page links, never files.": "Uniquement des liens YouTube et de pages web, jamais de fichiers.",
   "Could not load the settings.": "Impossible de charger les réglages.",
   "The demo needs Redis, which is not running.": "La démo a besoin de Redis, qui n’est pas lancé.",
+  "Key sentences": "Phrases clés",
   "Links people tried": "Liens essayés",
   "Remove {name}": "Retirer {name}",
   "Homepage demo": "Démo de la page d’accueil",

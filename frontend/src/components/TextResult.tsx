@@ -20,7 +20,8 @@ export interface TextAnswer {
     note?: { unit: 'pages' | 'minutes'; read: number; of: number } | null;
 }
 
-const TextResult: React.FC<{ answer: TextAnswer }> = ({ answer }) => {
+/** passagesTitle: a heading between the text and its passages, when there are both. */
+const TextResult: React.FC<{ answer: TextAnswer; passagesTitle?: string }> = ({ answer, passagesTitle }) => {
     const { t, tp } = useT();
 
     // The server says "page 3", "slide 4", "sheet 2" or "at 12:00" (api/ingestion place_label).
@@ -42,6 +43,7 @@ const TextResult: React.FC<{ answer: TextAnswer }> = ({ answer }) => {
     return (
         <div className="text-result">
             {answer.text && <div className="text-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{answer.text}</ReactMarkdown></div>}
+            {passagesTitle && answer.text && !!answer.passages?.length && <h4 className="text-passages-title">{passagesTitle}</h4>}
             {!!answer.passages?.length && (
                 <ul className="text-passages">
                     {answer.passages.map((p, i) => <li key={i}><p dir="auto">{p.text}</p>{where(p, p.file_id ? t('Open') : '')}</li>)}

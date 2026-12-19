@@ -711,6 +711,7 @@
   "Only YouTube and web page links, never files.": "Alleen links naar YouTube en webpagina’s, nooit bestanden.",
   "Could not load the settings.": "Instellingen konden niet worden geladen.",
   "The demo needs Redis, which is not running.": "De demo heeft Redis nodig, en dat draait niet.",
+  "Key sentences": "Belangrijkste zinnen",
   "Links people tried": "Links die anderen probeerden",
   "Remove {name}": "{name} verwijderen",
   "Homepage demo": "Demo op de startpagina",

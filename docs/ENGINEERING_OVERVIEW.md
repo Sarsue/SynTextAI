@@ -1544,7 +1544,9 @@ A visitor adds one file or link and sees the same key sentences, and since
 picked sentences alone were not a good summary). The reader hands the text it read
 to the worker, which asks the model, so the reader still holds no keys. The model is
 told the language by name: told "the text's language", it summed up an English page
-in German. No summary from the model, and the key sentences show alone. Limits are per five
+in German. For recordings and videos it is told never to name a person, because
+speech recognition guesses spellings (our first listed video got its speaker's name
+wrong). No summary from the model, and the key sentences show alone. Limits are per five
 minutes across everyone (3 documents, 5 pages, 1 spreadsheet, 1 recording, 1
 video) and 3 per visitor. Files are deleted once read; only public links are
 listed, the last 10, and an admin can remove one. The reader is a separate

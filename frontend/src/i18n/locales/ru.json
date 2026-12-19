@@ -751,6 +751,7 @@
   "Only YouTube and web page links, never files.": "Только ссылки на YouTube и веб-страницы, никогда файлы.",
   "Could not load the settings.": "Не удалось загрузить настройки.",
   "The demo needs Redis, which is not running.": "Для демо нужен Redis, но он не запущен.",
+  "Key sentences": "Ключевые предложения",
   "Links people tried": "Ссылки, которые пробовали другие",
   "Remove {name}": "Убрать {name}",
   "Homepage demo": "Демо на главной странице",

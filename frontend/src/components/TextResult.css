@@ -1,6 +1,7 @@
 /* A tool's text result, in the app and on the homepage. Tokens from index.css. */
 .text-result { color: var(--text-color, #111); font-size: 0.95rem; line-height: 1.6; text-align: start; }
 .text-passages, .text-sources { list-style: none; margin: 0; padding: 0; }
+.text-passages-title { margin: 20px 0 4px; font-size: 13px; font-weight: 600; }
 .text-passages li { padding: 12px 0; border-top: 1px solid var(--border-color, #e8e8e8); }
 .text-passages li:first-child { border-top: none; padding-top: 4px; }
 .text-passages p { margin: 0; overflow-wrap: anywhere; }

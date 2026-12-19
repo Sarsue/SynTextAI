@@ -651,6 +651,7 @@
   "Only YouTube and web page links, never files.": "Chỉ liên kết YouTube và trang web, không bao giờ là tệp.",
   "Could not load the settings.": "Không thể tải cài đặt.",
   "The demo needs Redis, which is not running.": "Bản dùng thử cần Redis, hiện chưa chạy.",
+  "Key sentences": "Các câu chính",
   "Links people tried": "Liên kết mọi người đã thử",
   "Remove {name}": "Gỡ {name}",
   "Homepage demo": "Dùng thử trên trang chủ",

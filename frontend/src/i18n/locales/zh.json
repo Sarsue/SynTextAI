@@ -651,6 +651,7 @@
   "Only YouTube and web page links, never files.": "仅限 YouTube 和网页链接，绝不包括文件。",
   "Could not load the settings.": "无法加载设置。",
   "The demo needs Redis, which is not running.": "演示需要 Redis，但它没有运行。",
+  "Key sentences": "关键句子",
   "Links people tried": "大家试过的链接",
   "Remove {name}": "移除 {name}",
   "Homepage demo": "首页演示",

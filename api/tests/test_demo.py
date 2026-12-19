@@ -142,6 +142,11 @@ async def test_the_model_sums_up_what_was_read_and_its_text_is_not_kept(on, stor
     await demo.handle(store, FakeReader({"result": {**read["result"], "url": job["url"]}}), job["id"], lambda: False)
     listed = (await demo.recent(store))[0]
     assert listed["text"] == "A short summary." and "source" not in listed
+    assert "never name" not in asked[0]              # read, so a name is spelled as written
+    job = {**job, "id": demo.new_id(), "kind": "video", "url": "https://www.youtube.com/watch?v=abc"}
+    await demo.expect(job)
+    await demo.handle(store, FakeReader(read), job["id"], lambda: False)
+    assert "never name" in asked[1]                  # heard, so it may not be
 
 
 async def test_the_limits_hold_across_visitors_and_for_one(on, redis):
