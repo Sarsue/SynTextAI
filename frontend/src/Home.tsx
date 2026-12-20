@@ -34,6 +34,8 @@ function OsIcon({ os }: { os: string }) {
 const CONTACT_MAIL = 'mailto:osas@osas-inc.com?subject=Syntext';
 const SUPPORT_MAIL = 'mailto:osas@osas-inc.com?subject=Supporting%20Syntext';
 
+const PILOT_URL = 'https://osas-inc.com/pilot';
+
 const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
 
 // GitHub (Osas, 2026-12-11): "a product isn't a code base", so the way in is
@@ -234,6 +236,10 @@ const Home: React.FC = () => {
                         </a>
                     </Button>
                 </div>
+                <p className="home-footnote">
+                    {t('Does your team work from thick manuals?')}{' '}
+                    <a href={PILOT_URL} onClick={() => posthog.capture('homepage_pilot_click')}>{t('See the three-week pilot')}</a>
+                </p>
             </section>
 
             {/* Footer */}
