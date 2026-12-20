@@ -1460,6 +1460,11 @@ each part is also searched on its own, and the writer is given the list of parts
   how long do I keep injury records" went from refused 3 of 3 to the half it has,
   3 of 3.
 - **Cost:** median 11.9 s to 17.1 s, and $0.0009 to $0.0015 a question.
+- **Release check** (one pass): HVAC 16 of 20 cited, small business 21 of 27. The
+  saved 18 December answers, scored with today's corrected expectations, also give
+  16 and 21, so the published rise from 18 to 21 is the corrections, not this
+  change. Fully right was 15 and 22 then, 15 and 20 now, inside the noise of one
+  run. Median time 10.7 s to 9.4 s on HVAC, 11.3 s to 13.0 s on small business.
 - **Not fixed:** vague halves. "How much cash before I have to report it" still
   finds the $600 fish rule, not Form 8300, and "what if someone is hurt on site"
   never finds the 8-hour rule. And a right answer whose marker comes once, after a
