@@ -73,7 +73,7 @@
  "42.7 of 51": "51개 중 42.7개",
  "three, 14 December: 41, 43, 44": "3회, 12월 14일: 41, 43, 44",
  "The small-business set also asks four things its documents do not cover. All four were declined.": "소규모 사업체 세트에는 해당 문서가 다루지 않는 질문도 네 개 있습니다. 네 개 모두 답변을 거절했습니다.",
- "On ViDoRe we asked 100 of the English questions and had another model compare each answer with the reference answer. 57 were right and 63 cited a right page. Questions about tables (46 of 100 right) and charts (52 of 100) are the hardest. Most misses had the right page in the first five results, so reading the page is the weak part now, not finding it.": "ViDoRe에서는 영어 질문 100개를 물었고, 다른 모델이 각 답변을 기준 답변과 비교하게 했습니다. 57개가 정답이었고 63개가 올바른 페이지를 인용했습니다. 표에 관한 질문(100개 중 46개 정답)과 차트에 관한 질문(100개 중 52개)이 가장 어렵습니다. 틀린 답 대부분은 처음 5개 결과에 올바른 페이지가 있었습니다. 따라서 지금의 약점은 페이지를 찾는 일이 아니라 페이지를 읽는 일입니다.",
+ "On ViDoRe we asked 100 of the English questions and had another model compare each answer with the reference answer. 57 were right and 63 cited a right page. Questions about tables (17 of 37 right) and charts (16 of 31) are the hardest. Most misses had the right page in the first five results, so reading the page is the weak part now, not finding it.": "ViDoRe에서는 영어 질문 100개를 물었고, 다른 모델이 각 답변을 기준 답변과 비교하게 했습니다. 57개가 정답이었고 63개가 올바른 페이지를 인용했습니다. 표에 관한 질문(37개 중 17개 정답)과 차트에 관한 질문(31개 중 16개)이 가장 어렵습니다. 틀린 답 대부분은 처음 5개 결과에 올바른 페이지가 있었습니다. 따라서 지금의 약점은 페이지를 찾는 일이 아니라 페이지를 읽는 일입니다.",
  "A typical answer took 10 to 15 seconds.": "일반적인 답변은 10초에서 15초가 걸렸습니다.",
  "Requirements": "요구 사항",
  "**Minimum**, for a light installation using an outside AI provider:": "**최소 사양**, 외부 AI 제공업체를 쓰는 가벼운 설치용:",

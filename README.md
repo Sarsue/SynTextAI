@@ -223,7 +223,7 @@ were declined.
 
 On ViDoRe we asked 100 of the English questions and had another model compare each
 answer with the reference answer. 57 were right and 63 cited a right page. Questions
-about tables (46 of 100 right) and charts (52 of 100) are the hardest. Most misses
+about tables (17 of 37 right) and charts (16 of 31) are the hardest. Most misses
 had the right page in the first five results, so reading the page is the weak part
 now, not finding it.
 

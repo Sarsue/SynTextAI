@@ -107,13 +107,18 @@ questions:
 
   - id: 5
     question: "cash or accrual accounting whats the difference"
+    any_citation: true
     citations:
       - file: "irs_publication_334_tax_guide_small_business.pdf"
         pages: [14]
+      - file: "irs_publication_583_starting_a_business.pdf"
+        pages: [5]
     must_include: ["cash method", "accrual"]
     notes: >
-      Same concept as id 3 in a different document. Both are correct sources;
-      this checks the right one is cited when the question names neither.
+      Same concept as id 3 in a different document. Both are correct sources,
+      and the question names neither, so either counts. Until 2026-12-19 only
+      334 p14 did, and it failed 7 of 7 citing 583 p5, which defines both
+      methods side by side.
 
   - id: 6
     question: "can i deduct business travel"
@@ -280,7 +285,7 @@ questions:
     question: "what should i track for taxes and for travel expenses"
     citations:
       - file: "irs_publication_583_starting_a_business.pdf"
-        pages: [11]
+        pages: [11, 12, 13]
       - file: "irs_publication_334_tax_guide_small_business.pdf"
         pages: [40, 41]
     must_include: ["records", "meals"]
@@ -288,6 +293,8 @@ questions:
       Two IRS documents that overlap heavily. Tests picking the specific one.
       The travel page was corrected from 34 to 40 on 2026-08-06 for the same
       reason as question 6: 34 is local transportation, 40 is travel.
+      Widened from 11 on 2026-12-19: 11 says why to keep records, 12 and 13
+      say which, and which is what was asked.
 
   - id: 20
     question: "do i need an ein and what accounting method comes with it"
@@ -357,14 +364,16 @@ questions:
     question: "what do i file for my employees and what state taxes do i owe for them"
     citations:
       - file: "irs_publication_583_starting_a_business.pdf"
-        pages: [9]
+        pages: [7, 9]
       - file: "sba_business_planning_guide.pdf"
         pages: [9]
-    must_include: ["W-2", "unemployment"]
+    must_include: [["W-2", "Form 941"], "unemployment"]
     notes: >
       Federal filing and state contribution, one in each document, and neither
       mentions the other. A single ranked list tends to return one regime and
       stop, because both halves score well on "employees" and "taxes".
+      Page 7 added 2026-12-19: it is headed by which forms to file (941, 944,
+      940); page 9 has the W-2.
 
   - id: 29
     question: "what if a customer cannot get through my front door and what if someone is hurt on site"

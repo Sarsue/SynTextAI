@@ -171,7 +171,7 @@ async def _ask(store, composer, **kw):
 async def test_the_answer_is_written_from_the_passages_the_model_chose(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "vacation accrual"})),
-        turn(("Findings", {"passage_ids": ["c1"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]})),
     ]
     stub_models["checking whether each claim"] = "1: SUPPORTED"
     store, composer = FakeStore(), FakeComposer()
@@ -186,11 +186,48 @@ async def test_the_answer_is_written_from_the_passages_the_model_chose(agents, s
     assert out["verification"]["supported"] == 1
 
 
+async def test_each_thing_a_question_asks_is_searched_on_its_own(agents, stub_models):
+    """One search for two things finds the louder one. The model left the second
+    part empty here; its own search fills it, and the writer is told both."""
+    agents["coordinator"] = [
+        turn(("search_document", {"document_id": 1, "query": "vacation refunds"})),
+        turn(("Findings", {"parts": [{"asks": "vacation days", "passage_ids": ["c1"]},
+                                     {"asks": "refund rules", "passage_ids": []}]})),
+    ]
+    store, composer = FakeStore(), FakeComposer()
+    questions = []
+    compose = composer.compose
+
+    async def spy(query, *a, **kw):
+        questions.append(query)
+        return await compose(query, *a, **kw)
+    composer.compose = spy
+    out = await _ask(store, composer)
+    assert set(store.file_repo.calls) == {(1, "vacation refunds"), (None, "vacation days"), (None, "refund rules")}
+    assert set(composer.seen[0]) == {1, 2}
+    assert "(1) vacation days (2) refund rules" in questions[0]
+    assert out["searches"] == ["vacation refunds", "vacation days", "refund rules"]
+
+
+async def test_parts_nothing_answers_are_not_searched_again(agents, stub_models):
+    agents["coordinator"] = [
+        turn(("search", {"query": "parking"})),
+        turn(("Findings", {"parts": [{"asks": "parking", "passage_ids": []}, {"asks": "gym", "passage_ids": []}]})),
+    ]
+    store = FakeStore()
+    out = await _ask(store, FakeComposer())
+    assert out["plan"] == "nothing" and len(store.file_repo.calls) == 1
+
+
+def test_the_passage_limit_never_drops_a_whole_part():
+    assert coordinator._in_turn([["a", "b", "c"], ["d"], ["a", "e"]]) == ["a", "d", "b", "e", "c"]
+
+
 async def test_it_searches_again_when_the_first_search_does_not_answer(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "time off"})),
         turn(("search_document", {"document_id": 2, "query": "refund in writing"})),
-        turn(("Findings", {"passage_ids": ["c2"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c2"]}]})),
     ]
     store, composer = FakeStore(), FakeComposer()
     out = await _ask(store, composer)
@@ -202,7 +239,7 @@ async def test_it_searches_again_when_the_first_search_does_not_answer(agents, s
 async def test_ids_the_model_never_read_are_ignored(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "vacation"})),
-        turn(("Findings", {"passage_ids": ["c999", "c1", "c1"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c999", "c1", "c1"]}]})),
     ]
     composer = FakeComposer()
     await _ask(FakeStore(), composer)
@@ -213,7 +250,7 @@ async def test_a_whole_page_can_be_read_and_cited(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "vacation"})),
         turn(("read_page", {"document_id": 1, "page_number": 3})),
-        turn(("Findings", {"passage_ids": ["p1003"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["p1003"]}]})),
     ]
     stub_models["checking whether each claim"] = "1: SUPPORTED"
     out = await _ask(FakeStore(), FakeComposer())
@@ -224,7 +261,7 @@ async def test_a_whole_page_can_be_read_and_cited(agents, stub_models):
 async def test_when_the_model_judges_nothing_answers_that_stands(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "parking"})),
-        turn(("Findings", {"passage_ids": []})),
+        turn(("Findings", {"parts": []})),
     ]
     composer = FakeComposer()
     out = await _ask(FakeStore(), composer)
@@ -277,7 +314,7 @@ async def test_two_documents_get_a_worker_each_and_one_combined_answer(agents, s
 async def test_a_document_outside_the_readers_scope_gets_no_worker(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "vacation"})),
-        turn(("Findings", {"passage_ids": ["c1"],
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}],
                            "delegate": [{"document_id": 7, "find": "secrets"}]})),
     ]
     composer = FakeComposer()
@@ -289,7 +326,7 @@ async def test_a_question_about_one_file_searches_only_that_file(agents, stub_mo
     agents["coordinator"] = [
         turn(("search", {"query": "anything"})),
         turn(("search_document", {"document_id": 2, "query": "other file"})),
-        turn(("Findings", {"passage_ids": ["c1"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]})),
     ]
     store = FakeStore()
     await _ask(store, FakeComposer(), file_id=1)
@@ -367,7 +404,7 @@ async def test_a_turn_with_no_tool_call_is_asked_again(monkeypatch, stub_models)
 
     def play(role, n, messages):
         if "Reply only by calling a tool" in str(messages[-1].content):
-            return turn(("Findings", {"passage_ids": ["c1"]}))
+            return turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]}))
         if n == 0:
             return turn(("search", {"query": "vacation"}))
         return AIMessage(content="")  # thought, and said nothing
@@ -392,7 +429,7 @@ async def test_an_identical_search_is_not_run_twice(agents, stub_models):
     agents["coordinator"] = [
         turn(("search", {"query": "Vacation  accrual"})),
         turn(("search", {"query": "vacation accrual"})),
-        turn(("Findings", {"passage_ids": ["c1"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]})),
     ]
     store = FakeStore()
     await _ask(store, FakeComposer())
@@ -422,7 +459,7 @@ async def test_when_the_search_budget_is_spent_only_the_decision_is_left(monkeyp
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):
             offered.append(self.tools)
             if self.tools == ["Findings"]:
-                return ChatResult(generations=[ChatGeneration(message=turn(("Findings", {"passage_ids": ["c1"]})))])
+                return ChatResult(generations=[ChatGeneration(message=turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]})))])
             q = f"q{sum(isinstance(m, AIMessage) for m in messages)}"
             return ChatResult(generations=[ChatGeneration(message=turn(("search", {"query": q})))])
 
@@ -449,7 +486,7 @@ async def test_a_failed_search_is_reported_as_an_outage_not_as_not_found(agents,
 
     agents["coordinator"] = [
         turn(("search", {"query": "vacation"})),
-        turn(("Findings", {"passage_ids": []})),
+        turn(("Findings", {"parts": []})),
     ]
     store, composer = FakeStore(), FakeComposer()
 
@@ -512,7 +549,7 @@ async def test_running_out_of_time_with_nothing_read_is_not_reported_as_not_foun
     the first search and were answered "I couldn't find relevant information"."""
     from api.agents.answer_agent import SEARCH_UNAVAILABLE
 
-    agents["coordinator"] = [turn(("search", {"query": "vacation"})), turn(("Findings", {"passage_ids": ["c1"]}))]
+    agents["coordinator"] = [turn(("search", {"query": "vacation"})), turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]}))]
     monkeypatch.setattr(coordinator, "DEADLINE", 0.3)
     monkeypatch.setattr(coordinator, "PLAIN_SEARCH_WAIT", 0.3)
     store, composer = FakeStore(), FakeComposer()
@@ -573,7 +610,7 @@ async def test_a_busy_model_hands_its_turn_to_the_fallback(monkeypatch, agents, 
     monkeypatch.setattr(chat_models, "chat_model", by_name)
     agents["coordinator"] = [
         turn(("search", {"query": "vacation"})),
-        turn(("Findings", {"passage_ids": ["c1"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]})),
     ]
     store, composer = FakeStore(), FakeComposer()
     out = await _ask(store, composer)

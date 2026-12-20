@@ -73,7 +73,7 @@
  "42.7 of 51": "51 题中的 42.7",
  "three, 14 December: 41, 43, 44": "三次，12 月 14 日:41、43、44",
  "The small-business set also asks four things its documents do not cover. All four were declined.": "小企业测试集还提出了四个其文档没有涉及的问题。这四个问题全部被拒绝回答。",
- "On ViDoRe we asked 100 of the English questions and had another model compare each answer with the reference answer. 57 were right and 63 cited a right page. Questions about tables (46 of 100 right) and charts (52 of 100) are the hardest. Most misses had the right page in the first five results, so reading the page is the weak part now, not finding it.": "在 ViDoRe 上，我们提了 100 个英语问题，并让另一个模型把每个回答与参考答案对比。57 个正确，63 个引用了正确的页面。关于表格的问题(100 题中 46 个正确)和关于图表的问题(100 题中 52 个正确)最难。大多数答错的情况，正确页面其实已在前五条结果中，所以现在的薄弱环节是读懂页面，而不是找到页面。",
+ "On ViDoRe we asked 100 of the English questions and had another model compare each answer with the reference answer. 57 were right and 63 cited a right page. Questions about tables (17 of 37 right) and charts (16 of 31) are the hardest. Most misses had the right page in the first five results, so reading the page is the weak part now, not finding it.": "在 ViDoRe 上，我们提了 100 个英语问题，并让另一个模型把每个回答与参考答案对比。57 个正确，63 个引用了正确的页面。关于表格的问题(37 题中 17 个正确)和关于图表的问题(31 题中 16 个正确)最难。大多数答错的情况，正确页面其实已在前五条结果中，所以现在的薄弱环节是读懂页面，而不是找到页面。",
  "A typical answer took 10 to 15 seconds.": "一次典型的回答需要 10 到 15 秒。",
  "Requirements": "要求",
  "**Minimum**, for a light installation using an outside AI provider:": "**最低配置**，适用于使用外部 AI 提供方的轻量安装：",

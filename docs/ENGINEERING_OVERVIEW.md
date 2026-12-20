@@ -30,7 +30,9 @@ research ─┬─► answer ─────────────────
    `create_agent` tool loop over `tools.py`: `list_documents`, `search`,
    `search_document`, `read_page`, all scoped to the asker's workspaces in SQL.
    It searches until it has the answer, then decides through a `ToolStrategy`
-   tool: these passages answer it, or these documents each need a worker.
+   tool: one entry for each thing the question asks, with the passages that state
+   it, or these documents each need a worker. When a question asks several things,
+   code also searches for each on its own and adds its best two passages.
    Runs on gpt-oss-120b at low effort (`COORDINATOR_MODEL`). Limits: 5 tool calls,
    30s. Cut off, it answers from everything it read.
 2. One set of passages: **answer** composes from exactly those. Several
@@ -1371,7 +1373,7 @@ Answers after all of it, three passes each, right page cited: HVAC 16.7 of 20 (1
 on 12-12, within noise), small business 17.0 of 27 (15.7, at the edge of noise),
 multilingual 42.7 of 51 (37.7 before, beyond the 3 it moves on its own). Refusals 12
 of 12. ViDoRe English, 100 questions, one pass, judged by DeepSeek-V3.2: 57 right,
-63 cite a right page, tables 46, charts 52. The paper's 55.7 to 66.0 uses another
+63 cite a right page, tables 17 of 37 (46%), charts 16 of 31 (52%). The paper's 55.7 to 66.0 uses another
 judge and all languages, so it is a neighbourhood, not a comparison.
 
 Where the misses are: of 43 wrong or declined, 34 had the right page in the first
@@ -1441,6 +1443,28 @@ embeddings and page reads for nothing.
 Agentic retrieval shipped unmeasured (10/20 HVAC). Prod env settings are unseen.
 Paused 2026-12-09 for the module rebuild, back on 2026-12-12 with both sets
 above their floors. It now watches the module folders too.
+
+**Questions that ask two things** (2026-12-19, `_search_parts` in
+`api/agents/coordinator.py`). Of the citation set, over three runs, questions with
+one source cited it 100 times of 119 and questions with several cited all of them 17
+of 70. The run records showed why: told to search for each part, the model put both
+in one query ("workers comp insurance need deduct"), read one passage and decided,
+and nothing noticed the missing half. If one half was not in the documents it turned
+the whole question away. Now its decision lists each part with that part's passages,
+each part is also searched on its own, and the writer is given the list of parts.
+
+- **Measured**, three passes before and after (97 of 102 answers after; stopped
+  early): everything right 49 of 102 to 57 of 97. On 22 fresh questions made by
+  joining ones that pass alone (`two_part_benchmark.yaml`, five languages) 41 of 66
+  to 47 of 61. Pages cited moved less, 64 of 102 to 67 of 97. "Canadian GST rate and
+  how long do I keep injury records" went from refused 3 of 3 to the half it has,
+  3 of 3.
+- **Cost:** median 11.9 s to 17.1 s, and $0.0009 to $0.0015 a question.
+- **Not fixed:** vague halves. "How much cash before I have to report it" still
+  finds the $600 fish rule, not Form 8300, and "what if someone is hurt on site"
+  never finds the 8-hour rule. And a right answer whose marker comes once, after a
+  list, is still marked "could not confirm".
+- Three expectations in the citation set were corrected against the PDFs: 5, 19, 28.
 
 ## Decisions not to relearn
 

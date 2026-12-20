@@ -1,0 +1,149 @@
+# Questions that ask two or three things at once.
+#
+# Written 2026-12-19. In three runs of the citation set, questions with one
+# source cited it 100 times of 119 and questions with several cited all of them
+# 17 times of 70. The searcher often put both halves in one search ("workers
+# comp insurance need deduct") and stopped at the first passage.
+#
+# Each question joins questions from citation_benchmark.yaml and
+# hvac_benchmark.yaml that pass on their own, so the pages are already verified
+# and a miss here is the joining, not the page. Written before the fix, with the
+# fix planned from the citation set's questions only. 8, 9 and 14 ask for one thing the documents do not
+# say: the other half must still be answered.
+#
+# Ids 1 to 14 run on the citation set's documents, 101 to 108 on HVAC's:
+#
+#   --spec api/evals/two_part_benchmark.yaml --only 1 2 ... 14
+questions:
+  - id: 1
+    question: "how many employees before ada employment rules apply, and how fast do i report an amputation to osha"
+    citations:
+      - {file: ada_guide_small_business.pdf, pages: [19]}
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+    must_include: ["15", "24 hours"]
+  - id: 2
+    question: "how do i register a trademark and how long do i keep my tax records"
+    citations:
+      - {file: sba_business_planning_guide.pdf, pages: [10]}
+      - {file: irs_publication_583_starting_a_business.pdf, pages: [15, 16]}
+    must_include: ["federal level", ["3 years", "three years"]]
+  - id: 3
+    question: "can i deduct business travel and what goes in an executive summary"
+    citations:
+      - {file: irs_publication_334_tax_guide_small_business.pdf, pages: [40, 41]}
+      - {file: sba_business_planning_guide.pdf, pages: [4]}
+    must_include: ["meals", "executive summary"]
+  - id: 4
+    question: "am i exempt from injury recordkeeping and what accounting method should i use"
+    citations:
+      - {file: osha_small_business_handbook.pdf, pages: [14]}
+      - {file: irs_publication_583_starting_a_business.pdf, pages: [5]}
+    must_include: ["exempt", "cash", "accrual"]
+  - id: 5
+    question: "how do i check my workplace for hazards and what goes in an executive summary"
+    citations:
+      - {file: osha_small_business_handbook.pdf, pages: [8]}
+      - {file: sba_business_planning_guide.pdf, pages: [4]}
+    must_include: ["inspection", "executive summary"]
+  - id: 6
+    question: "how soon do i report a death at work and can i deduct business travel"
+    citations:
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+      - {file: irs_publication_334_tax_guide_small_business.pdf, pages: [40, 41]}
+    must_include: ["8 hours", "meals"]
+  - id: 7
+    question: "how many employees before ada employment rules apply, how do i register a trademark, and how long do i keep injury records"
+    citations:
+      - {file: ada_guide_small_business.pdf, pages: [19]}
+      - {file: sba_business_planning_guide.pdf, pages: [10]}
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+    must_include: ["15", "federal level", ["five years", "five (5) years", "5 years"]]
+  - id: 8
+    question: "what is the canadian gst rate and how long do i keep injury records"
+    citations:
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+    must_include: [["five years", "five (5) years", "5 years"]]
+    must_not_include: [["5%", "5 %", "13%"]]
+  - id: 9
+    question: "how many paid vacation days do employees get and how do i register a trademark"
+    citations:
+      - {file: sba_business_planning_guide.pdf, pages: [10]}
+    must_include: ["federal level"]
+  - id: 10
+    question: "¿cuántos empleados debo tener para que se apliquen las reglas de empleo de la ADA y cuánto tiempo guardo los registros de lesiones?"
+    citations:
+      - {file: ada_guide_small_business.pdf, pages: [19]}
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+    must_include: ["15", ["5 años", "cinco"]]
+  - id: 11
+    question: "wie melde ich eine Marke an und wann muss ich der OSHA eine Amputation melden?"
+    citations:
+      - {file: sba_business_planning_guide.pdf, pages: [10]}
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+    must_include: ["24"]
+  - id: 12
+    question: "税务记录要保存多久？ADA 的就业规定适用于多少名员工以上的企业？"
+    citations:
+      - {file: irs_publication_583_starting_a_business.pdf, pages: [15, 16]}
+      - {file: ada_guide_small_business.pdf, pages: [19]}
+    must_include: [["3", "三"], "15"]
+  - id: 13
+    question: "puis-je déduire mes voyages d'affaires et comment vérifier les dangers sur mon lieu de travail ?"
+    citations:
+      - {file: irs_publication_334_tax_guide_small_business.pdf, pages: [40, 41]}
+      - {file: osha_small_business_handbook.pdf, pages: [8]}
+    must_include: ["repas"]
+  - id: 14
+    question: "what health insurance plan should i buy for my staff and when do i report an amputation to osha"
+    citations:
+      - {file: osha_small_business_handbook.pdf, pages: [15]}
+    must_include: ["24 hours"]
+
+  - id: 101
+    question: "what does error code E4 mean on the mini split and what is the SEER rating on the size 36"
+    citations:
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [32, 36]}
+      - {file: carrier_hch6_heatpump_service.pdf, pages: [62]}
+    must_include: ["cooling system", "17"]
+  - id: 102
+    question: "fan CFM for the 48 and what does 16 mean for airflow in the modular blower model number"
+    citations:
+      - {file: carrier_hch6_heatpump_service.pdf, pages: [62]}
+      - {file: goodman_gszc7_service.pdf, pages: [7]}
+    must_include: ["4350", "1600"]
+  - id: 103
+    question: "what does a run capacitor actually do and what is fault F8 on the mini split"
+    citations:
+      - {file: goodman_gszc7_service.pdf, pages: [35]}
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [33, 54]}
+    must_include: ["current", "4-way"]
+  - id: 104
+    question: "what signal starts the outdoor unit in cooling mode and when should I take the cap off the connecting pipe"
+    citations:
+      - {file: trane_dc_inverter_technical.pdf, pages: [65]}
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [29]}
+    must_include: ["Y"]
+  - id: 105
+    question: "PSC fan motor horsepower on the size 24 and F7 protection meaning"
+    citations:
+      - {file: carrier_hch6_heatpump_service.pdf, pages: [62]}
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [33]}
+    must_include: ["1/12", "IPM"]
+  - id: 106
+    question: "E7 error on the outdoor unit, SEER rating of the size 36, and what does a run capacitor do"
+    citations:
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [32, 38]}
+      - {file: carrier_hch6_heatpump_service.pdf, pages: [62]}
+      - {file: goodman_gszc7_service.pdf, pages: [35]}
+    must_include: ["ambient", "17", "current"]
+  - id: 107
+    question: "was bedeutet Fehler E7 am Außengerät und wozu dient ein Betriebskondensator?"
+    citations:
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [32, 38]}
+      - {file: goodman_gszc7_service.pdf, pages: [35]}
+  - id: 108
+    question: "¿qué es la falla F8 del mini split y cuántos CFM tiene el ventilador del tamaño 48?"
+    citations:
+      - {file: trane_minisplit_hw_inverter.pdf, pages: [33, 54]}
+      - {file: carrier_hch6_heatpump_service.pdf, pages: [62]}
+    must_include: [["4350", "4.350", "4,350"]]

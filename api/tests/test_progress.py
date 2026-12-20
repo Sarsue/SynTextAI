@@ -107,7 +107,7 @@ async def test_each_search_the_model_makes_is_shown_as_it_happens(agents, stub_m
     agents["coordinator"] = [
         turn(("search", {"query": "vacation accrual"})),
         turn(("search_document", {"document_id": 1, "query": "carry over"})),
-        turn(("Findings", {"passage_ids": ["c1"]})),
+        turn(("Findings", {"parts": [{"asks": "q", "passage_ids": ["c1"]}]})),
     ]
     stub_models["checking whether each claim"] = "1: SUPPORTED"
     r = Recorder()

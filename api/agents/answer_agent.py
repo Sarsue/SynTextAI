@@ -244,8 +244,15 @@ class AnswerAgent:
             if sink is not None:
                 sink.text(SEARCH_UNAVAILABLE)
             return Draft.final(SEARCH_UNAVAILABLE)
+        question = state.get("message") or ""
+        parts = state["plan"].parts if state.get("plan") else []
+        if parts:
+            question += (f"\n\n(This asks {len(parts)} things: "
+                         + " ".join(f"({n}) {p}" for n, p in enumerate(parts, 1))
+                         + " Answer each one from the segments that state it. If no segment states "
+                         "one of them, say the documents do not cover that one.)")
         draft = await self._composer.compose(
-            state.get("message") or "",
+            question,
             state.get("formatted_history") or "",
             context,
             state.get("language"),

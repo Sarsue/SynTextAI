@@ -34,6 +34,7 @@ import asyncio
 import logging
 import os
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -65,6 +66,11 @@ MAX_MODEL_CALLS = MAX_TOOL_CALLS + 2
 # Wall clock for the whole search. The provider's latency has a long tail;
 # past this, the answer is written from what was found.
 DEADLINE = float(os.getenv("RESEARCH_DEADLINE", "30"))
+# A question that asks several things: the most parts it is split into, the
+# passages a search for each one alone adds, and how long that may take.
+MAX_PARTS = 4
+PASSAGES_PER_PART = 2
+PART_SEARCH_WAIT = 8.0
 # And for the one search without a model that follows if it comes to nothing.
 PLAIN_SEARCH_WAIT = 10.0
 
@@ -74,16 +80,28 @@ class Delegation(BaseModel):
     find: str = Field(description="What to find in that document, in a few words.")
 
 
+class Part(BaseModel):
+    asks: str = Field(
+        description=("One thing the question asks, written so it stands alone, in the "
+                     "question's language."),
+    )
+    passage_ids: List[str] = Field(
+        default_factory=list,
+        description=("Ids of every passage this part of the answer needs, most important "
+                     "first, for example [\"c812\", \"c813\", \"p77\"]. Include each one "
+                     "that states some of it, and the neighbouring passage when a table, "
+                     "list or rule continues into it. Leave out only passages that do "
+                     "not help. Empty when no passage you read states it."),
+    )
+
+
 class Findings(BaseModel):
     """Your decision, once you have searched enough."""
 
-    passage_ids: List[str] = Field(
+    parts: List[Part] = Field(
         default_factory=list,
-        description=("Ids of every passage the answer needs, most important first, "
-                     "for example [\"c812\", \"c813\", \"p77\"]. Include each one that "
-                     "states part of the answer, and the neighbouring passage when a "
-                     "table, list or rule continues into it. Leave out only passages "
-                     "that do not help."),
+        description=("One entry for each separate thing the question asks. Most questions "
+                     "ask one thing and have one entry."),
     )
     delegate: List[Delegation] = Field(
         default_factory=list,
@@ -101,15 +119,16 @@ SYSTEM_PROMPT = f"""You find the passages in the user's documents that answer th
 
 How to work:
 - Search with your own queries. Phrase them the way the document would say it, not as a question.
-- Be fast: make all the searches you already know you need in ONE turn, as several tool calls at once. A question with several parts, or about several documents, gets a search for each in that same turn.
+- First see how many separate things the question asks. "Do I need insurance and can I deduct it" asks two. Each gets its own search: one search for two things finds only the louder one.
+- Be fast: make all the searches you already know you need in ONE turn, as several tool calls at once: one for each thing asked, and for each document when it is about several.
 - Judge what comes back. A passage counts only if it actually states what the question asks. When nothing answers, search again with different words, search inside the most likely document with search_document, or read_page when a passage is cut off or a table continues.
 - Use list_documents when the question names a document or you need to know what exists.
 - Every passage you have read stays available by its id, so never repeat a search. A search that finds nothing new means: search for something different, or decide.
-- Stop as soon as you have what the answer needs. You have at most {MAX_TOOL_CALLS} tool calls; after that you must decide.
+- Stop as soon as every part has the passages it needs. A part with none gets another search, in other words, before you decide. You have at most {MAX_TOOL_CALLS} tool calls; after that you must decide.
 
 Then give your decision:
-- passage_ids: every passage the answer needs, most important first. Not only the best one: the writer sees nothing else, so a fact, number, table row or condition you leave out is missing from the answer. When a passage introduces a table or list that continues in another passage, include both. Leave out passages that do not help.
-- delegate: only when the question needs several documents each read in depth: it compares documents, combines facts that live in different documents, or several documents each give their own answer to it. One entry per document with what to find there, at most {MAX_DOCUMENTS}. When you delegate, passage_ids may be empty.
+- parts: one entry for each separate thing the question asks, each with passage_ids, every passage that part needs, most important first. Not only the best one: the writer sees nothing else, so a fact, number, table row or condition you leave out is missing from the answer. When a passage introduces a table or list that continues in another passage, include both. Leave out passages that do not help.
+- delegate: only when the question needs several documents each read in depth: it compares documents, combines facts that live in different documents, or several documents each give their own answer to it. One entry per document with what to find there, at most {MAX_DOCUMENTS}. When you delegate, parts may be empty.
 - If the documents do not answer the question, return empty lists."""
 
 
@@ -133,6 +152,8 @@ class Plan:
     # The queries the model chose, for the run record.
     searches: List[str] = field(default_factory=list)
     tool_calls: int = 0
+    # What the question asks, one entry each, when it asks more than one thing.
+    parts: List[str] = field(default_factory=list)
     # Everything any search returned, by passage id.
     found: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
@@ -210,7 +231,12 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
             return await _plain_search(scope, message, "deadline", "deadline")
         result.reason = "deadline" if timed_out else ("gathered" if found else "nothing")
     else:
-        chosen = [found[i] for i in dict.fromkeys(decision.passage_ids) if i in found][:MAX_PASSAGES]
+        asked = [p for p in decision.parts if p.asks.strip()][:MAX_PARTS]
+        # When nothing it read answers any part, that judgement stands.
+        if len(asked) > 1 and any(i in found for p in asked for i in p.passage_ids):
+            result.parts = [p.asks.strip() for p in asked]
+            result.searches += await _search_parts(scope, asked, found)
+        chosen = [found[i] for i in _in_turn([p.passage_ids for p in decision.parts]) if i in found][:MAX_PASSAGES]
         assignments = await _assignments(scope, decision.delegate, found, docs)
         if len(assignments) >= 2 or (assignments and not chosen):
             result.assignments = assignments
@@ -226,9 +252,41 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
 
     logger.info({"event": "coordinator.plan", "reason": result.reason,
                  "searches": len(result.searches), "tool_calls": result.tool_calls,
+                 "parts": max(1, len(result.parts)),
                  "found": len(found), "passages": len(result.passages),
                  "documents": len(result.assignments)})
     return result
+
+
+def _in_turn(lists: List[List[str]]) -> List[str]:
+    """The first id of each part, then the second of each, so the limit on
+    passages never drops a whole part."""
+    return list(dict.fromkeys(i for row in zip_longest(*lists) for i in row if i is not None))
+
+
+async def _search_parts(scope: Scope, parts: List[Part], found: Dict[str, Dict[str, Any]]) -> List[str]:
+    """Search for each part of a question on its own, and give it what that finds.
+
+    The model is asked to do this and often does not: it put "do I need workers
+    comp and can I deduct it" in one search, read one passage about deducting,
+    and decided. Questions with several sources cited them all 17 times of 70
+    (2026-12-19) against 100 of 119 for one source. Costs an embedding and a
+    rerank per part, at the same time, and no model call.
+    """
+    async def one(part: Part) -> List[Dict[str, Any]]:
+        try:
+            return await asyncio.wait_for(scope.search(part.asks), PART_SEARCH_WAIT)
+        except Exception as e:
+            # The model's own choice still stands.
+            logger.warning({"event": "coordinator.part_search_failed", "error": type(e).__name__})
+            return []
+
+    for part, rows in zip(parts, await asyncio.gather(*(one(p) for p in parts))):
+        for row in rows[:PASSAGES_PER_PART]:
+            found.setdefault(row["pid"], row)
+            if row["pid"] not in part.passage_ids:
+                part.passage_ids.append(row["pid"])
+    return [p.asks for p in parts]
 
 
 async def _plain_search(scope: Scope, message: str, reason: str, failure: str) -> Plan:

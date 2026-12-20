@@ -696,6 +696,7 @@ def main() -> int:
         },
     }, indent=2))
     print(f"\nwritten to {out}")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when run with -m
     from release_gate import prune_results  # same folder; stdlib only
     gone = prune_results()
     if gone:
