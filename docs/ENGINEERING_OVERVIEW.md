@@ -1334,6 +1334,12 @@ That found a trap: on Linux, Docker creates `addons` as root when it is missing,
 the first copy was refused. The guide now says what to run. The download could
 create the folder itself before starting Syntext; not done.
 
+**Gate run 2026-12-23** (6920467, no change to search or answering): HVAC cited 16
+of 20, right 15; small business cited 18 of 27, right 18 of 31; retrieval 20 of 20
+and 21 of 27. Small business was 21 and 20 on 12-20 with the same retrieval, so
+three questions is what one pass moves by on its own. DeepInfra answered 429 about
+19 times during this run.
+
 ### Search against a public benchmark
 
 2026-12-14. Our own sets are small and we wrote them, so search was measured on

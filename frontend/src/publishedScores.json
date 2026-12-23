@@ -1,7 +1,7 @@
 {
   "measured": {
-    "release": "ac11fa4",
-    "date": "2026-12-20"
+    "release": "6920467",
+    "date": "2026-12-23"
   },
   "suites": {
     "hvac_benchmark.yaml": {
@@ -13,18 +13,18 @@
       "of": 20,
       "refusals": 0,
       "refusalsDeclinedEveryPass": null,
-      "source": "api/evals/results/20261220-030032-gate-hvac.json"
+      "source": "api/evals/results/20261223-225401-gate-hvac.json"
     },
     "citation_benchmark.yaml": {
       "spec": "citation_benchmark.yaml",
-      "rightPage": 21,
+      "rightPage": 18,
       "spread": [
-        21
+        18
       ],
       "of": 27,
       "refusals": 4,
       "refusalsDeclinedEveryPass": true,
-      "source": "api/evals/results/20261220-030514-gate-smb.json"
+      "source": "api/evals/results/20261223-225914-gate-smb.json"
     }
   },
   "multilingual": {
