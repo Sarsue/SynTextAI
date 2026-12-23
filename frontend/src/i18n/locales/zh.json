@@ -744,5 +744,10 @@
   "It could not be opened. If it is only in the cloud, make it available on this computer.": "无法打开该文件。如果它只在云端，请让它在这台电脑上可用。",
   "It could not be stored. It will be tried again.": "无法保存该文件。稍后会重试。",
   "{count} files Syntext can read.": "Syntext 可读取的文件有 {count} 个。",
-  "{count} still saving.": "{count} 个仍在保存。"
+  "{count} still saving.": "{count} 个仍在保存。",
+  "Download": "下载",
+  "Try again": "重试",
+  "Reading {name} again.": "正在重新读取 {name}。",
+  "Could not try {name} again.": "无法重试 {name}。",
+  "Could not download {name}.": "无法下载 {name}。"
 }

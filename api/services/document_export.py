@@ -22,8 +22,9 @@ Both formats leave the product. They get emailed, printed and pinned to a wall,
 and that is exactly the moment everyone forgets a machine drafted it. The note
 is written into the file itself, above the content, in both.
 """
-import html as html_module
+import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
@@ -192,24 +193,31 @@ def source_names(sources: Optional[List[Dict[str, Any]]], limit: int = 10) -> Li
     return names[:limit]
 
 
+def _runs(text: str) -> List[Tuple[str, str]]:
+    """(style, text) pieces of one line. Style is "", "bold", "italic" or "code"."""
+    out: List[Tuple[str, str]] = []
+    for part in _INLINE.split(text or ""):
+        if not part:
+            continue
+        if len(part) > 4 and part[:2] == part[-2:] and part[:2] in ("**", "__"):
+            out.append(("bold", part[2:-2]))
+        elif len(part) > 2 and part[0] == part[-1] and part[0] in "*_`":
+            out.append(("code" if part[0] == "`" else "italic", part[1:-1]))
+        else:
+            out.append(("", part))
+    return out
+
+
 # --- Word ---------------------------------------------------------------------
 
 def _add_runs(paragraph, text: str) -> None:
     """Write text into a docx paragraph, honouring bold, italic and inline code."""
-    for part in _INLINE.split(text or ""):
-        if not part:
-            continue
-        if (part.startswith("**") and part.endswith("**") and len(part) > 4) or \
-           (part.startswith("__") and part.endswith("__") and len(part) > 4):
-            paragraph.add_run(part[2:-2]).bold = True
-        elif (part.startswith("*") and part.endswith("*") and len(part) > 2) or \
-             (part.startswith("_") and part.endswith("_") and len(part) > 2):
-            paragraph.add_run(part[1:-1]).italic = True
-        elif part.startswith("`") and part.endswith("`") and len(part) > 2:
-            run = paragraph.add_run(part[1:-1])
+    for style, piece in _runs(text):
+        run = paragraph.add_run(piece)
+        if style == "code":
             run.font.name = "Consolas"
-        else:
-            paragraph.add_run(part)
+        elif style:
+            setattr(run, style, True)
 
 
 def markdown_to_docx(
@@ -276,100 +284,82 @@ def markdown_to_docx(
 
 # --- PDF ----------------------------------------------------------------------
 
-def _inline_html(text: str) -> str:
-    """Inline markdown as HTML, with the text escaped first.
+def _nested(items: List[Tuple[int, bool, str]]) -> List[Dict[str, Any]]:
+    """The flat items as lists inside lists: [{"ordered", "items": [{"runs", "lists"}]}].
 
-    Escaping has to happen before the tags are added, or a document containing
-    "a < b" would produce broken markup and MuPDF would render the rest of the
-    paragraph as an unknown tag.
+    A bulleted note under a numbered step belongs to that step, which is what
+    lets the numbering carry on after it.
     """
-    out = []
-    for part in _INLINE.split(text or ""):
-        if not part:
-            continue
-        if (part.startswith("**") and part.endswith("**") and len(part) > 4) or \
-           (part.startswith("__") and part.endswith("__") and len(part) > 4):
-            out.append(f"<b>{html_module.escape(part[2:-2])}</b>")
-        elif (part.startswith("*") and part.endswith("*") and len(part) > 2) or \
-             (part.startswith("_") and part.endswith("_") and len(part) > 2):
-            out.append(f"<i>{html_module.escape(part[1:-1])}</i>")
-        elif part.startswith("`") and part.endswith("`") and len(part) > 2:
-            out.append(f"<code>{html_module.escape(part[1:-1])}</code>")
-        else:
-            out.append(html_module.escape(part))
-    return "".join(out)
+    top: List[Dict[str, Any]] = []
+    open_levels = [top]
+    for depth, ordered, text in items:
+        depth = min(depth, len(open_levels) - 1)
+        del open_levels[depth + 1:]
+        lists = open_levels[depth]
+        if not lists or lists[-1]["ordered"] != ordered:
+            lists.append({"ordered": ordered, "items": []})
+        item: Dict[str, Any] = {"runs": _runs(text), "lists": []}
+        lists[-1]["items"].append(item)
+        open_levels.append(item["lists"])
+    return top
 
 
-def blocks_to_html(
-    blocks: List[Block],
-    *,
-    title: str = "",
-    sources: Optional[List[Dict[str, Any]]] = None,
-) -> str:
-    """The document as the small HTML subset MuPDF's Story lays out."""
-    parts: List[str] = ["<html><body>"]
-    if title:
-        parts.append(f"<h1>{html_module.escape(title)}</h1>")
-    parts.append(f'<p class="note"><i>{html_module.escape(PROVENANCE)}</i></p>')
-    names = source_names(sources)
-    if names:
-        joined = html_module.escape(", ".join(names))
-        parts.append(f'<p class="note"><i>Drawn from: {joined}.</i></p>')
-
-    for block in blocks:
-        if block.kind == "heading":
-            # The title above is the h1, so a heading inside the body starts at
-            # h2 and never competes with it.
-            tag = f"h{min(block.level + 1, 6)}"
-            parts.append(f"<{tag}>{_inline_html(block.text)}</{tag}>")
-        elif block.kind == "list":
-            # A stack of the tags currently open, so a bulleted note nested
-            # under a numbered step closes back into that step's <ol> and the
-            # numbering carries on. Story has no indent property for list
-            # items; nesting is expressed the way HTML expresses it, as a list
-            # inside a list.
-            open_tags: List[str] = []
-            for depth, ordered, text in block.items:
-                tag = "ol" if ordered else "ul"
-                while len(open_tags) > depth + 1:
-                    parts.append(f"</{open_tags.pop()}>")
-                if len(open_tags) == depth + 1 and open_tags[-1] != tag:
-                    # Same level, different kind: close this one and open the
-                    # other, which is what markdown means there.
-                    parts.append(f"</{open_tags.pop()}>")
-                while len(open_tags) < depth + 1:
-                    parts.append(f"<{tag}>")
-                    open_tags.append(tag)
-                parts.append(f"<li>{_inline_html(text)}</li>")
-            while open_tags:
-                parts.append(f"</{open_tags.pop()}>")
-        elif block.kind == "table":
-            parts.append("<table>")
-            for r, row in enumerate(block.rows):
-                cell_tag = "th" if r == 0 else "td"
-                cells = "".join(f"<{cell_tag}>{_inline_html(c)}</{cell_tag}>" for c in row)
-                parts.append(f"<tr>{cells}</tr>")
-            parts.append("</table>")
-        else:
-            parts.append(f"<p>{_inline_html(block.text)}</p>")
-
-    parts.append("</body></html>")
-    return "".join(parts)
+def _cell(value: str) -> Dict[str, Any]:
+    # "45 Nm" alone in a cell of an Arabic table would print as "Nm 45".
+    ltr = not any(unicodedata.bidirectional(ch) in ("R", "AL") for ch in value)
+    return {"runs": _runs(value), "ltr": ltr}
 
 
-_PDF_CSS = """
-body { font-family: sans-serif; font-size: 10.5pt; line-height: 1.4; }
-h1 { font-size: 19pt; margin-bottom: 4pt; }
-h2 { font-size: 14pt; margin-top: 12pt; margin-bottom: 3pt; }
-h3 { font-size: 12pt; margin-top: 10pt; margin-bottom: 2pt; }
-h4 { font-size: 11pt; margin-top: 8pt; }
-p { margin-top: 0pt; margin-bottom: 6pt; }
-p.note { font-size: 8.5pt; color: #666666; margin-bottom: 2pt; }
-li { margin-bottom: 3pt; }
-code { font-family: monospace; }
-table { border: 1px solid #999999; }
-th, td { border: 1px solid #999999; padding: 3pt; text-align: left; }
-th { font-weight: bold; }
+# The page, in Typst. The draft reaches it as JSON and every piece of text is
+# placed as a string, never read as Typst, so no character a person or a model
+# writes can change the layout or break the file.
+#
+# Fonts: the image carries Noto (most scripts), Droid Sans Fallback (Chinese and
+# Japanese; Debian's has no Korean) and Nanum (Korean). On a Mac or Windows,
+# Typst finds the system's own.
+_PDF_PAGE = r"""
+#let doc = json(bytes(sys.inputs.doc))
+#set document(title: doc.title)
+#set page(paper: "us-letter", margin: 1in, numbering: "1")
+#set text(size: 10.5pt, lang: doc.lang, font: (
+  "Noto Sans", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Thai",
+  "Noto Sans Hebrew", "Droid Sans Fallback", "NanumGothic",
+  "Arial", "Arial Unicode MS", "Segoe UI", "Microsoft YaHei", "Malgun Gothic", "Yu Gothic",
+  "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "DejaVu Sans"))
+#set par(leading: 0.65em, spacing: 0.9em)
+#set heading(numbering: none)
+#show heading: set block(above: 1.3em, below: 0.6em)
+#show heading.where(level: 1): set text(size: 19pt)
+#show heading.where(level: 2): set text(size: 14pt)
+#show heading.where(level: 3): set text(size: 12pt)
+#show table.cell.where(y: 0): strong
+
+#let runs(rs) = rs.map(r => {
+  if r.at(0) == "bold" { strong(r.at(1)) }
+  else if r.at(0) == "italic" { emph(r.at(1)) }
+  else if r.at(0) == "code" { raw(r.at(1)) }
+  else { text(r.at(1)) }
+}).join()
+
+#let lists(ls) = for l in ls {
+  let made = l.items.map(i => { runs(i.runs); lists(i.lists) })
+  if l.ordered { enum(..made) } else { list(..made) }
+}
+
+#if doc.title != "" { heading(level: 1, doc.title) }
+#for note in doc.notes {
+  // Always English, so left to right even in an Arabic document.
+  align(left, text(size: 8.5pt, fill: rgb("#666666"), lang: "en", dir: ltr, emph(note)))
+}
+#for b in doc.blocks {
+  if b.kind == "heading" { heading(level: b.level, runs(b.runs)) }
+  else if b.kind == "list" { lists(b.lists) }
+  else if b.kind == "table" {
+    table(columns: b.columns, stroke: 0.5pt + rgb("#999999"), inset: 5pt, align: start,
+      ..b.cells.map(c => if c.ltr { text(dir: ltr, runs(c.runs)) } else { runs(c.runs) }))
+  }
+  else { par(runs(b.runs)) }
+}
 """
 
 
@@ -379,39 +369,33 @@ def markdown_to_pdf(
     title: str = "",
     sources: Optional[List[Dict[str, Any]]] = None,
 ) -> bytes:
-    """One draft as PDF bytes.
+    """One draft as PDF bytes: US Letter, one inch margins, numbered pages."""
+    import typst
 
-    MuPDF's Story lays out the same small HTML subset and paginates it. A page is US Letter with one inch margins, which is what
-    the customer's printer expects.
+    from api.language.languages import detect_language
 
-    The loop is Story's own contract: place() reports whether content is left
-    over, and each pass draws what fitted onto a fresh page. It is capped
-    because a block too tall to fit anywhere would otherwise never report
-    finished, and an endless loop in a download is worse than a truncated
-    document.
-    """
-    import fitz
-
-    blocks = drop_duplicate_title(parse_markdown(content), title)
-    html = blocks_to_html(blocks, title=title, sources=sources)
-
-    story = fitz.Story(html=html, user_css=_PDF_CSS)
-    buffer = BytesIO()
-    writer = fitz.DocumentWriter(buffer)
-
-    page = fitz.paper_rect("letter")
-    frame = page + (72, 72, -72, -72)
-
-    more = True
-    pages = 0
-    while more and pages < 200:
-        device = writer.begin_page(page)
-        more, _ = story.place(frame)
-        story.draw(device)
-        writer.end_page()
-        pages += 1
-    writer.close()
-    return buffer.getvalue()
+    names = source_names(sources)
+    blocks: List[Dict[str, Any]] = []
+    for block in drop_duplicate_title(parse_markdown(content), title):
+        if block.kind == "heading":
+            # The title is the level 1 heading, so the body starts at 2.
+            blocks.append({"kind": "heading", "level": min(block.level + 1, 6), "runs": _runs(block.text)})
+        elif block.kind == "list":
+            blocks.append({"kind": "list", "lists": _nested(block.items)})
+        elif block.kind == "table":
+            width = max((len(row) for row in block.rows), default=0)
+            if width:
+                blocks.append({"kind": "table", "columns": width, "cells": [
+                    _cell(row[i] if i < len(row) else "") for row in block.rows for i in range(width)]})
+        else:
+            blocks.append({"kind": "paragraph", "runs": _runs(block.text)})
+    doc = {
+        "title": title or "", "blocks": blocks,
+        # Sets hyphens and quotes, and right to left for Arabic and its relatives.
+        "lang": detect_language(content) or "en",
+        "notes": [PROVENANCE] + ([f"Drawn from: {', '.join(names)}."] if names else []),
+    }
+    return typst.compile(_PDF_PAGE.encode("utf-8"), sys_inputs={"doc": json.dumps(doc, ensure_ascii=False)})
 
 
 def safe_filename(title: str, extension: str = "docx") -> str:

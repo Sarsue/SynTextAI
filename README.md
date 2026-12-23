@@ -32,8 +32,10 @@ provider. With your own models, nothing leaves. See
 3. **Pin.** Everyone opens it in their browser and pins it to their phone or
    computer, like an app.
 
-Run the download again any time to update. `Syntext stop` in a terminal stops
-it. Syntext keeps its files in a `Syntext` folder in your home folder.
+Run the download again any time to update. It backs up your database first, and
+goes back to the version you had if the new one does not start. `Syntext stop` in
+a terminal stops it. Syntext keeps its files in a `Syntext` folder in your home
+folder.
 
 Direct downloads:
 [Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·

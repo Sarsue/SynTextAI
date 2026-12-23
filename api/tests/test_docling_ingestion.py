@@ -10,6 +10,7 @@ come out.
 2. A table is a table: a Markdown header row, and no row cut in half, in every
    chunk that carries part of it.
 """
+import json
 import io
 
 import pytest
@@ -74,15 +75,15 @@ def test_a_document_without_pages_is_cited_by_section():
 # country), gets its rows and columns back from the PDF's word positions.
 
 def _pdf(rows, xs, top=700, step=14):
-    import fitz
+    import typst
 
-    doc = fitz.open()
-    page = doc.new_page(width=612, height=792)
-    for i, row in enumerate(rows):
-        for x, text in zip(xs, row):
-            if text:
-                page.insert_text((x, 792 - (top - i * step)), text, fontsize=9)
-    return doc.tobytes()
+    # Each word at its own place, by its baseline, on a US Letter page.
+    page = """#set page(width: 612pt, height: 792pt, margin: 0pt)
+#set text(size: 9pt, top-edge: "baseline", bottom-edge: "baseline")
+#for w in json(bytes(sys.inputs.words)) { place(top + left, dx: w.at(0) * 1pt, dy: w.at(1) * 1pt, w.at(2)) }"""
+    words = [[x, 792 - (top - i * step), text]
+             for i, row in enumerate(rows) for x, text in zip(xs, row) if text]
+    return typst.compile(page.encode(), sys_inputs={"words": json.dumps(words)})
 
 
 def _one_cell_table(text):

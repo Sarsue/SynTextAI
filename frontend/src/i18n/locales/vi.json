@@ -744,5 +744,10 @@
   "It could not be opened. If it is only in the cloud, make it available on this computer.": "Không mở được tệp. Nếu tệp chỉ có trên đám mây, hãy tải nó về máy tính này.",
   "It could not be stored. It will be tried again.": "Không lưu được tệp. Sẽ thử lại.",
   "{count} files Syntext can read.": "{count} tệp Syntext đọc được.",
-  "{count} still saving.": "{count} tệp vẫn đang lưu."
+  "{count} still saving.": "{count} tệp vẫn đang lưu.",
+  "Download": "Tải xuống",
+  "Try again": "Thử lại",
+  "Reading {name} again.": "Đang đọc lại {name}.",
+  "Could not try {name} again.": "Không thể thử lại {name}.",
+  "Could not download {name}.": "Không thể tải xuống {name}."
 }

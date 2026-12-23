@@ -86,13 +86,14 @@ def object_path_from_url(file_url: str) -> Optional[str]:
     return None
 
 
-def generate_signed_url(file_url: str, ttl: timedelta = SIGNED_URL_TTL) -> Optional[str]:
+def generate_signed_url(file_url: str, ttl: timedelta = SIGNED_URL_TTL, download: bool = False) -> Optional[str]:
     """Mint a short-lived read URL for a stored object.
 
     The active backend decides what kind of URL that is: a presigned URL for
     S3, or a signature-carrying link to this app's /files/raw route for local
     storage. Either way it opens in the viewer's iframe without a login header
-    and honours the #page=N citation anchor.
+    and honours the #page=N citation anchor. With download, the browser saves
+    the file under the name it was uploaded with instead.
 
     Returns None rather than raising: a file whose URL cannot be signed should
     surface as "can't open this" in the viewer, not a 500 on the whole request.
@@ -102,7 +103,7 @@ def generate_signed_url(file_url: str, ttl: timedelta = SIGNED_URL_TTL) -> Optio
         logger.warning("Cannot sign unrecognised file_url: %s", file_url)
         return None
     try:
-        return get_backend().signed_url(object_path, ttl)
+        return get_backend().signed_url(object_path, ttl, download=download)
     except Exception as e:
         logger.error(f"Error signing URL for {object_path}: {e}")
         return None

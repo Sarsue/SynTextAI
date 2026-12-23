@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Download } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiFetch } from '../api';
@@ -6,6 +7,7 @@ import './FileViewerComponent.css';
 import { UploadedFile, ProcessingStatus } from './types';
 import { useUserContext } from '../UserContext';
 import { useT } from '../i18n';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -120,6 +122,23 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
         const el = document.getElementById(`extracted-page-${citedPage}`);
         if (el) el.scrollIntoView({ block: 'start' });
     }, [pages, citedPage]);
+
+    // The original file, saved under its own name. The link is minted for this
+    // click, like the one the viewer opens with, so losing access stops it too.
+    const download = async () => {
+        try {
+            const res = await apiFetch(`api/v1/files/${file.id}/access-url?download=true`);
+            const url = res.ok ? (await res.json()).url : null;
+            if (!url) throw new Error(`status ${res.status}`);
+            const link = document.createElement('a');
+            link.href = url;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } catch {
+            onError(t('Could not download {name}.', { name: file.file_name }));
+        }
+    };
 
     const renderFileContent = () => {
         if (!fileType) {
@@ -237,8 +256,11 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                 // gap-4, grid), so the sizing here wins without !important.
                 className={`file-viewer-dialog flex flex-col w-[96vw] max-w-[96vw] sm:max-w-[1800px] h-[92vh] p-0 gap-0 overflow-hidden ${darkMode ? 'dark-mode' : ''}`}
             >
-                <DialogHeader className="px-4 py-3 border-b shrink-0 pr-12">
-                    <DialogTitle className="truncate text-left">{file.file_name}</DialogTitle>
+                <DialogHeader className="px-4 py-2 border-b shrink-0 pr-12 flex-row items-center gap-3">
+                    <DialogTitle className="truncate text-left min-w-0">{file.file_name}</DialogTitle>
+                    <Button variant="outline" size="sm" className="shrink-0" onClick={download}>
+                        <Download className="size-3.5" /> {t('Download')}
+                    </Button>
                     <DialogDescription className="sr-only">
                         {t('Document preview for {name}', { name: file.file_name })}
 

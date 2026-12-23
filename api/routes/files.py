@@ -16,7 +16,7 @@ from ..core.utils import (
     workspace_object_path,
     SIGNED_URL_TTL,
 )
-from ..core.storage_backends import get_backend, verify_signature, content_type_for
+from ..core.storage_backends import get_backend, saved_as, verify_signature, content_type_for
 import logging
 import asyncio
 from ..ingestion.media import SPEECH_OFF, is_media, speech_available
@@ -466,6 +466,7 @@ async def serve_stored_file(
     object_path: str,
     e: int = Query(..., description="Expiry, unix seconds"),
     s: str = Query(..., description="HMAC signature"),
+    download: bool = Query(False, description="Save the file instead of showing it"),
 ):
     """Stream a stored document to the viewer's iframe, for the local backend.
 
@@ -486,7 +487,10 @@ async def serve_stored_file(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     headers = {
-        "Content-Disposition": "inline",
+        # inline so the browser renders the PDF (and the #page=N citation
+        # anchor works) instead of downloading it.
+        "Content-Disposition": saved_as(object_path) if download else "inline",
+        # Private to this viewer and no longer than the signed link lives.
         "Cache-Control": "private, max-age=1800",
     }
     # From disk, with range requests: a video player seeks (a citation's #t=)
@@ -505,13 +509,7 @@ async def serve_stored_file(
     return Response(
         content=data,
         media_type=content_type_for(object_path),
-        headers={
-            # inline so the browser renders the PDF (and the #page=N citation
-            # anchor works) instead of downloading it.
-            "Content-Disposition": "inline",
-            # Private to this viewer and no longer than the signed link lives.
-            "Cache-Control": "private, max-age=1800",
-        },
+        headers=headers,
     )
 
 @files_router.get("/{file_id}/status", response_class=JSONResponse)
@@ -540,6 +538,7 @@ async def get_file_status(
 @files_router.get("/{file_id}/access-url", response_class=JSONResponse)
 async def get_file_access_url(
     file_id: int,
+    download: bool = Query(False, description="A link that saves the file instead of showing it"),
     user_data: Dict = Depends(authenticate_user),
     store: RepositoryManager = Depends(get_store),
 ):
@@ -563,7 +562,7 @@ async def get_file_access_url(
         # Pre-workspace rows fall back to the uploader.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
-    signed = generate_signed_url(file_record.get("file_url") or "")
+    signed = generate_signed_url(file_record.get("file_url") or "", download=download)
     if not signed:
         raise HTTPException(status_code=502, detail="Could not open this document")
 
@@ -715,6 +714,28 @@ async def get_files_status(
     except Exception as e:
         logger.error(f"Error getting files status for ids={ids}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Could not get files status")
+
+@files_router.post("/{file_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+async def retry_file(
+    file_id: int,
+    user_data: Dict = Depends(authenticate_user),
+    store: RepositoryManager = Depends(get_store),
+):
+    """Read a failed document again, without uploading it again."""
+    user_id = user_data["user_id"]
+    record = await store.file_repo.get_file_by_id(file_id)
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    workspace_id = record.get("workspace_id")
+    if workspace_id is not None:
+        await assert_workspace_capability(store, user_id, workspace_id, Capability.UPLOAD_DOCUMENT)
+    elif record.get("user_id") != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    if not await store.agent_run_repo.retry_ingest(file_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Only a document that failed can be tried again")
+    return {"id": file_id, "status": "uploaded"}
+
 
 # Route to delete a file
 @files_router.delete("/{file_id}", status_code=status.HTTP_204_NO_CONTENT)

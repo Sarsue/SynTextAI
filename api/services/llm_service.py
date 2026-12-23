@@ -202,14 +202,34 @@ def cost_summary(ledger: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+class ProviderUnavailable(RuntimeError):
+    """The AI service could not be reached, was busy, or was down.
+
+    Apart from every other failure because it is not about the document or the
+    question: the same request is likely to work later. The worker puts a
+    document back in the queue on this (workers/worker.py) instead of failing it.
+    """
+
+
+def _is_passing(err: Exception | None) -> bool:
+    """True for a failure that waiting can fix. A refused key or a bad request is not."""
+    if isinstance(err, httpx.HTTPStatusError):
+        return err.response.status_code in (408, 425, 429) or err.response.status_code >= 500
+    return isinstance(err, httpx.TransportError)
+
+
 async def _post_json(
     url: str,
     headers: Dict[str, str],
     payload: Dict[str, Any],
     attempts: int = 3,
     accept: Optional[Callable[[Dict[str, Any]], bool]] = None,
+    raise_unavailable: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """POST with exponential backoff, yielding the loop between attempts.
+
+    Gives None when every attempt failed. With raise_unavailable, a failure
+    that waiting can fix raises ProviderUnavailable instead.
 
     The backoff used to be time.sleep, which stops every other query on this
     worker as well as the one being retried.
@@ -238,6 +258,8 @@ async def _post_json(
         await asyncio.sleep(delay)
         delay *= 2
     logger.error(f"Inference request to {url} failed after {attempts} attempts: {last_err}")
+    if raise_unavailable and _is_passing(last_err):
+        raise ProviderUnavailable(f"The AI service did not answer: {type(last_err).__name__}")
     return None
 
 
@@ -631,7 +653,7 @@ async def get_text_embeddings_in_batches(
     async def run(batch: List[str]) -> List[List[float]]:
         async with semaphore:
             url, headers, data = _embedding_request(batch)
-            body = await _post_json(url, headers, data)
+            body = await _post_json(url, headers, data, raise_unavailable=True)
             if not body:
                 raise ValueError("Batch embedding failed")
             got = [item.get("embedding") for item in body.get("data", [])]

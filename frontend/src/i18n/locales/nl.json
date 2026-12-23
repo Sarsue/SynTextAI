@@ -822,5 +822,10 @@
   "{count} still saving.": {
     "one": "{count} wordt nog opgeslagen.",
     "other": "{count} worden nog opgeslagen."
-  }
+  },
+  "Download": "Downloaden",
+  "Try again": "Opnieuw proberen",
+  "Reading {name} again.": "{name} wordt opnieuw gelezen.",
+  "Could not try {name} again.": "{name} kon niet opnieuw worden geprobeerd.",
+  "Could not download {name}.": "{name} kon niet worden gedownload."
 }

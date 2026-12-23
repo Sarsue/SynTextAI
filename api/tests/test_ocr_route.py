@@ -24,11 +24,11 @@ TEXT = {
 }
 
 
-def scan(text: str) -> bytes:
+def scan(text: str, face: Path = FONT) -> bytes:
     """A one-page image-only PDF of these words, 200 dpi, wrapped to the page."""
-    if not FONT.exists():
-        pytest.skip("DejaVu font not installed here")
-    font = ImageFont.truetype(str(FONT), 34)
+    if not face.exists():
+        pytest.skip(f"{face.name} not installed here")
+    font = ImageFont.truetype(str(face), 34)
     img = Image.new("RGB", (1700, 2200), "white")
     draw = ImageDraw.Draw(img)
     words, line, y = (text + " ") * 6, "", 150
@@ -72,9 +72,8 @@ def test_ocr_options_for_each_kind_of_route():
 
 def test_a_korean_scan_goes_to_the_korean_reader():
     # Hangul: the default reader cannot read it, so the comparison decides.
-    if not Path("/usr/share/fonts/truetype/noto").exists() and not list(Path("/usr/share/fonts").rglob("*CJK*")):
-        pytest.skip("no Hangul font to draw a Korean scan with")
-    route, why = dp._ocr_route(scan("납세자는 세법을 준수하기 위해 무엇을 해야 하는지 알 권리가 있습니다."))
+    route, why = dp._ocr_route(scan("납세자는 세법을 준수하기 위해 무엇을 해야 하는지 알 권리가 있습니다.",
+                                    Path("/usr/share/fonts/truetype/nanum/NanumGothic.ttf")))
     assert route == "rapidocr:korean", why
 
 

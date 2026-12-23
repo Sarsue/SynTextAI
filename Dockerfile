@@ -100,6 +100,11 @@ RUN --mount=type=cache,target=/var/cache/apt \
     tesseract-ocr-ara \
     tesseract-ocr-fas \
     tesseract-ocr-urd \
+    # For drafts saved as PDF (api/services/document_export.py): most scripts,
+    # then Chinese and Japanese, then Korean.
+    fonts-noto-core \
+    fonts-droid-fallback \
+    fonts-nanum \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 

@@ -15,7 +15,7 @@ import hashlib
 import logging
 from typing import Dict, List, Any, Optional, Tuple
 
-from api.services.llm_service import get_text_embeddings_in_batches
+from api.services.llm_service import ProviderUnavailable, get_text_embeddings_in_batches
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +180,10 @@ class FileProcessor(ABC):
                     fresh = await get_text_embeddings_in_batches(
                         [content for _, content in wanted], batch_size=50
                     )
+                except ProviderUnavailable:
+                    # Not this document's fault. The worker tries it again
+                    # later; the pages stored so far are kept and skipped.
+                    raise
                 except Exception as e:
                     logger.error(f"Embedding generation failed for batch: {e}")
                     raise ValueError(f"Failed to generate embeddings: {e}")

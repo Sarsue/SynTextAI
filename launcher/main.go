@@ -4,7 +4,8 @@
 // check Docker, fetch the current docker-compose.selfhost.yml into a Syntext
 // folder in the home directory, pull the published image, start it, wait
 // until it answers, and open the setup link (or the app, once set up) in the
-// browser. Running it again updates Syntext to the newest release.
+// browser. Running it again updates Syntext to the newest release, after a
+// backup, and goes back to the old one if the new one does not start.
 //
 //	Syntext          install, start or update, then open the browser
 //	Syntext stop     stop Syntext (your documents and data stay)
@@ -81,6 +82,12 @@ func run(args []string) int {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fail("Could not create %s: %v", dir, err)
 	}
+	// What is here now, before anything new replaces it (update.go).
+	oldCompose, _ := os.ReadFile(filepath.Join(dir, composeFile))
+	previous := ""
+	if len(oldCompose) > 0 {
+		previous = runningImage()
+	}
 	if err := fetchCompose(); err != nil {
 		return fail("%v", err)
 	}
@@ -96,17 +103,9 @@ func run(args []string) int {
 		}
 		fmt.Println("Could not download a newer Syntext; starting the one already here.")
 	}
-	fmt.Println("Starting Syntext.")
-	if err := compose(true, "up", "-d", "--no-build"); err != nil {
-		return fail("Syntext did not start. Run Syntext again; if it fails again, send us the output above.")
+	if err := start(port, previous, oldCompose); err != nil {
+		return fail("%v", err)
 	}
-
-	fmt.Print("Waiting for Syntext to answer")
-	if !waitHealthy(port, 10*time.Minute) {
-		fmt.Println()
-		return fail("Syntext did not answer after 10 minutes. See what happened with:\n  cd %q && docker compose -f %s logs app", dir, composeFile)
-	}
-	fmt.Println()
 
 	link := fmt.Sprintf("http://localhost:%d", port)
 	setup := false
@@ -192,7 +191,7 @@ func warnLowMemory() {
 	}
 	gib := float64(b) / (1 << 30)
 	if gib < minMemGiB {
-		fmt.Printf("Docker has %.1f GB of memory. Syntext needs about 8 GB to read large documents.\n", gib)
+		fmt.Printf("Docker has %.1f GB of memory. Syntext needs 6 GB, and better 8 GB, to read large documents.\n", gib)
 		fmt.Println("Raise it in Docker Desktop: Settings, Resources, Memory. Continuing anyway.")
 		fmt.Println()
 	}
@@ -277,6 +276,9 @@ func waitHealthy(port int, limit time.Duration) bool {
 			if resp.StatusCode == http.StatusOK {
 				return true
 			}
+		}
+		if keepsCrashing() {
+			return false
 		}
 		fmt.Print(".")
 		time.Sleep(5 * time.Second)

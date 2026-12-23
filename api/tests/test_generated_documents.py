@@ -575,10 +575,10 @@ def test_the_prompt_forbids_citing_segment_numbers_in_the_output():
 
 def _pdf_text(payload: bytes):
     """Every page's text, read back the way any PDF reader would."""
-    import fitz
+    import pypdfium2
 
-    doc = fitz.open(stream=payload, filetype="pdf")
-    return doc, "\n".join(page.get_text() for page in doc)
+    doc = pypdfium2.PdfDocument(payload)
+    return doc, "\n".join(page.get_textpage().get_text_bounded() for page in doc)
 
 
 async def test_a_draft_downloads_as_a_pdf(store, tenant, draft, client):
@@ -633,8 +633,7 @@ async def test_headings_lists_and_tables_reach_the_pdf(store, tenant, workspace,
 
 
 async def test_a_long_document_paginates(store, tenant, workspace, client):
-    """Story lays out and breaks pages itself; this proves the loop that drives
-    it actually asks for more than one."""
+    """More than a page of draft is more than a page of PDF, to its last line."""
     long_doc = await store.draft_repo.create(
         workspace_id=workspace["id"], created_by=tenant.owner,
         title="Long", prompt="p",
@@ -656,10 +655,10 @@ async def test_a_long_document_paginates(store, tenant, workspace, client):
 async def test_angle_brackets_in_the_text_do_not_break_the_pdf(
     store, tenant, workspace, client
 ):
-    """Text is escaped before markdown becomes HTML.
+    """Text is placed as text, never read as layout commands.
 
-    Escaping afterwards would turn "a < b" into markup MuPDF reads as an unknown
-    tag, and the rest of the paragraph disappears. The drafting prompt asks for
+    Read as markup, "a < b" would open a tag and the rest of the paragraph
+    would disappear. The drafting prompt asks for
     "TO BE COMPLETED: <what is missing>", so this is the normal case, not an
     exotic one.
     """
@@ -676,6 +675,38 @@ async def test_angle_brackets_in_the_text_do_not_break_the_pdf(
     _, text = _pdf_text(res.content)
     assert "the autoclave temperature" in text, "an angle-bracketed gap vanished"
     assert "Also 5 < 6 & 7 > 2." in text
+
+
+def test_typst_commands_in_a_draft_are_only_text():
+    from api.services.document_export import markdown_to_pdf
+
+    line = '#read("/etc/passwd") $x$ @ref <label> \\ // gone? *'
+    _, text = _pdf_text(markdown_to_pdf(line + "\n\n| #a | $b |\n|---|---|\n| ] | [ |\n", title="#panic()"))
+    for expected in ('#read("/etc/passwd") $x$ @ref <label>', "// gone?", "#panic()", "#a", "$b"):
+        assert expected in text
+
+
+@pytest.mark.parametrize("words, font", [
+    ("Kiểm tra mức dầu trước", "NotoSans-"), ("Проверьте уровень масла", "NotoSans-"),
+    ("Ελέγξτε το λάδι τώρα", "NotoSans-"), ("检查油位然后启动", "DroidSansFallback"),
+    ("油の量を確認してください", "DroidSansFallback"), ("오일 레벨을 확인하십시오", "NanumGothic"),
+    ("تحقق من مستوى الزيت", "NotoSansArabic"), ("तेल का स्तर जाँचें", "NotoSansDevanagari"),
+    ("ตรวจสอบระดับน้ำมัน", "NotoSansThai")])
+def test_every_script_is_drawn_in_a_font_that_has_it(words, font):
+    """A letter no font has prints as an empty box but still copies as text, so
+    reading the words back proves nothing. Korean did this on 2026-12-23."""
+    import ctypes
+
+    import pypdfium2.raw as raw
+    from api.services.document_export import markdown_to_pdf
+
+    doc, _ = _pdf_text(markdown_to_pdf(f"## Only\n\n{words}"))
+    drawn = {}
+    for item in doc[0].get_objects(filter=[raw.FPDF_PAGEOBJ_TEXT]):
+        name = ctypes.create_string_buffer(200)
+        raw.FPDFFont_GetBaseFontName(raw.FPDFTextObj_GetFont(item.raw), name, 200)
+        drawn.setdefault(name.value.decode().split("+")[-1], 0)
+    assert any(name.startswith(font) for name in drawn), drawn
 
 
 async def test_an_unknown_format_is_refused(store, tenant, draft, client):
@@ -741,10 +772,11 @@ async def test_a_numbered_procedure_with_sub_bullets_keeps_counting(
     top = [t for d, o, t in lists[0].items if d == 0 and o]
     assert len(top) == 3, f"expected 3 numbered steps, got {len(top)}"
 
-    # And the HTML the PDF is laid out from keeps them in one <ol>.
-    html = document_export.blocks_to_html(blocks)
-    assert html.count("<ol>") == 1, "the numbered steps were split across lists"
-    assert html.count("<ul>") == 2, "the notes did not nest under their steps"
+    # And the PDF is laid out from one numbered list, the notes under their steps.
+    nested = document_export._nested(lists[0].items)
+    assert [(l["ordered"], len(l["items"])) for l in nested] == [(True, 3)]
+    notes = [[(l["ordered"], len(l["items"])) for l in step["lists"]] for step in nested[0]["items"]]
+    assert notes == [[(False, 2)], [(False, 1)], []]
 
     d = await store.draft_repo.create(
         workspace_id=workspace["id"], created_by=tenant.owner,

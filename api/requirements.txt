@@ -44,8 +44,8 @@ onnxruntime==1.23.2
 py3langid==0.4.0
 
 # Writing drafts out (api/services/document_export.py), not reading uploads:
-# PyMuPDF's Story lays out the PDF, python-docx writes the Word file.
-PyMuPDF==1.28.2
+# Typst lays out the PDF, python-docx writes the Word file.
+typst==0.15.2  # drafts as PDF (services/document_export.py); Apache licence, no system libraries
 python-docx>=1.1.0
 
 # Redis client (imported in routes)

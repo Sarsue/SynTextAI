@@ -822,5 +822,10 @@
   "{count} still saving.": {
     "one": "{count} ainda a ser guardado.",
     "other": "{count} ainda a serem guardados."
-  }
+  },
+  "Download": "Baixar",
+  "Try again": "Tentar novamente",
+  "Reading {name} again.": "Lendo {name} novamente.",
+  "Could not try {name} again.": "Não foi possível tentar {name} novamente.",
+  "Could not download {name}.": "Não foi possível baixar {name}."
 }

@@ -8,7 +8,8 @@ in commit messages and in comments beside the code. Keep this under 150 lines.
 
 A team uploads its documents and asks questions. Every answer is cited to its
 page, and each citation is checked against that page before the reader sees
-it. Small businesses with document-heavy work; taking payments since 2026-08-03.
+it. For small businesses with document-heavy work. Free to run; there is no
+billing in the app (see "No billing, no hosting").
 
 ## Stack
 
@@ -846,6 +847,32 @@ restarts existing containers. After a failed update those hold the failed
 version, so the rollback re-ran its migration. Now `grep -x ... >/dev/null`, and
 `up -d` recreates containers from the current image.
 
+**The double-click launcher does the same** (2026-12-23, `launcher/update.go`).
+It used to pull and start whatever was newest with no backup. Now, when the image
+changed, it dumps the database to `~/Syntext/backups/syntext-backup-before-update-*`
+(newest 3 kept, readable by `./syntext restore`, uploaded files not included
+because an update never touches them), starts the new version, and if it does not
+answer, or Docker has restarted it five times, puts back the old compose file,
+image and, if the schema moved, the database. A version that failed is not tried
+again. Checked for real on a Mac: an update whose migration dropped
+`organizations` and whose app would not start was undone in under a minute with
+the data back. People have it only once they download the launcher again.
+
+## When a document fails
+
+A document is retried only for what waiting can fix. `_post_json(raise_unavailable=
+True)` turns no connection, a timeout, 429 or a 5xx into `ProviderUnavailable`; the
+worker puts the run back with `run_after` 1, 5, 15 and 60 minutes later, counted in
+the payload so it does not use up `attempts` (those are for a dead worker). Pages
+already stored are skipped. A refused key or an unreadable file fails at once.
+Either way a person can press Try again (`POST /files/{id}/retry`), which repeats
+the last run's payload. Until 2026-12-23 three quick tries, about 7 seconds, then
+failed the document for good.
+
+Questions, uploads and add-on runs each have their own lane and their own count
+per person. Counted together, someone with three uploads waiting could not get an
+answer until one finished.
+
 ## Production: the home server
 
 Since 2026-12-05 syntextai.com runs on a Dell G3 3779 laptop at home (i7-8750H,
@@ -1001,9 +1028,9 @@ run_type `addon_job`, priority 300, max_attempts 2. No new queue: the worker's
 claim, lease renewal and sweeper apply unchanged. The worker imports add-ons at
 start (`core.addons.load_for_worker`, label check, no `register`) and runs jobs
 through `run_job` in their own lane: `ADDON_CONCURRENCY` (1), its own room in
-`MAX_INFLIGHT`, and `fetch_pending_runs` will not claim an add-on run while the
-lane is full, because a claimed run waiting on the semaphore would still hold an
-in-flight slot an upload could use. Control and progress live in the run's
+`MAX_INFLIGHT`, and `fetch_pending_runs` never claims more in a lane (question,
+upload, add-on) than the lane runs, because a claimed run waiting on the
+semaphore would still hold an in-flight slot another lane could use. Control and progress live in the run's
 `result` JSON, written with one atomic `||` merge so a stop from the app and
 progress from the worker never overwrite each other. Every attempt first removes
 the outputs the last attempt recorded (drafts and files saved through
@@ -1473,6 +1500,14 @@ each part is also searched on its own, and the writer is given the list of parts
 
 ## Decisions not to relearn
 
+- **Typst, not PyMuPDF, makes the PDFs** (2026-12-23). PyMuPDF is AGPL, stricter
+  than our Apache licence and a problem for closed add-ons and a desktop build.
+  Typst is Apache, one wheel for Windows, Mac and Linux. fpdf2 (LGPL), ReportLab
+  (no script shaping by default) and WeasyPrint (needs Pango installed) lost on
+  that. Fonts matter: Debian's Droid Sans Fallback has no Korean and printed empty
+  boxes that still copied as the right text, so the test asks which font drew each
+  script. Nothing may bring PyMuPDF back, tests included.
+
 - Search adds two scores, meaning and the share of the question's telling words,
   both 0 to 1 (2026-12-14). It merged ranked lists until then, because a cosine and
   `ts_rank_cd` share no scale. True, and the answer was a better word score, not
@@ -1535,7 +1570,9 @@ each part is also searched on its own, and the writer is given the list of parts
   one's runs; there is one worker today.
 - One document is read at a time per worker, so a long one (a 300-page tax
   publication with dozens of big tables) holds everyone else's uploads behind
-  it. Table decoding is now faster (above); there is no per-document time limit.
+  it, though never their questions. People with documents waiting take turns.
+  Table decoding is now faster (above); there is no per-document time limit, so
+  a file that hangs the reader still stops all reading.
 
 **Step 6: behaviour is a setting, not code** (2026-12-12). Tools declare
 `settings=` (per workspace) and people save filled-in forms as recipes (no

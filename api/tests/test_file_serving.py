@@ -47,6 +47,17 @@ async def test_a_signed_link_opens_the_document_inline(client):
 
 
 @pytest.mark.asyncio
+async def test_a_download_link_saves_the_file_under_its_own_name(client):
+    """Not under the row id storage puts in front of it."""
+    signed = generate_signed_url(_store("workspaces/7/12-Prüf-liste.xlsx", b"PK"), download=True)
+    path, e, s = _path_and_query(signed)
+    assert "download=true" in signed
+    r = await client.as_(None).get(path, params={"e": e, "s": s, "download": "true"})
+    assert r.status_code == 200 and r.content == b"PK"
+    assert r.headers["content-disposition"] == "attachment; filename*=UTF-8''Pr%C3%BCf-liste.xlsx"
+
+
+@pytest.mark.asyncio
 async def test_a_tampered_path_is_refused(client):
     """A signature is for one exact path. Point it at another object and it must
     fail, or anyone could read any file by editing the path."""

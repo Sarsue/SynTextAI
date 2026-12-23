@@ -71,3 +71,27 @@ func TestLastLine(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestABackupReadsBackAndOldOnesGo(t *testing.T) {
+	folder := t.TempDir()
+	mine := filepath.Join(folder, "syntext-backup-20260101-000000.tar.gz")
+	os.WriteFile(mine, []byte("a person's own"), 0o600)
+	for _, day := range []string{"01", "02", "03", "04", "05"} {
+		path := filepath.Join(folder, backupPrefix+"202612"+day+"-120000.tar.gz")
+		if err := writeArchive(path, map[string][]byte{"./manifest.txt": []byte("m"), "./database.dump": []byte("PGDMP" + day)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dropOldBackups(folder)
+	left, _ := filepath.Glob(filepath.Join(folder, "*"))
+	if len(left) != keepBackups+1 {
+		t.Fatalf("kept %v", left)
+	}
+	if _, err := os.Stat(mine); err != nil {
+		t.Fatal("removed a backup it did not make")
+	}
+	got, err := readArchive(filepath.Join(folder, backupPrefix+"20261205-120000.tar.gz"), "./database.dump")
+	if err != nil || string(got) != "PGDMP05" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}

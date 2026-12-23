@@ -286,8 +286,7 @@ async def test_the_worker_never_lets_addon_jobs_take_an_upload_slot(store, tenan
         run_type="test_lane_ingest", agent_name="test", agent_version=None, payload={},
         user_id=tenant.owner, workspace_id=ws, priority=-1000)
     # The lane is full: one add-on job is already running in this process.
-    monkeypatch.setattr(worker, "claimed_addon_runs", {uuid.uuid4()})
-    monkeypatch.setattr(worker, "inflight_by_user", {})
+    monkeypatch.setattr(worker, "claimed_runs", {uuid.uuid4(): ("addon", None)})
     try:
         claimed = await worker.fetch_pending_runs(limit=1)
         assert [str(run_id) for run_id, _ in claimed] == [str(ingest_run)]

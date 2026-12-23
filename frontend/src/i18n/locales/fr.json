@@ -822,5 +822,10 @@
   "{count} still saving.": {
     "one": "{count} en cours d'enregistrement.",
     "other": "{count} en cours d'enregistrement."
-  }
+  },
+  "Download": "Télécharger",
+  "Try again": "Réessayer",
+  "Reading {name} again.": "Nouvelle lecture de {name}.",
+  "Could not try {name} again.": "Impossible de réessayer {name}.",
+  "Could not download {name}.": "Impossible de télécharger {name}."
 }

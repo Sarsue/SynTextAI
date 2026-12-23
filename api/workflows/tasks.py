@@ -9,7 +9,7 @@ from api.core.timing import emit, stage
 from api.core.utils import download_document, delete_document, delete_workspace_objects
 from api.repositories.repository_manager import RepositoryManager
 from api.query.retrieval import retrieve
-from api.services.llm_service import cost_ledger, cost_summary, get_text_embeddings_in_batches
+from api.services.llm_service import ProviderUnavailable, cost_ledger, cost_summary
 from api.services.answer_composer import AnswerComposer
 from api.core.websocket_manager import websocket_manager
 from dotenv import load_dotenv
@@ -205,6 +205,8 @@ async def _process_file_data_impl(
                 "error_message": None,
             }
 
+        except ProviderUnavailable:
+            raise  # the worker puts it back in the queue (workers/worker.py)
         except Exception as e:
             error_msg = f"Fatal error in file processing pipeline: {str(e)[:1000]}"
             return await handle_processing_error(file_id_int, error_msg)
@@ -302,7 +304,7 @@ async def run_query_pipeline(
         logger.warning(
             {
                 "event": "run_query_pipeline.agent_failed_fallback",
-                "message": message,
+                "message": safe_text(message),
                 "error": str(agent_error),
             }
         )

@@ -874,5 +874,10 @@
     "few": "{count} ещё сохраняются.",
     "many": "{count} ещё сохраняются.",
     "other": "{count} ещё сохраняются."
-  }
+  },
+  "Download": "Скачать",
+  "Try again": "Повторить",
+  "Reading {name} again.": "{name}: читаем снова.",
+  "Could not try {name} again.": "Не удалось повторить чтение {name}.",
+  "Could not download {name}.": "Не удалось скачать {name}."
 }

@@ -81,6 +81,17 @@ def content_type_for(name: str) -> str:
 
 # ── Signed local URLs ────────────────────────────────────────────────────────
 #
+def saved_as(object_path: str) -> str:
+    """The header that makes a browser save a stored file under its own name.
+
+    Stored names carry the file's row id in front (workspace_object_path),
+    which nobody wants in their Downloads folder.
+    """
+    name = object_path.rsplit("/", 1)[-1]
+    number, dash, rest = name.partition("-")
+    return f"attachment; filename*=UTF-8''{quote(rest if dash and number.isdigit() and rest else name, safe='')}"
+
+
 # The local backend cannot ask a cloud to sign a URL, so the app signs its own:
 # a link to /files/raw carrying the object path, an expiry, and an HMAC over
 # both. Anyone can open the link until it expires; nobody can forge one for a
@@ -147,7 +158,7 @@ class StorageBackend(ABC):
     def list_prefix(self, prefix: str) -> Iterable[str]: ...
 
     @abstractmethod
-    def signed_url(self, object_path: str, ttl: timedelta) -> Optional[str]: ...
+    def signed_url(self, object_path: str, ttl: timedelta, download: bool = False) -> Optional[str]: ...
 
 
 class LocalStorageBackend(StorageBackend):
@@ -229,7 +240,7 @@ class LocalStorageBackend(StorageBackend):
             if path.is_file():
                 yield str(path.relative_to(root))
 
-    def signed_url(self, object_path: str, ttl: timedelta) -> Optional[str]:
+    def signed_url(self, object_path: str, ttl: timedelta, download: bool = False) -> Optional[str]:
         import time
         if not _signing_secret():
             logger.error(
@@ -244,7 +255,7 @@ class LocalStorageBackend(StorageBackend):
         # extension off the URL, and Chrome's PDF viewer needs #page=N to sit on
         # a .pdf URL.
         encoded = quote(object_path, safe="/")
-        return f"{public_app_url()}/api/v1/files/raw/{encoded}?e={expiry}&s={signature}"
+        return f"{public_app_url()}/api/v1/files/raw/{encoded}?e={expiry}&s={signature}" + ("&download=true" if download else "")
 
 
 class S3StorageBackend(StorageBackend):
@@ -328,14 +339,14 @@ class S3StorageBackend(StorageBackend):
             for item in page.get("Contents", []):
                 yield item["Key"]
 
-    def signed_url(self, object_path: str, ttl: timedelta) -> Optional[str]:
+    def signed_url(self, object_path: str, ttl: timedelta, download: bool = False) -> Optional[str]:
         try:
             return self._client.generate_presigned_url(
                 "get_object",
                 Params={
                     "Bucket": self._bucket,
                     "Key": object_path,
-                    "ResponseContentDisposition": "inline",
+                    "ResponseContentDisposition": saved_as(object_path) if download else "inline",
                 },
                 ExpiresIn=int(ttl.total_seconds()),
             )

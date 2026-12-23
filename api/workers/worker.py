@@ -112,8 +112,10 @@ INGEST_CONCURRENCY = int(os.getenv("INGEST_CONCURRENCY", "2"))
 # A file at or above this size takes the exclusive heavy slot.
 HEAVY_FILE_BYTES = int(os.getenv("HEAVY_FILE_BYTES", str(8 * 1024 * 1024)))
 
-# Per-tenant cap on simultaneously running jobs, so one user queueing twenty
-# files cannot starve everyone else. Queries and ingests count together.
+# How many jobs one person may have running in each lane, so nobody queueing
+# twenty of something starves everyone else. Per lane, not in all: counted
+# together, a person with three uploads waiting could not get a question
+# answered until one finished (found 2026-12-23).
 MAX_RUNS_PER_USER = int(os.getenv("MAX_RUNS_PER_USER", "3"))
 
 # Add-on jobs (api/addon/jobs.py) get their own lane, one at a time by default,
@@ -162,11 +164,30 @@ ingest_semaphore = asyncio.Semaphore(INGEST_CONCURRENCY)
 heavy_ingest_semaphore = asyncio.Semaphore(1)
 addon_semaphore = asyncio.Semaphore(ADDON_CONCURRENCY)
 
-# Add-on runs this process has claimed and not finished, for the lane check.
-claimed_addon_runs: set = set()
+# Each kind of work has its own lane, and a lane never claims more than it can
+# run. A claimed run that only waits for a slot still holds one: the self-host
+# setup reads one document at a time, and used to claim three.
+LANES = {
+    "query": QUERY_CONCURRENCY,
+    "ingest": INGEST_CONCURRENCY,
+    "addon": ADDON_CONCURRENCY,
+}
 
-# user_id -> number of runs currently executing, used for the per-tenant cap.
-inflight_by_user: Dict[int, int] = {}
+
+def _lane(run_type: str) -> str:
+    return {"ingest_file": "ingest", ADDON_RUN_TYPE: "addon"}.get(run_type, "query")
+
+
+# Runs this process has claimed and not finished: run id -> (lane, user id).
+claimed_runs: Dict[uuid.UUID, Tuple[str, Optional[int]]] = {}
+
+# (lane, user id) -> when that person last got a turn, so people with documents
+# waiting take turns instead of one person's twenty going first.
+last_turn: Dict[Tuple[str, Optional[int]], float] = {}
+
+# How long to wait before reading a document again when the AI service was down.
+# After the last one the document fails, and a person can press Retry.
+OUTAGE_DELAYS = (60, 300, 900, 3600)
 
 # Runs this process is executing right now. The sweeper must never reclaim one
 # of these, because this process is plainly alive and still working on it.
@@ -523,6 +544,15 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
                     finished_at=datetime.utcnow(),
                 )
                 return
+            except llm_service.ProviderUnavailable as e:
+                if await _wait_for_provider(run_id, str(e)):
+                    # "uploaded" is what the app shows as waiting its turn.
+                    await update_file_status(int(file_id), "uploaded")
+                    return
+                await update_file_status(int(file_id), "failed", error=str(e))
+                await update_agent_run(run_id, status="failed", last_error=str(e)[:2000],
+                                       finished_at=datetime.utcnow())
+                return
             except Exception as e:
                 try:
                     await update_file_status(int(file_id), "failed", error=str(e))
@@ -656,6 +686,29 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
         return
 
 
+async def _wait_for_provider(run_id: uuid.UUID, reason: str) -> bool:
+    """Put a run back in the queue for later. False when it has waited enough.
+
+    Counted in the payload, apart from `attempts`, which counts dead workers:
+    an outage must not use up the chances a crash gets.
+    """
+    store = get_repository_manager()
+    async with store.agent_run_repo.get_async_session() as session:
+        run = await session.get(AgentRun, run_id)
+        waits = int((run.payload or {}).get("outage_waits", 0)) if run else len(OUTAGE_DELAYS)
+        if waits >= len(OUTAGE_DELAYS):
+            return False
+        run.payload = {**run.payload, "outage_waits": waits + 1}
+        run.status = "queued"
+        run.run_after = datetime.utcnow() + timedelta(seconds=OUTAGE_DELAYS[waits])
+        run.locked_by = run.locked_at = run.lease_expires_at = None
+        run.last_error = reason[:2000]
+        run.updated_at = datetime.utcnow()
+        await session.commit()
+    logger.warning("Run %s waits %ss for the AI service: %s", run_id, OUTAGE_DELAYS[waits], reason)
+    return True
+
+
 async def renew_lease(run_id: uuid.UUID) -> bool:
     """Push one running run's lease forward. False means we no longer hold it.
 
@@ -776,56 +829,71 @@ async def reclaim_expired_runs() -> int:
 
 
 async def fetch_pending_runs(limit: int = 10) -> List[Tuple[uuid.UUID, Optional[int]]]:
-    """Claim up to `limit` queued runs, respecting the per-tenant cap.
+    """Claim up to `limit` queued runs, each lane up to its own size.
 
-    Candidates are read in priority order, then filtered against the per-user
-    in-flight count. Rows we decline are simply left untouched, so they stay
-    queued and remain available to this worker's next pass or another worker.
+    Candidates are read in priority order, then filtered against the lane and
+    the per-person count. Within a priority, whoever waited longest since their
+    last turn goes first. Rows we decline are simply left untouched, so they
+    stay queued and remain available to this worker's next pass or another
+    worker.
     """
     if limit <= 0:
         return []
     try:
-        from sqlalchemy import select, or_
+        from sqlalchemy import func, or_, select
 
         store = get_repository_manager()
         worker_id = os.getenv("WORKER_ID") or str(os.getpid())
 
         async with store.agent_run_repo.get_async_session() as session:
             now = datetime.utcnow()
+            due = (AgentRun.status == "queued",
+                   or_(AgentRun.run_after.is_(None), AgentRun.run_after <= now))
+            # Only each person's first few of each kind: a folder of a thousand
+            # files must not fill the whole look and hide everyone behind it.
+            turns = select(
+                AgentRun.id,
+                func.row_number().over(
+                    partition_by=(AgentRun.run_type, AgentRun.user_id),
+                    order_by=(AgentRun.priority.asc(), AgentRun.created_at.asc()),
+                ).label("n"),
+            ).where(*due).subquery()
             stmt = (
                 select(AgentRun)
-                .where(
-                    AgentRun.status == "queued",
-                    or_(AgentRun.run_after.is_(None), AgentRun.run_after <= now),
-                )
+                .where(*due, AgentRun.id.in_(
+                    select(turns.c.id).where(turns.c.n <= max(MAX_RUNS_PER_USER, *LANES.values()))))
                 .order_by(AgentRun.priority.asc(), AgentRun.created_at.asc())
                 .with_for_update(skip_locked=True)
-                # Over-fetch so that skipping a user at their cap does not cost
-                # us the whole batch.
-                .limit(max(limit * 4, 20))
+                .limit(200)
             )
 
             res = await session.execute(stmt)
-            runs = res.scalars().all()
+            waiting = list(res.scalars().all())
 
-            # Provisional per-user tally, seeded from what is already running.
-            tally = dict(inflight_by_user)
+            # Seeded from what is already claimed here.
+            in_lane = {lane: 0 for lane in LANES}
+            theirs: Dict[Tuple[str, Optional[int]], int] = {}
+            for lane, uid in claimed_runs.values():
+                in_lane[lane] += 1
+                theirs[(lane, uid)] = theirs.get((lane, uid), 0) + 1
             claimed: List[Tuple[uuid.UUID, Optional[int]]] = []
+            taken: Dict[uuid.UUID, Tuple[str, Optional[int]]] = {}
             deferred = 0
-            addon_tally = len(claimed_addon_runs)
-            for run in runs:
-                if len(claimed) >= limit:
-                    break
-                if run.run_type == ADDON_RUN_TYPE:
-                    if addon_tally >= ADDON_CONCURRENCY:
-                        continue
-                    addon_tally += 1
-                uid = run.user_id
-                if uid is not None:
-                    if tally.get(uid, 0) >= MAX_RUNS_PER_USER:
-                        deferred += 1
-                        continue
-                    tally[uid] = tally.get(uid, 0) + 1
+            while waiting and len(claimed) < limit:
+                # min keeps the first of equals, so created_at still decides
+                # between people who have had no turn.
+                run = min(waiting, key=lambda r: (
+                    r.priority, last_turn.get((_lane(r.run_type), r.user_id), 0.0)))
+                waiting.remove(run)
+                lane, uid = _lane(run.run_type), run.user_id
+                if in_lane[lane] >= LANES[lane]:
+                    continue
+                if uid is not None and theirs.get((lane, uid), 0) >= MAX_RUNS_PER_USER:
+                    deferred += 1
+                    continue
+                in_lane[lane] += 1
+                theirs[(lane, uid)] = theirs.get((lane, uid), 0) + 1
+                last_turn[(lane, uid)] = time.monotonic()
 
                 run.status = "running"
                 run.locked_by = str(worker_id)
@@ -834,10 +902,10 @@ async def fetch_pending_runs(limit: int = 10) -> List[Tuple[uuid.UUID, Optional[
                 run.lease_expires_at = now + timedelta(minutes=LEASE_MINUTES)
                 run.updated_at = now
                 claimed.append((run.id, uid))
-                if run.run_type == ADDON_RUN_TYPE:
-                    claimed_addon_runs.add(run.id)
+                taken[run.id] = (lane, uid)
 
             await session.commit()
+            claimed_runs.update(taken)
             if deferred:
                 logger.info(f"Deferred {deferred} run(s) whose owner is at the per-user cap of {MAX_RUNS_PER_USER}")
             return claimed
@@ -847,9 +915,7 @@ async def fetch_pending_runs(limit: int = 10) -> List[Tuple[uuid.UUID, Optional[
 
 
 async def _run_tracked(run_id: uuid.UUID, user_id: Optional[int]) -> None:
-    """Run one job while maintaining the per-user in-flight count."""
-    if user_id is not None:
-        inflight_by_user[user_id] = inflight_by_user.get(user_id, 0) + 1
+    """Run one job, and give its lane back when it ends."""
     executing_runs.add(run_id)
     keepalive = asyncio.create_task(_hold_lease(run_id))
     try:
@@ -859,13 +925,7 @@ async def _run_tracked(run_id: uuid.UUID, user_id: Optional[int]) -> None:
     finally:
         keepalive.cancel()
         executing_runs.discard(run_id)
-        claimed_addon_runs.discard(run_id)
-        if user_id is not None:
-            remaining = inflight_by_user.get(user_id, 1) - 1
-            if remaining > 0:
-                inflight_by_user[user_id] = remaining
-            else:
-                inflight_by_user.pop(user_id, None)
+        claimed_runs.pop(run_id, None)
 
 
 async def _work_announced(payload: Dict[str, Any]) -> None:

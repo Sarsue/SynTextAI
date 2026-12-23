@@ -66,7 +66,7 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
         fileError: contextFileError,
         accessChangedAt,
     } = useUserContext();
-    interface FileStatusEntry { isDeleting?: boolean; isMoving?: boolean; isMarking?: boolean; }
+    interface FileStatusEntry { isDeleting?: boolean; isMoving?: boolean; isMarking?: boolean; isRetrying?: boolean; }
 
     const [fileStatus, setFileStatus] = useState<{[key: number]: FileStatusEntry}>({});
     const [pendingDelete, setPendingDelete] = useState<UploadedFile | null>(null);
@@ -225,6 +225,20 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
         }
     };
 
+
+    const handleRetry = async (file: UploadedFile) => {
+        setFileStatus(prev => ({ ...prev, [file.id]: { ...prev[file.id], isRetrying: true } }));
+        try {
+            const response = await apiFetch(`/api/v1/files/${file.id}/retry`, { method: 'POST' });
+            if (response.ok) addToast(t('Reading {name} again.', { name: file.file_name }), 'success');
+            else addToast(t('Could not try {name} again.', { name: file.file_name }), 'error');
+            await loadUserFiles(filePagination.page, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
+        } catch {
+            addToast(t('Could not try {name} again.', { name: file.file_name }), 'error');
+        } finally {
+            setFileStatus(prev => ({ ...prev, [file.id]: { ...prev[file.id], isRetrying: false } }));
+        }
+    };
 
     const handlePageChange = useCallback((newPage: number) => {
         loadUserFiles(newPage, filePagination.pageSize, currentWorkspaceId ?? ALL_WORKSPACES);
@@ -442,6 +456,20 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                 </DropdownMenu>
                                             )
                                         )}
+                                        {canManageDocuments && currentFile.status === 'failed' && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={(e) => { e.stopPropagation(); handleRetry(currentFile); }}
+                                                disabled={fileStatus[currentFile.id]?.isRetrying || false}
+                                                title={t('Try again')}
+                                                aria-label={t('Try again')}
+                                            >
+                                                {fileStatus[currentFile.id]?.isRetrying
+                                                    ? <Loader2 className="size-3.5 animate-spin" />
+                                                    : <RotateCcw className="size-3.5" />}
+                                            </Button>
+                                        )}
                                         {/* Deleting is restricted to the file's
                                             uploader, so for staff this button
                                             could only ever return 404. */}
@@ -461,7 +489,6 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                     : <Trash2 className="size-3.5" />}
                                             </Button>
                                         )}
-                                        {/* Manual retry button removed, retry is automatic on click/expand for failed files */}
                                     </div>
                                     </div>
                                 </div>
