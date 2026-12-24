@@ -1,0 +1,88 @@
+# Syntext for Windows, without Docker: builds the installer, installs it on a
+# second machine that has never seen it, and uses it there (windows/check.py).
+name: Windows app
+
+# Takes 15 to 45 minutes; the slow part is the AI models running on that machine.
+# The installer is under Artifacts on the run's page for a week.
+on:
+  push:
+    branches: [develop]
+    paths: [windows/**, api/desktop.py, api/requirements.txt, .github/workflows/windows.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: astral-sh/setup-uv@v6
+      - name: Build
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File windows\build.ps1 *>&1 | ForEach-Object { "$_"; Add-Content build.log "$_" }
+          $done = Select-String build.log -Pattern "== Done" -Quiet
+          $tail = ((Get-Content build.log | Where-Object { $_ -notmatch "Downloading|%\|" } | Select-Object -Last 45) -join "`n")
+          $tail = $tail.Substring([Math]::Max(0, $tail.Length - 6000)).Replace("%", "%25").Replace("`r", "").Replace("`n", "%0A")
+          if (-not $done) { "::error title=Build failed::$tail"; exit 1 }
+          "::notice title=Built::" + ((Select-String build.log -Pattern "^== ").Line -join "%0A")
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$(Get-Date -Format yyyy.M.d)" windows\syntext.iss 2>&1 | Tee-Object iss.log
+          if ($LASTEXITCODE) { "::error title=Installer failed::" + ((Get-Content iss.log | Select-Object -Last 15) -join "%0A"); exit 1 }
+          "::notice title=Installer::$([int]((Get-Item out\Syntext-Setup.exe).Length / 1MB)) MB"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Syntext-Setup
+          path: out/Syntext-Setup.exe
+          compression-level: 0
+          retention-days: 7
+
+  use:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CHAT: llama3.2:3b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: Syntext-Setup
+      - name: Local AI models
+        shell: pwsh
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          curl.exe -sSL -o ollama.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          mkdir ollama | Out-Null; tar -xf ollama.zip -C ollama; Remove-Item ollama.zip
+          Start-Process ollama\ollama.exe serve -WindowStyle Hidden
+          Start-Sleep 5
+          ./ollama/ollama.exe pull qwen3-embedding:0.6b 2>$null; ./ollama/ollama.exe pull $env:CHAT 2>$null
+          ./ollama/ollama.exe list
+          curl.exe -sSL -o guide.pdf https://www.irs.gov/pub/irs-pdf/p583.pdf
+          (Get-Item guide.pdf).Length
+      - name: Install and use Syntext
+        shell: pwsh
+        run: |
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $setup = Start-Process .\Syntext-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -Wait -PassThru
+          $home2 = "$env:LOCALAPPDATA\Programs\Syntext"
+          if ($setup.ExitCode -or -not (Test-Path "$home2\python\python.exe")) { "::error title=Install failed::" + ((Get-Content setup.log | Select-Object -Last 15) -join "%0A"); exit 1 }
+          "::notice title=Installed::in $([int]$clock.Elapsed.TotalSeconds) s"
+          Start-Process ollama\ollama.exe serve -WindowStyle Hidden -ErrorAction SilentlyContinue
+          Start-Sleep 5
+          & "$home2\python\python.exe" windows\check.py $home2 guide.pdf "How long do I keep employment tax records?" "four|4 years"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process "$home2\unins000.exe" "/VERYSILENT" -Wait
+          Start-Sleep 5
+          if (Test-Path "$home2\python") { "::error title=Uninstall::files were left behind"; exit 1 }

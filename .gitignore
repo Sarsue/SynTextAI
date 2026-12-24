@@ -249,3 +249,5 @@ backups/
 /addons/
 # The default watched folder (api/watch.py) holds the install's own files.
 /watched/
+
+/out/

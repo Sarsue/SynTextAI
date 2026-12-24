@@ -858,6 +858,44 @@ again. Checked for real on a Mac: an update whose migration dropped
 `organizations` and whose app would not start was undone in under a minute with
 the data back. People have it only once they download the launcher again.
 
+## Without Docker (Windows)
+
+Osas, 2026-12-22: "i want a docker free app". `api/desktop.py` starts what
+docker-compose.selfhost.yml starts, as plain programs: PostgreSQL, the schema step,
+the worker and the app. `windows/build.ps1` puts everything in one folder,
+`windows/syntext.iss` makes `Syntext-Setup.exe` from it (no administrator needed),
+and `.github/workflows/windows.yml` builds it, installs it on a second machine and
+uses it there with `windows/check.py`.
+
+- **Data** is in `%LOCALAPPDATA%\Syntext\data`, apart from the program in
+  `%LOCALAPPDATA%\Programs\Syntext`. Updating or uninstalling leaves it alone. A
+  `.env` there works as it does with Docker.
+- **Everything ends together.** The app and worker each watch the start program and
+  end when it does (a pipe on Mac and Linux, its process on Windows), so closing the window, a crash or Task Manager
+  leaves nothing running. A database left behind is stopped on the next start.
+- **No Redis.** The worker looks for work every second and reaches the app over HTTP.
+- **An update backs up first** (`backups/`, the last three), like the launcher.
+- **Only this computer can open it**, until `SYNTEXT_HOST=0.0.0.0` is in `.env`.
+
+Tried and dropped: `pixeltable-pgserver`, PostgreSQL as a Python package. Its
+pgvector is compiled for new processors and died here with "Illegal instruction".
+The installer has the official PostgreSQL, and pgvector built for any processor.
+
+What Windows needed: file names without `? : |`; the short form of a folder such as
+`C:\Users\José`, which PostgreSQL's programs cannot read; Microsoft's runtime files
+beside the programs; a tokenizer cache without symlinks.
+
+Checked 2026-12-24 (ec9b131) on a GitHub machine that had never seen it: the
+installer is 1,041 MB and took 172 s, the first start 39 s. It read a 26-page IRS
+guide and answered from the right page with models on that machine, kept the document
+over a restart, left nothing running when ended by force, updated after that with a
+backup, and uninstalled. With the AI on the same small machine the PDF took 9 minutes
+in one run and 30 in the next; reading it was about 2 of those in an earlier run.
+Microsoft's runtime is already on GitHub's machines, so a PC without it is not proven.
+
+Not in it yet: audio and video (the speech service), a signature, so Windows warns
+on the first open, and updating from inside the app.
+
 ## Python and package versions
 
 The image runs Python 3.12 (supported to October 2028) since 2026-12-23. On 3.10,

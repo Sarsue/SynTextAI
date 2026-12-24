@@ -32,8 +32,9 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const BUILD_DIR = new URL('../build', import.meta.url).pathname;
+const BUILD_DIR = fileURLToPath(new URL('../build', import.meta.url));
 const MARKER = '__syntextDevSignIn';
 
 function* files(dir) {

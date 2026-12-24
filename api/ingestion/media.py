@@ -57,6 +57,9 @@ SPEECH_OFF = (
     "Audio and video need the speech service, which is not running. "
     "Add speech (or speech-gpu) to COMPOSE_PROFILES in .env and start Syntext again."
 )
+# api/desktop.py runs without the speech service, and there is no setting to change.
+if os.getenv("SYNTEXT_DESKTOP"):
+    SPEECH_OFF = "This version of Syntext cannot read audio and video yet. The Docker version can."
 
 
 def speech_url() -> str:

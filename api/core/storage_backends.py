@@ -27,6 +27,7 @@ The wrappers in core/utils.py (store_document, download_document, and so on)
 are backend-neutral and call through to the backend get_backend() returns.
 """
 import os
+import re
 import hmac
 import base64
 import hashlib
@@ -179,6 +180,9 @@ class LocalStorageBackend(StorageBackend):
         # principle carry "..". Resolve and confirm the result stays under the
         # root: a path that escapes is refused, never written or read.
         root = self._root
+        if os.name == "nt":
+            # Names Windows cannot store, such as a web page called "What is RAG?".
+            object_path = re.sub(r'[<>:"|?*\\\x00-\x1f]', "_", object_path)
         target = (root / object_path).resolve()
         if target != root and root not in target.parents:
             raise ValueError(f"Object path escapes storage root: {object_path!r}")
@@ -241,7 +245,7 @@ class LocalStorageBackend(StorageBackend):
         root = self._root
         for path in (base.rglob("*") if not start else base.glob("*")):
             if path.is_file() and path.name.startswith(start):
-                yield str(path.relative_to(root))
+                yield path.relative_to(root).as_posix()
 
     def signed_url(self, object_path: str, ttl: timedelta, download: bool = False) -> Optional[str]:
         import time
