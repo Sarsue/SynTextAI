@@ -250,6 +250,14 @@ async def plan(scope: Scope, message: str, history: str = "", progress: Progress
             # documents do not say.
             result.reason = "nothing"
 
+    if result.reason == "nothing" and not result.searches:
+        # It cannot judge what it never looked at. A small model run privately
+        # (llama3.2:3b, 2026-12-24) listed the documents, did not search, and the
+        # reader was told they had nothing relevant. They did.
+        searched = await _plain_search(scope, message, "nothing", None)
+        if searched.passages:
+            return searched
+
     logger.info({"event": "coordinator.plan", "reason": result.reason,
                  "searches": len(result.searches), "tool_calls": result.tool_calls,
                  "parts": max(1, len(result.parts)),
@@ -289,8 +297,8 @@ async def _search_parts(scope: Scope, parts: List[Part], found: Dict[str, Dict[s
     return [p.asks for p in parts]
 
 
-async def _plain_search(scope: Scope, message: str, reason: str, failure: str) -> Plan:
-    """One search with the person's own words, when no model could plan one.
+async def _plain_search(scope: Scope, message: str, reason: str, failure: Optional[str]) -> Plan:
+    """One search with the person's own words, when no model planned one.
 
     Search needs no chat model, so the planner being down is no reason to turn
     a question away. Only when this finds nothing either is it an outage.
@@ -302,7 +310,8 @@ async def _plain_search(scope: Scope, message: str, reason: str, failure: str) -
         except Exception as e:
             logger.warning({"event": "coordinator.plain_search_failed", "error": type(e).__name__})
     if not found:
-        scope.failures.append(failure)
+        if failure:
+            scope.failures.append(failure)
         return Plan(reason=reason)
     logger.info({"event": "coordinator.plain_search", "after": reason, "found": len(found)})
     return Plan(searches=[message], found={p["pid"]: p for p in found}, passages=found, reason="plain_search")

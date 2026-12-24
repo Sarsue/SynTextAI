@@ -8,8 +8,8 @@ FROM python:3.11-slim
 
 ARG CUDA=1
 
-RUN pip install --no-cache-dir --root-user-action=ignore \
-        "faster-whisper==1.1.1" "requests>=2.31" "fastapi>=0.110" "uvicorn>=0.29" "nvidia-ml-py>=12" \
+COPY requirements.txt .
+RUN pip install --no-cache-dir --root-user-action=ignore -r requirements.txt \
     && if [ "$CUDA" = "1" ]; then \
         pip install --no-cache-dir --root-user-action=ignore \
             "nvidia-cublas-cu12==12.*" "nvidia-cudnn-cu12==9.*"; \

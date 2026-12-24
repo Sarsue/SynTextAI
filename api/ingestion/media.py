@@ -57,9 +57,11 @@ SPEECH_OFF = (
     "Audio and video need the speech service, which is not running. "
     "Add speech (or speech-gpu) to COMPOSE_PROFILES in .env and start Syntext again."
 )
-# api/desktop.py runs without the speech service, and there is no setting to change.
+# api/desktop.py starts it by itself, so there is no setting to change.
 if os.getenv("SYNTEXT_DESKTOP"):
-    SPEECH_OFF = "This version of Syntext cannot read audio and video yet. The Docker version can."
+    SPEECH_OFF = "The part of Syntext that hears recordings is not running. Close Syntext, open it again and try once more."
+NO_MODEL = ("The speech model could not be downloaded. It is 1.6 GB and needed once. "
+            "Check the internet connection and the free disk space, then try again.")
 
 
 def speech_url() -> str:
@@ -174,7 +176,8 @@ class MediaProcessor(FileProcessor):
                     })
                     if r.status_code != 200:
                         logger.error(f"Speech service {r.status_code} on {filename} {start:.0f}s: {r.text[:300]}")
-                        return self._failed(file_id, file_type, "The speech service could not transcribe this recording")
+                        return self._failed(file_id, file_type, NO_MODEL if r.status_code == 503 else
+                                            "The speech service could not transcribe this recording")
                     body = r.json()
                     # The language heard in the first window holds for the rest,
                     # so a quiet window is not guessed afresh.

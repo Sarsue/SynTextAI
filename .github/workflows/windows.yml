@@ -7,7 +7,7 @@ name: Windows app
 on:
   push:
     branches: [develop]
-    paths: [windows/**, api/desktop.py, api/requirements.txt, .github/workflows/windows.yml]
+    paths: [windows/**, speech/**, api/desktop.py, api/requirements.txt, .github/workflows/windows.yml]
   workflow_dispatch:
 
 permissions:
@@ -70,7 +70,9 @@ jobs:
           ./ollama/ollama.exe pull qwen3-embedding:0.6b 2>$null; ./ollama/ollama.exe pull $env:CHAT 2>$null
           ./ollama/ollama.exe list
           curl.exe -sSL -o guide.pdf https://www.irs.gov/pub/irs-pdf/p583.pdf
-          (Get-Item guide.pdf).Length
+          # NASA, public domain, 2 minutes. What farmers do with GPS is said at 1:35.
+          curl.exe -sSL -o video.mp4 https://archive.org/download/NasaSciFiles-HowPilotsUseGps/NASASF-HowPilotsUseGPS_512kb.mp4
+          (Get-Item guide.pdf, video.mp4).Length
       - name: Install and use Syntext
         shell: pwsh
         run: |
@@ -81,7 +83,7 @@ jobs:
           "::notice title=Installed::in $([int]$clock.Elapsed.TotalSeconds) s"
           Start-Process ollama\ollama.exe serve -WindowStyle Hidden -ErrorAction SilentlyContinue
           Start-Sleep 5
-          & "$home2\python\python.exe" windows\check.py $home2 guide.pdf "How long do I keep employment tax records?" "four|4 years"
+          & "$home2\python\python.exe" windows\check.py $home2 guide.pdf "How long do I keep employment tax records?|For how many years must I keep employment tax records?" "four|4 years" video.mp4 "What do farmers use GPS for?|How do farmers use GPS in their field?|Which people use GPS to help them plow?" "plow|plough|field"
           if ($LASTEXITCODE) { exit 1 }
           Start-Process "$home2\unins000.exe" "/VERYSILENT" -Wait
           Start-Sleep 5

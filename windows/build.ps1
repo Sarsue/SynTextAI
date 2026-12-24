@@ -2,7 +2,7 @@
 #
 #   python\     Python and our packages     postgres\   PostgreSQL with pgvector
 #   models\     the document reader's       tesseract\  text in scans of some scripts
-#   api\ frontend\build\ docs\              Syntext itself
+#   api\ speech\ frontend\build\ docs\      Syntext itself
 #
 # windows\syntext.iss makes the installer from it. Runs on GitHub's Windows
 # machine (.github/workflows/windows.yml), which has Visual Studio, Node and uv.
@@ -32,7 +32,7 @@ Copy-Item $Found.FullName "$Out\python" -Recurse
 Remove-Item "$Out\python\Lib\EXTERNALLY-MANAGED" -ErrorAction SilentlyContinue
 $Python = "$Out\python\python.exe"
 uv pip install --python $Python --break-system-packages --index-strategy unsafe-best-match `
-    --extra-index-url https://download.pytorch.org/whl/cpu -r "$Code\api\requirements.txt"; Must
+    --extra-index-url https://download.pytorch.org/whl/cpu -r "$Code\api\requirements.txt" -r "$Code\speech\requirements.txt"; Must
 
 Step "PostgreSQL"
 Invoke-WebRequest "https://get.enterprisedb.com/postgresql/postgresql-$PostgresVersion-windows-x64-binaries.zip" -OutFile "$Work\pg.zip"
@@ -77,6 +77,7 @@ Pop-Location
 New-Item -ItemType Directory -Force "$Out\frontend", "$Out\docs" | Out-Null
 Copy-Item "$Code\frontend\build" "$Out\frontend\build" -Recurse
 Copy-Item "$Code\api" "$Out\api" -Recurse
+Copy-Item "$Code\speech" "$Out\speech" -Recurse
 Remove-Item "$Out\api\tests", "$Out\api\evals" -Recurse -Force
 Copy-Item "$Code\README.md", "$Code\LICENSE" $Out
 (git -C $Code rev-parse HEAD) | Set-Content "$Out\version" -NoNewline; Must

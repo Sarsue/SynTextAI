@@ -1,11 +1,15 @@
 """Syntext without Docker (api/desktop.py): what can be tested without its own
 database. The whole of it is used on a real Windows machine by windows/check.py.
 """
+import io
 import os
 import socket
 import subprocess
 import sys
+import tarfile
 import time
+
+import pytest
 
 from api import desktop
 from api.core.storage_backends import LocalStorageBackend
@@ -94,3 +98,62 @@ def test_a_note_left_by_a_power_cut_is_not_taken_for_a_running_syntext(tmp_path,
     assert desktop.running_at(tmp_path) is None
     assert desktop.stop() == 0
     assert not (tmp_path / "running").exists() and not (tmp_path / "stop").exists()
+
+
+def test_a_watched_folder_and_speech_are_passed_on(tmp_path, monkeypatch):
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    settings = desktop.Settings(tmp_path)
+    settings.keep(database_password="secret")
+    assert desktop.environment(tmp_path, 1, 2, settings)["WATCH_DIR"] == str(tmp_path / "watched")
+    # As Notepad can save it: a mark first, and a Windows path as it is written.
+    (tmp_path / ".env").write_text("WATCH_FOLDER=C:\\new\\OneDrive - A $mall Company\n", "utf-8-sig")
+    env = desktop.environment(tmp_path, 1, 2, settings, speech_port=7)
+    assert env["WATCH_DIR"] == "C:\\new\\OneDrive - A $mall Company"
+    assert env["SPEECH_URL"] == "http://127.0.0.1:7" and env["SPEECH_DEVICE"] == "cpu"
+    # The app's models come with it; speech has to be able to fetch its own.
+    speech = desktop.speech_environment(tmp_path, {**env, "HF_HUB_OFFLINE": "1"})
+    assert "HF_HUB_OFFLINE" not in speech and speech["HF_HOME"] == str(tmp_path / "speech")
+
+
+def _files_tar(path, names):
+    with tarfile.open(path, "w") as tar:
+        for name in names:
+            info = tarfile.TarInfo(name)
+            info.size = 2
+            tar.addfile(info, io.BytesIO(b"hi"))
+
+
+def test_a_backup_from_docker_is_unpacked_under_names_windows_can_store(tmp_path, monkeypatch):
+    _files_tar(tmp_path / "files.tar", ["./files/workspaces/7/12-What is RAG?.md", "./worker_heartbeat"])
+    monkeypatch.setattr(desktop, "WINDOWS", True)
+    (tmp_path / "out").mkdir()
+    desktop.unpack(tmp_path / "files.tar", tmp_path / "out")
+    assert [p.relative_to(tmp_path / "out").as_posix() for p in (tmp_path / "out").rglob("*") if p.is_file()] == [
+        "workspaces/7/12-What is RAG_.md"]
+
+
+def test_a_backup_cannot_write_outside_its_folder(tmp_path):
+    _files_tar(tmp_path / "files.tar", ["./files/../../escaped"])
+    (tmp_path / "out").mkdir()
+    with pytest.raises(RuntimeError):
+        desktop.unpack(tmp_path / "files.tar", tmp_path / "out")
+    assert not (tmp_path.parent / "escaped").exists() and not (tmp_path / "escaped").exists()
+
+
+@pytest.mark.parametrize("manifest, reason", [
+    ("schema_revision=ffff0000ffff\n", "newer version"), (None, "not a Syntext backup")])
+def test_a_backup_it_cannot_use_changes_nothing(tmp_path, monkeypatch, manifest, reason):
+    monkeypatch.setenv("SYNTEXT_DATA", str(tmp_path / "data"))
+    kept = tmp_path / "data" / "files" / "a.txt"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("mine")
+    with tarfile.open(tmp_path / "b.tar.gz", "w:gz") as tar:
+        for name, text in (("./database.dump", "x"), ("./manifest.txt", manifest)):
+            if text:
+                info = tarfile.TarInfo(name)
+                info.size = len(text)
+                tar.addfile(info, io.BytesIO(text.encode()))
+    with pytest.raises(RuntimeError, match=reason):
+        desktop.restore(tmp_path / "b.tar.gz", sure=True)
+    assert kept.read_text() == "mine"
+    assert not (tmp_path / "data" / "backups" / "unfinished-restore").exists()

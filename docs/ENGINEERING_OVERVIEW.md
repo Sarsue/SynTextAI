@@ -862,7 +862,7 @@ the data back. People have it only once they download the launcher again.
 
 Osas, 2026-12-22: "i want a docker free app". `api/desktop.py` starts what
 docker-compose.selfhost.yml starts, as plain programs: PostgreSQL, the schema step,
-the worker and the app. `windows/build.ps1` puts everything in one folder,
+the worker, the app and speech. `windows/build.ps1` puts everything in one folder,
 `windows/syntext.iss` makes `Syntext-Setup.exe` from it (no administrator needed),
 and `.github/workflows/windows.yml` builds it, installs it on a second machine and
 uses it there with `windows/check.py`.
@@ -875,6 +875,14 @@ uses it there with `windows/check.py`.
   leaves nothing running. A database left behind is stopped on the next start.
 - **No Redis.** The worker looks for work every second and reaches the app over HTTP.
 - **An update backs up first** (`backups/`, the last three), like the launcher.
+- **Audio and video.** Speech is the same `speech/app.py`, always on, using no memory
+  to speak of until a recording is added. Its model (1.6 GB) is downloaded then, into
+  the data folder, so an update keeps it and people with only documents never wait.
+  On the processor only: `SPEECH_DEVICE=cpu`, because a PC with an NVIDIA card but
+  without the CUDA libraries counts a card and then fails on the first recording.
+- **Backup and restore** (`python -m api.desktop backup`, `restore`, both in the Start
+  menu) use the file `./syntext backup` writes, so an install can move from Docker to
+  this. `DAILY_BACKUPS=7` in `.env` makes one a day while Syntext runs.
 - **Only this computer can open it**, until `SYNTEXT_HOST=0.0.0.0` is in `.env`.
 
 Tried and dropped: `pixeltable-pgserver`, PostgreSQL as a Python package. Its
@@ -893,8 +901,29 @@ backup, and uninstalled. With the AI on the same small machine the PDF took 9 mi
 in one run and 30 in the next; reading it was about 2 of those in an earlier run.
 Microsoft's runtime is already on GitHub's machines, so a PC without it is not proven.
 
-Not in it yet: audio and video (the speech service), a signature, so Windows warns
-on the first open, and updating from inside the app.
+Checked again the same day with everything in it (6297dcb): a 2 minute NASA video was
+heard correctly in 74 s once the model was downloaded, and played; a backup made while
+running brought back a deleted document; Windows' own fonts covered ten alphabets. The
+stand-in model (llama3.2:3b) refused the question about the video three times with the
+transcript in front of it. The default model answered it on Linux and cited 1:03.
+
+Not in it yet: speech on a graphics card, and a signature, so Windows warns on the
+first open. To update, run the newer installer.
+
+The first version left out audio and video without asking. Osas, 2026-12-24: "it must
+be complete". So this is what was compared, line by line, with the compose file, the
+`syntext` script and the Dockerfile; do the same for Mac and Linux. It found speech,
+backup and restore, `WATCH_FOLDER`, `APP_PORT` and the fonts for Hindi and Thai drafts.
+The Cloudflare tunnel and Ollama are other people's programs with their own Windows
+installers; Syntext reaches both at localhost.
+
+The check also found that a small private model (llama3.2:3b) can plan an answer without
+searching at all, and the reader was then told their documents had nothing relevant.
+The coordinator now searches with the person's own words before it may say that.
+
+`speech/requirements.txt` fixes PyAV at 18. faster-whisper 1.1.1 asks for any version,
+and with 19 every recording was refused, so a speech image built after 19 came out
+was broken, with Docker too.
 
 ## Python and package versions
 

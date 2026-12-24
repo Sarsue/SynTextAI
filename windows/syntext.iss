@@ -37,14 +37,20 @@ Source: "..\out\Syntext\*"; DestDir: "{app}"; Flags: recursesubdirs createallsub
 
 [InstallDelete]
 ; An update replaces the program, and leaves nothing of the old one behind.
+Type: files; Name: "{autoprograms}\Syntext.lnk"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\postgres"
 Type: filesandordirs; Name: "{app}\api"
+Type: filesandordirs; Name: "{app}\speech"
 Type: filesandordirs; Name: "{app}\frontend"
 Type: filesandordirs; Name: "{app}\models"
 
 [Icons]
-Name: "{autoprograms}\Syntext"; Filename: "{app}\python\python.exe"; Parameters: "-m api.desktop"; WorkingDir: "{app}"; IconFilename: "{app}\syntext.ico"
+Name: "{autoprograms}\Syntext\Syntext"; Filename: "{app}\python\python.exe"; Parameters: "-m api.desktop"; WorkingDir: "{app}"; IconFilename: "{app}\syntext.ico"
+Name: "{autoprograms}\Syntext\Back up Syntext"; Filename: "{app}\python\python.exe"; Parameters: "-m api.desktop backup --wait"; WorkingDir: "{app}"; IconFilename: "{app}\syntext.ico"
+Name: "{autoprograms}\Syntext\Restore Syntext"; Filename: "{app}\python\python.exe"; Parameters: "-m api.desktop restore --wait"; WorkingDir: "{app}"; IconFilename: "{app}\syntext.ico"
+Name: "{autoprograms}\Syntext\Syntext settings"; Filename: "{sys}\notepad.exe"; Parameters: """{localappdata}\Syntext\data\.env"""
+Name: "{autoprograms}\Syntext\Syntext backups and logs"; Filename: "{localappdata}\Syntext\data"
 Name: "{autodesktop}\Syntext"; Filename: "{app}\python\python.exe"; Parameters: "-m api.desktop"; WorkingDir: "{app}"; IconFilename: "{app}\syntext.ico"
 
 [Run]

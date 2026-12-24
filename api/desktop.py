@@ -2,13 +2,15 @@
 
     python -m api.desktop          start Syntext and open it in the browser
     python -m api.desktop stop     stop it (documents and data stay)
+    python -m api.desktop backup   everything in one dated file, while it runs or not
+    python -m api.desktop restore [file]    put one of those back
 
 WHY THIS EXISTS
 
 Osas, 2026-12-22: "i want a docker free app". Docker is the step that loses
 people: a second program to install, that larger companies must pay for, before
 Syntext has done anything. This runs what docker-compose.selfhost.yml runs, as
-plain programs: the database, the schema step, the worker and the app.
+plain programs: the database, the schema step, the worker, the app and speech.
 
 - The database is the official PostgreSQL with pgvector, which the installer puts
   in postgres/ beside the code (SYNTEXT_POSTGRES names another folder). It
@@ -18,21 +20,28 @@ plain programs: the database, the schema step, the worker and the app.
   2026-12-23), so the installer builds pgvector itself, for any processor.
 - There is no Redis. The worker asks the database every second, and tells the
   app over HTTP (api/core/events.py has always been able to).
-- The app and the worker end when this program does, however it ends: each
-  watches it (run_part).
+- Speech (speech/app.py) is one more program. Its model, 1.6 GB, is downloaded
+  when the first recording is added, so people with only documents never wait.
+- The app, the worker and speech end when this program does, however it ends:
+  each watches it (run_part).
+- A backup is the file `./syntext backup` writes: the same parts, the same names.
 
 Everything lives in one folder: %LOCALAPPDATA%\\Syntext on Windows, or
 SYNTEXT_DATA. A .env there overrides any setting, as it does with Docker.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import re
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
 import sys
+import tarfile
 import threading
 import time
 import urllib.request
@@ -54,7 +63,18 @@ DEFAULTS = {
     "POLL_INTERVAL": "1",
     # One computer that is also doing other things: one document at a time.
     "INGEST_CONCURRENCY": "1",
+    # Speech on the processor: a graphics card needs 1 GB of libraries we do not
+    # install yet. The first recording also waits for the model to download.
+    "SPEECH_DEVICE": "cpu",
+    "SPEECH_WINDOW_TIMEOUT_S": "7200",
 }
+FIRST_ENV = """\
+# Settings for this Syntext. Save this file, then close Syntext and open it again.
+# Every setting is listed under Configuration on the /docs page. For example:
+#
+# WATCH_FOLDER=C:\\Users\\you\\OneDrive
+# DAILY_BACKUPS=7
+"""
 
 
 def data_folder() -> Path:
@@ -143,7 +163,7 @@ class Database:
             done = subprocess.run([plain(self.bin / (program + (".exe" if WINDOWS else ""))), *args], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                   env={**os.environ, **env}, timeout=180, **_hidden())
         if check and done.returncode:
-            raise RuntimeError(f"The database did not start ({program}). The reason is in {self.log}.")
+            raise RuntimeError(f"The database reported a problem ({program}). The reason is in {self.log}.")
         return done.returncode
 
     def create(self) -> None:
@@ -175,13 +195,39 @@ class Database:
         self.run("pg_ctl", "-D", plain(self.folder), "-w", "-t", "120", "start")
         return port
 
-    def ready(self, port: int) -> None:
-        """The database Syntext uses, inside the server."""
+    def port(self) -> int:
+        """Where the running one answers."""
+        return int(re.search(r"port = (\d+)", (self.folder / "syntext.conf").read_text("utf-8")).group(1))
+
+    def link(self, port: int, name: str = "syntextai") -> Any:
         import psycopg2
 
-        link = psycopg2.connect(host="127.0.0.1", port=port, user="syntext", dbname="postgres",
+        link = psycopg2.connect(host="127.0.0.1", port=port, user="syntext", dbname=name,
                                 password=self.settings.values["database_password"])
         link.autocommit = True
+        return link
+
+    def one(self, port: int, question: str) -> Any:
+        """One value, or None where the table is not there yet."""
+        import psycopg2
+
+        link = self.link(port)
+        try:
+            with link.cursor() as cursor:
+                cursor.execute(question)
+                return (cursor.fetchone() or [None])[0]
+        except psycopg2.errors.UndefinedTable:
+            return None
+        finally:
+            link.close()
+
+    def client(self, program: str, port: int, *args: str) -> None:
+        self.run(program, "-h", "127.0.0.1", "-p", str(port), "-U", "syntext", *args,
+                 PGPASSWORD=self.settings.values["database_password"])
+
+    def ready(self, port: int) -> None:
+        """The database Syntext uses, inside the server."""
+        link = self.link(port, "postgres")
         with link.cursor() as cursor:
             cursor.execute("select 1 from pg_database where datname = 'syntextai'")
             if not cursor.fetchone():
@@ -192,8 +238,7 @@ class Database:
         """Everything but the files people added, which updates never change."""
         folder.mkdir(exist_ok=True)
         fresh = folder / "unfinished"
-        self.run("pg_dump", "-h", "127.0.0.1", "-p", str(port), "-U", "syntext", "-Fc", "-f", f"{plain(folder)}/{fresh.name}", "syntextai",
-                 PGPASSWORD=self.settings.values["database_password"])
+        self.client("pg_dump", port, "-Fc", "-f", f"{plain(folder)}/{fresh.name}", "syntextai")
         os.replace(fresh, folder / f"{time.strftime('%Y-%m-%d-%H%M%S')}-before-{name}.dump")
         for old in sorted(folder.glob("*.dump"))[:-BACKUPS_KEPT]:
             old.unlink()
@@ -209,18 +254,24 @@ LOCALE = ["--locale=en-US"] if WINDOWS else ["--locale=C.UTF-8"]
 
 
 def _remove(folder: Path) -> None:
-    import shutil
-
     if folder.exists():
         shutil.rmtree(folder)
 
 
-def environment(folder: Path, port: int, database_port: int, settings: Settings) -> Dict[str, str]:
+def chosen(folder: Path) -> Dict[str, str]:
+    """What this person set in .env."""
     from dotenv import dotenv_values
 
+    # Notepad may put a mark at the start of the file. interpolate: a folder can
+    # hold a $, and Windows ones hold \\ which is only special inside quotes.
+    return {k: v or "" for k, v in dotenv_values(folder / ".env", encoding="utf-8-sig", interpolate=False).items()}
+
+
+def environment(folder: Path, port: int, database_port: int, settings: Settings,
+                speech_port: Optional[int] = None) -> Dict[str, str]:
     env = {**os.environ, **DEFAULTS}
     # An empty line means "off", except where Syntext cannot do without a value.
-    env.update({k: v or DEFAULTS.get(k, "") for k, v in dotenv_values(folder / ".env").items()})
+    env.update({k: v or DEFAULTS.get(k, "") for k, v in chosen(folder).items()})
     models = CODE / "models"
     if models.is_dir():         # the installer puts them there; a checkout uses its own
         env.update(DOCLING_ARTIFACTS_PATH=str(models / "docling"), HF_HOME=str(models / "hf"), HF_HUB_OFFLINE="1")
@@ -231,7 +282,7 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings)
         DATABASE_HOST="127.0.0.1", DATABASE_PORT=str(database_port), DATABASE_NAME="syntextai",
         DATABASE_USER="syntext", DATABASE_PASSWORD=settings.values["database_password"], DATABASE_SSLMODE="disable",
         SYNTEXT_DESKTOP="1", SYNTEXT_RELEASE=version() or "unknown", REDIS_URL="", STORAGE_BACKEND="local", STORAGE_DIR=str(folder / "files"),
-        SYNTEXT_ADDONS_DIR=str(folder / "addons"), WATCH_DIR=str(folder / "watched"),
+        SYNTEXT_ADDONS_DIR=str(folder / "addons"), WATCH_DIR=env.get("WATCH_FOLDER") or str(folder / "watched"),
         WORKER_HEARTBEAT_PATH=str(folder / "worker-heartbeat"),
         API_BASE_URL=f"http://127.0.0.1:{port}",
         # Windows still reads files as cp1252 unless told otherwise.
@@ -239,11 +290,22 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings)
     )
     env.setdefault("APP_URL", f"http://localhost:{port}")
     env.setdefault("CORS_ORIGINS", env["APP_URL"])
+    if speech_port:
+        env["SPEECH_URL"] = f"http://127.0.0.1:{speech_port}"
+    return env
+
+
+def speech_environment(folder: Path, env: Dict[str, str]) -> Dict[str, str]:
+    """Speech keeps its model with the data, so an update does not download it again."""
+    kept = folder / "speech"
+    kept.mkdir(exist_ok=True)
+    env = {**env, "HF_HOME": plain(kept), "HF_HUB_DISABLE_SYMLINKS": "1", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"}
+    env.pop("HF_HUB_OFFLINE", None)
     return env
 
 
 class Part:
-    """The app or the worker: started, and started again if it falls over."""
+    """The app, the worker or speech: started, and started again if it falls over."""
 
     def __init__(self, name: str, args: List[str], env: Dict[str, str], logs: Path):
         self.name, self.args, self.env, self.log = name, args, env, logs / f"{name}.log"
@@ -334,6 +396,185 @@ def link(env: Dict[str, str]) -> str:
     return next((l.strip() for l in done.stdout.splitlines() if l.startswith("http")), env["APP_URL"])
 
 
+# --- Backups -----------------------------------------------------------------------------------------------------------
+
+def back_up(folder: Path, database: Database, port: int, keep: int = 0) -> Path:
+    """Everything in this install in one file, as `./syntext backup` writes it."""
+    kept, stamp = folder / "backups", time.strftime("%Y%m%d-%H%M%S")
+    work = kept / "unfinished-backup"
+    _remove(work)               # one that was cut short
+    work.mkdir(parents=True)
+    try:
+        database.client("pg_dump", port, "-Fc", "--no-owner", "--no-privileges", "-f",
+                        f"{plain(work)}/database.dump", "syntextai")
+        with tarfile.open(work / "files.tar", "w") as files:
+            for path in sorted((folder / "files").rglob("*")):
+                if path.is_dir():
+                    continue
+                try:
+                    source = open(path, "rb")
+                except FileNotFoundError:
+                    continue    # deleted in Syntext while this runs
+                with source:
+                    name = f"files/{path.relative_to(folder / 'files').as_posix()}"
+                    files.addfile(files.gettarinfo(arcname=name, fileobj=source), source)
+        if (folder / ".env").exists():
+            shutil.copyfile(folder / ".env", work / "settings.env")
+        counts = {name: database.one(port, f"select count(*) from {table}")
+                  for name, table in (("companies", "organizations"), ("users", "users"), ("documents", "files"))}
+        (work / "manifest.txt").write_text("".join(f"{k}={v}\n" for k, v in {
+            "created": stamp, "code_commit": version()[:7] or "unknown",
+            "schema_revision": database.one(port, "select version_num from alembic_version"),
+            "storage": "local", **counts}.items()), "utf-8")
+        with tarfile.open(work / "all.tar.gz", "w:gz", compresslevel=3) as everything:
+            for name in ("manifest.txt", "settings.env", "database.dump", "files.tar"):
+                if (work / name).exists():
+                    everything.add(work / name, arcname=f"./{name}")
+        done = kept / f"syntext-backup-{stamp}.tar.gz"
+        os.replace(work / "all.tar.gz", done)
+    finally:
+        _remove(work)
+    if not WINDOWS:             # it holds the settings, keys included
+        done.chmod(0o600)
+    if keep > 0:
+        for old in sorted(kept.glob("syntext-backup-*.tar.gz"))[:-keep]:
+            old.unlink()
+    return done
+
+
+def daily_backups(folder: Path, database: Database, port: int, asked: threading.Event) -> None:
+    """DAILY_BACKUPS=7 in .env: one a day while Syntext runs, keeping the newest 7."""
+    try:
+        keep = int(chosen(folder).get("DAILY_BACKUPS") or 0)
+    except ValueError:
+        keep = 0
+    while keep > 0 and not asked.wait(60):
+        newest = max((f.stat().st_mtime for f in (folder / "backups").glob("syntext-backup-*.tar.gz")), default=0)
+        if time.time() - newest > 23.5 * 3600:
+            try:
+                say(f"Backed up to {back_up(folder, database, port, keep)}")
+            except Exception as error:
+                say(f"Today's backup failed, and will be tried again in an hour: {error}")
+                asked.wait(3540)
+
+
+def make_backup() -> int:
+    folder = data_folder()
+    if not (folder / "database" / "PG_VERSION").exists():
+        say("There is nothing to back up yet.")
+        return 1
+    database = Database(folder / "database", folder / "logs", Settings(folder))
+    running = running_at(folder)
+    say("Backing up the database and your documents.")
+    try:
+        done = back_up(folder, database, database.port() if running else database.start())
+    finally:
+        if not running:
+            database.stop()
+    say(f"\nBackup written: {done}\nIt holds your documents and settings, keys included. "
+        "Keep a copy somewhere safe, on another computer.")
+    return 0
+
+
+def unpack(files: Path, into: Path) -> None:
+    """files.tar, from this app or from Docker, into an empty folder."""
+    with tarfile.open(files) as tar:
+        for member in tar:
+            name = member.name.removeprefix("./")
+            if not member.isfile() or not name.startswith("files/"):
+                continue
+            name = name.removeprefix("files/")
+            if WINDOWS:         # as api/core/storage_backends.py will look for it
+                name = re.sub(r'[<>:"|?*\\\x00-\x1f]', "_", name)
+            target = (into / name).resolve()
+            if into.resolve() not in target.parents:
+                raise RuntimeError("This is not a Syntext backup.")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tar.extractfile(member) as source, open(target, "wb") as out:
+                shutil.copyfileobj(source, out, 1024 * 1024)
+
+
+def pick(folder: Path) -> Optional[Path]:
+    """Which backup, when none was named."""
+    found = sorted((folder / "backups").glob("syntext-backup-*.tar.gz"), reverse=True)
+    if not found:
+        say(f"There are no backups in {folder / 'backups'}. Put one there, then try again.")
+        return None
+    for number, each in enumerate(found, 1):
+        say(f"  {number}  {each.name}  {each.stat().st_size / 1e6:,.0f} MB")
+    typed = input("Which one? Type its number: ").strip()
+    return found[int(typed) - 1] if typed.isdigit() and 0 < int(typed) <= len(found) else None
+
+
+def restore(archive: Optional[Path], sure: bool = False) -> int:
+    folder = data_folder()
+    archive = archive or pick(folder)
+    if not archive or not archive.is_file():
+        say("Nothing changed.")
+        return 1
+    for each in (folder / "logs", folder / "files", folder / "backups"):
+        each.mkdir(parents=True, exist_ok=True)
+    work, fresh = folder / "backups" / "unfinished-restore", folder / "files.new"
+    _remove(work)
+    _remove(fresh)
+    work.mkdir()
+    settings = Settings(folder)
+    database = Database(folder / "database", folder / "logs", settings)
+    try:
+        with tarfile.open(archive) as everything:
+            for member in everything:
+                name = member.name.removeprefix("./")
+                if name in ("manifest.txt", "settings.env", "database.dump", "files.tar") and member.isfile():
+                    with everything.extractfile(member) as source, open(work / name, "wb") as out:
+                        shutil.copyfileobj(source, out, 1024 * 1024)
+        if not (work / "database.dump").exists() or not (work / "manifest.txt").exists():
+            raise RuntimeError("This is not a Syntext backup.")
+        manifest = (work / "manifest.txt").read_text("utf-8")
+        revision = re.search(r"^schema_revision=(\w+)", manifest, re.M)
+        known = "".join(f.read_text("utf-8") for f in (CODE / "api" / "alembic" / "versions").glob("*.py"))
+        if revision and not re.search(rf"""^revision(: str)? = ['"]{revision.group(1)}['"]""", known, re.M):
+            raise RuntimeError("This backup comes from a newer version of Syntext. Update this one first.")
+        say(f"This replaces everything in this Syntext with the backup:\n\n{manifest}")
+        if not sure and input("Type RESTORE to continue: ").strip() != "RESTORE":
+            say("Nothing changed.")
+            return 1
+        if stop():
+            return 1
+        fresh.mkdir()
+        if (work / "files.tar").exists():
+            unpack(work / "files.tar", fresh)
+
+        port = database.start()
+        database.ready(port)
+        if database.one(port, "select version_num from alembic_version"):
+            say("Backing up what is here now, in case you want it back.")
+            say(f"  {back_up(folder, database, port)}")
+        say("Restoring.")
+        (work / "empty.sql").write_text("DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n", "utf-8")
+        database.run("pg_restore", "--no-owner", "--no-privileges", "-f", f"{plain(work)}/database.sql",
+                     f"{plain(work)}/database.dump")
+        # One transaction: if it fails, the database is as it was.
+        database.client("psql", port, "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", f"{plain(work)}/empty.sql",
+                        "-f", f"{plain(work)}/database.sql", "syntextai")
+        if (work / "files.tar").exists():
+            _remove(folder / "files")
+            os.replace(fresh, folder / "files")
+        settings.keep(version=version())
+        theirs, ours = work / "settings.env", folder / ".env"
+        if theirs.exists() and (not ours.exists() or ours.read_text("utf-8-sig") == FIRST_ENV):
+            shutil.copyfile(theirs, ours)
+        elif theirs.exists() and theirs.read_bytes() != ours.read_bytes():
+            shutil.copyfile(theirs, folder / ".env.from-backup")
+            say("Your settings were kept. The backup's are beside them, in .env.from-backup.")
+        say(f"\nRestored: {database.one(port, 'select count(*) from users')} people, "
+            f"{database.one(port, 'select count(*) from files')} documents. Open Syntext to use it.")
+        return 0
+    finally:
+        database.stop()
+        _remove(work)
+        _remove(fresh)
+
+
 def open_browser(url: str) -> None:
     if not os.getenv("SYNTEXT_NO_BROWSER"):
         webbrowser.open(url)
@@ -344,6 +585,8 @@ def start() -> int:
     logs, running, stop_asked = folder / "logs", folder / "running", folder / "stop"
     for each in (logs, folder / "files", folder / "addons", folder / "watched"):
         each.mkdir(parents=True, exist_ok=True)
+    if not (folder / ".env").exists():
+        (folder / ".env").write_text(FIRST_ENV, "utf-8")
     settings = Settings(folder)
 
     address = running_at(folder)
@@ -369,10 +612,14 @@ def start() -> int:
             say("Backing up before the update.")
             database.back_up(database_port, folder / "backups", version()[:7])
         # The same address every day, for bookmarks. Another only while it is taken.
-        port = free_port(int(settings.values.get("port", 3000)))
-        if "port" not in settings.values:
+        wanted = chosen(folder).get("APP_PORT", "")
+        port = free_port(int(wanted) if wanted.isdigit() else int(settings.values.get("port", 3000)))
+        if "port" not in settings.values and not wanted:
             settings.keep(port=port)
-        env = environment(folder, port, database_port, settings)
+        # Not in a checkout without speech/requirements.txt, nor with a speech service of their own.
+        hears = importlib.util.find_spec("faster_whisper") and not chosen(folder).get("SPEECH_URL")
+        speech_port = free_port(54429) if hears else None
+        env = environment(folder, port, database_port, settings, speech_port)
         with open(logs / "database.log", "ab") as log:
             if subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=CODE / "api", env=env,
                               stdin=subprocess.DEVNULL, stdout=log, stderr=log, **_hidden()).returncode:
@@ -383,6 +630,9 @@ def start() -> int:
         parts = [Part("app", ["uvicorn", "api.app:app", "--host", env.get("SYNTEXT_HOST", "127.0.0.1"),
                               "--port", str(port)], env, logs),
                  Part("worker", ["api.workers.worker"], env, logs)]
+        if speech_port:
+            parts.append(Part("speech", ["uvicorn", "speech.app:app", "--host", "127.0.0.1", "--port", str(speech_port)],
+                              speech_environment(folder, env), logs))
         for part in parts:
             part.start()
         while not answers(port) and not asked.wait(0.5):
@@ -393,6 +643,7 @@ def start() -> int:
             running.write_text(f"{port} {env['APP_URL']}", "utf-8")
             say(f"\nSyntext is running at {env['APP_URL']}\nKeep this window open. Close it to stop Syntext.")
             open_browser(url)
+            threading.Thread(target=daily_backups, args=(folder, database, database_port, asked), daemon=True).start()
         while not asked.wait(1) and not stop_asked.exists():
             for part in parts:
                 part.check()
@@ -432,5 +683,18 @@ def stop() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["part"]:
         run_part(sys.argv[2], sys.argv[3:])
-    else:
-        sys.exit(stop() if sys.argv[1:] == ["stop"] else start())
+        sys.exit()
+    words = [w for w in sys.argv[1:] if not w.startswith("--")]
+    try:
+        if words[:1] == ["backup"]:
+            result = make_backup()
+        elif words[:1] == ["restore"]:
+            result = restore(Path(words[1]).resolve() if words[1:] else None, sure="--yes" in sys.argv)
+        else:
+            result = stop() if words[:1] == ["stop"] else start()
+    except (RuntimeError, tarfile.TarError, OSError) as error:
+        say(f"\n{error}")
+        result = 1
+    if "--wait" in sys.argv:        # opened from the Start menu: leave time to read it
+        input("\nPress Enter to close this window.")
+    sys.exit(result)

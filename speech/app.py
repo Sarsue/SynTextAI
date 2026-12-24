@@ -2,7 +2,8 @@
 
 The worker's media reader (api/ingestion/media.py) calls it. It is its own
 container so the main image stays small and CPU-only: only this one carries
-Whisper and the CUDA libraries, and only this one asks for the GPU.
+Whisper and the CUDA libraries, and only this one asks for the GPU. Without
+Docker, api/desktop.py runs it as one more program.
 
     GET  /health                       {"ok": true, "device": "cuda"|"cpu", ...}
     POST /probe      {"path"}          {"duration": seconds}
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -55,6 +57,10 @@ _audio_cache: Dict[str, Any] = {}  # {"key": (path, mtime), "audio": ndarray}
 
 
 def _cuda_available() -> bool:
+    # SPEECH_DEVICE=cpu: a computer with an NVIDIA card but not the CUDA
+    # libraries counts a card here and then fails on the first recording.
+    if os.getenv("SPEECH_DEVICE") == "cpu":
+        return False
     try:
         import ctranslate2
         return ctranslate2.get_cuda_device_count() > 0
@@ -100,6 +106,8 @@ def _wait_to_cool() -> None:
 
 
 def _resolve(object_path: str) -> Path:
+    if os.name == "nt":     # as api/core/storage_backends.py stored it
+        object_path = re.sub(r'[<>:"|?*\\\x00-\x1f]', "_", object_path)
     target = (STORAGE_DIR / object_path).resolve()
     if STORAGE_DIR not in target.parents:
         raise HTTPException(status_code=400, detail="path is outside storage")
@@ -169,7 +177,11 @@ def transcribe(req: Window) -> Dict[str, Any]:
             audio = _audio(path)
         except Exception as e:
             raise HTTPException(status_code=422, detail=f"could not read the recording: {e}")
-        model = _load()
+        try:
+            model = _load()
+        except Exception as e:
+            log.exception("the speech model could not be loaded")
+            raise HTTPException(status_code=503, detail=f"no speech model: {e}")
         _wait_to_cool()
         first = int(max(0.0, req.start) * SAMPLE_RATE)
         last = len(audio) if req.end is None else min(len(audio), int(req.end * SAMPLE_RATE))

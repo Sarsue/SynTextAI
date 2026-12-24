@@ -324,7 +324,7 @@ _PDF_PAGE = r"""
 #set text(size: 10.5pt, lang: doc.lang, font: (
   "Noto Sans", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Thai",
   "Noto Sans Hebrew", "Droid Sans Fallback", "NanumGothic",
-  "Arial", "Arial Unicode MS", "Segoe UI", "Microsoft YaHei", "Malgun Gothic", "Yu Gothic",
+  "Arial", "Arial Unicode MS", "Segoe UI", "Nirmala UI", "Leelawadee UI", "Microsoft YaHei", "Malgun Gothic", "Yu Gothic",
   "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "DejaVu Sans"))
 #set par(leading: 0.65em, spacing: 0.9em)
 #set heading(numbering: none)

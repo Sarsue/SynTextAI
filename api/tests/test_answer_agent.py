@@ -521,6 +521,16 @@ async def test_with_no_model_to_plan_the_search_the_question_itself_is_searched(
     assert len(composer.seen) == 1 and composer.seen[0]
 
 
+async def test_a_planner_that_never_searched_cannot_say_there_is_nothing(agents, stub_models):
+    """2026-12-24: a small private model listed the documents, searched for
+    nothing, and the reader was told their documents had nothing relevant."""
+    agents["coordinator"] = [turn(("list_documents", {})), turn(("Findings", {"parts": []}))]
+    store, composer = FakeStore(), FakeComposer()
+    out = await _ask(store, composer)
+    assert out["plan"] == "plain_search"
+    assert len(composer.seen) == 1 and composer.seen[0]
+
+
 async def test_a_planner_that_fails_and_a_search_that_finds_nothing_is_an_outage(monkeypatch, stub_models):
     """Not "your documents don't cover this": 2026-10-15, 5 of 20 HVAC questions."""
     from api.agents.answer_agent import SEARCH_UNAVAILABLE
