@@ -1,5 +1,5 @@
 # Syntext for Windows, without Docker: builds the installer, installs it on a
-# second machine that has never seen it, and uses it there (windows/check.py).
+# second machine that has never seen it, and proves the list in desktop/check.py there.
 name: Windows app
 
 # Takes 15 to 45 minutes; the slow part is the AI models running on that machine.
@@ -7,7 +7,7 @@ name: Windows app
 on:
   push:
     branches: [develop]
-    paths: [windows/**, speech/**, api/desktop.py, api/requirements.txt, .github/workflows/windows.yml]
+    paths: [windows/**, desktop/**, speech/**, api/desktop.py, api/requirements.txt, .github/workflows/windows.yml]
   workflow_dispatch:
 
 permissions:
@@ -49,13 +49,13 @@ jobs:
   use:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CHAT: llama3.2:3b
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: windows
+          sparse-checkout: desktop
       - uses: actions/download-artifact@v4
         with:
           name: Syntext-Setup
@@ -83,7 +83,10 @@ jobs:
           "::notice title=Installed::in $([int]$clock.Elapsed.TotalSeconds) s"
           Start-Process ollama\ollama.exe serve -WindowStyle Hidden -ErrorAction SilentlyContinue
           Start-Sleep 5
-          & "$home2\python\python.exe" windows\check.py $home2 guide.pdf "How long do I keep employment tax records?|For how many years must I keep employment tax records?" "four|4 years" video.mp4 "What do farmers use GPS for?|How do farmers use GPS in their field?|Which people use GPS to help them plow?" "plow|plough|field"
+          # From a copy: Windows cannot replace a Python that is running, and the check
+          # has the installer do that.
+          Copy-Item "$home2\python" checkpython -Recurse
+          & checkpython\python.exe desktop\check.py $home2 guide.pdf video.mp4 Syntext-Setup.exe
           if ($LASTEXITCODE) { exit 1 }
           Start-Process "$home2\unins000.exe" "/VERYSILENT" -Wait
           Start-Sleep 5

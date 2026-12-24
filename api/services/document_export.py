@@ -23,6 +23,7 @@ and that is exactly the moment everyone forgets a machine drafted it. The note
 is written into the file itself, above the content, in both.
 """
 import json
+import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -395,7 +396,9 @@ def markdown_to_pdf(
         "lang": detect_language(content) or "en",
         "notes": [PROVENANCE] + ([f"Drawn from: {', '.join(names)}."] if names else []),
     }
-    return typst.compile(_PDF_PAGE.encode("utf-8"), sys_inputs={"doc": json.dumps(doc, ensure_ascii=False)})
+    fonts = os.getenv("SYNTEXT_FONTS")      # api/desktop.py, where they come with Syntext
+    return typst.compile(_PDF_PAGE.encode("utf-8"), sys_inputs={"doc": json.dumps(doc, ensure_ascii=False)},
+                         font_paths=[fonts] if fonts else [])
 
 
 def safe_filename(title: str, extension: str = "docx") -> str:

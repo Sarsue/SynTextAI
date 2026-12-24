@@ -1,5 +1,5 @@
 """Syntext without Docker (api/desktop.py): what can be tested without its own
-database. The whole of it is used on a real Windows machine by windows/check.py.
+database. The whole of it is proven on real machines by desktop/check.py.
 """
 import io
 import os
@@ -12,6 +12,7 @@ import time
 import pytest
 
 from api import desktop
+from desktop import check
 from api.core.storage_backends import LocalStorageBackend
 
 
@@ -109,7 +110,7 @@ def test_a_watched_folder_and_speech_are_passed_on(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("WATCH_FOLDER=C:\\new\\OneDrive - A $mall Company\n", "utf-8-sig")
     env = desktop.environment(tmp_path, 1, 2, settings, speech_port=7)
     assert env["WATCH_DIR"] == "C:\\new\\OneDrive - A $mall Company"
-    assert env["SPEECH_URL"] == "http://127.0.0.1:7" and env["SPEECH_DEVICE"] == "cpu"
+    assert env["SPEECH_URL"] == "http://127.0.0.1:7"
     # The app's models come with it; speech has to be able to fetch its own.
     speech = desktop.speech_environment(tmp_path, {**env, "HF_HUB_OFFLINE": "1"})
     assert "HF_HUB_OFFLINE" not in speech and speech["HF_HOME"] == str(tmp_path / "speech")
@@ -157,3 +158,45 @@ def test_a_backup_it_cannot_use_changes_nothing(tmp_path, monkeypatch, manifest,
         desktop.restore(tmp_path / "b.tar.gz", sure=True)
     assert kept.read_text() == "mine"
     assert not (tmp_path / "data" / "backups" / "unfinished-restore").exists()
+
+
+def test_every_line_of_the_list_has_a_test():
+    code = open(check.__file__, encoding="utf-8").read().split('if __name__ == "__main__":', 1)[1]
+    assert not [line for line in check.LIST if f'"{line}"' not in code]
+
+
+def test_every_kind_of_document_is_on_the_list():
+    """A new reader has to be proven on every platform too."""
+    from api.ingestion import SUPPORTED_EXTENSIONS
+
+    code = open(check.__file__, encoding="utf-8").read()
+    # Read by the same code as the one beside it.
+    same = {"htm": "html", "jpg": "png", "jpeg": "png", "webp": "png", "tif": "png", "tiff": "png",
+            "mp3": "mp4", "m4a": "mp4", "wav": "mp4", "mov": "mp4", "webm": "mp4"}
+    assert not [e for e in SUPPORTED_EXTENSIONS if f".{same.get(e, e)}\"" not in code]
+
+
+def test_an_update_keeps_the_installer_of_the_version_before(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNTEXT_DATA", str(tmp_path / "data"))
+    monkeypatch.setattr(desktop, "installers", lambda: tmp_path / "installer")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "installer" / "now").mkdir(parents=True)
+    (tmp_path / "installer" / "now" / "Syntext-1").write_text("one")
+    desktop.make_way()
+    assert (tmp_path / "installer" / "before" / "Syntext-1").exists()
+    # While going back, the one being installed is the one in before/, so it stays.
+    (tmp_path / "installer" / "now").mkdir()
+    (tmp_path / "installer" / "now" / "Syntext-2").write_text("two")
+    (tmp_path / "data" / "go-back").write_text("a dump")
+    desktop.make_way()
+    assert (tmp_path / "installer" / "before" / "Syntext-1").exists()
+
+
+def test_the_version_that_failed_does_not_start_while_the_one_before_is_installed(tmp_path, monkeypatch):
+    """A service starts again by itself; the database is by then the older version's."""
+    monkeypatch.setenv("SYNTEXT_DATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "version", lambda: "new")
+    monkeypatch.setattr(desktop.Database, "start", lambda self: pytest.fail("it started"))
+    (tmp_path / "go-back").write_text("a dump\nnew")
+    assert desktop.start() == desktop.GOING_BACK
+    assert (tmp_path / "go-back").exists()

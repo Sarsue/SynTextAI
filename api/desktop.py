@@ -4,6 +4,8 @@
     python -m api.desktop stop     stop it (documents and data stay)
     python -m api.desktop backup   everything in one dated file, while it runs or not
     python -m api.desktop restore [file]    put one of those back
+    python -m api.desktop service on|off    Linux: run in the background, from when the computer starts
+    python -m api.desktop uninstall         Linux: remove the program; documents and data stay
 
 WHY THIS EXISTS
 
@@ -24,6 +26,8 @@ plain programs: the database, the schema step, the worker, the app and speech.
   when the first recording is added, so people with only documents never wait.
 - The app, the worker and speech end when this program does, however it ends:
   each watches it (run_part).
+- An update that does not start goes back by itself: the installer of the version
+  before is kept (installers()), and run again with its database put back.
 - A backup is the file `./syntext backup` writes: the same parts, the same names.
 
 Everything lives in one folder: %LOCALAPPDATA%\\Syntext on Windows, or
@@ -53,6 +57,7 @@ CODE = Path(__file__).resolve().parent.parent       # the folder that holds api/
 WINDOWS = os.name == "nt"
 LOG_LIMIT = 10 * 1024 * 1024
 BACKUPS_KEPT = 3
+GOING_BACK = 3          # how start() ends then: a service must not start this version again
 
 # What docker-compose.selfhost.yml sets for a fresh install.
 DEFAULTS = {
@@ -63,9 +68,7 @@ DEFAULTS = {
     "POLL_INTERVAL": "1",
     # One computer that is also doing other things: one document at a time.
     "INGEST_CONCURRENCY": "1",
-    # Speech on the processor: a graphics card needs 1 GB of libraries we do not
-    # install yet. The first recording also waits for the model to download.
-    "SPEECH_DEVICE": "cpu",
+    # The first recording also waits for the model to download.
     "SPEECH_WINDOW_TIMEOUT_S": "7200",
 }
 FIRST_ENV = """\
@@ -234,14 +237,28 @@ class Database:
                 cursor.execute("create database syntextai")
         link.close()
 
-    def back_up(self, port: int, folder: Path, name: str) -> None:
+    def put_back(self, port: int, dump: Path, work: Path) -> None:
+        """The database as it is in dump. One transaction: if it fails, nothing changed."""
+        (work / "empty.sql").write_text("DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n", "utf-8")
+        self.run("pg_restore", "--no-owner", "--no-privileges", "-f", f"{plain(work)}/database.sql",
+                 f"{plain(dump.parent)}/{dump.name}")
+        try:
+            self.client("psql", port, "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", f"{plain(work)}/empty.sql",
+                        "-f", f"{plain(work)}/database.sql", "syntextai")
+        finally:
+            for name in ("empty.sql", "database.sql"):
+                (work / name).unlink(missing_ok=True)
+
+    def back_up(self, port: int, folder: Path, name: str) -> Path:
         """Everything but the files people added, which updates never change."""
         folder.mkdir(exist_ok=True)
         fresh = folder / "unfinished"
         self.client("pg_dump", port, "-Fc", "-f", f"{plain(folder)}/{fresh.name}", "syntextai")
-        os.replace(fresh, folder / f"{time.strftime('%Y-%m-%d-%H%M%S')}-before-{name}.dump")
+        done = folder / f"{time.strftime('%Y-%m-%d-%H%M%S')}-before-{name}.dump"
+        os.replace(fresh, done)
         for old in sorted(folder.glob("*.dump"))[:-BACKUPS_KEPT]:
             old.unlink()
+        return done
 
     def stop(self) -> None:
         if (self.folder / "postmaster.pid").exists():
@@ -275,6 +292,9 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings,
     models = CODE / "models"
     if models.is_dir():         # the installer puts them there; a checkout uses its own
         env.update(DOCLING_ARTIFACTS_PATH=str(models / "docling"), HF_HOME=str(models / "hf"), HF_HUB_OFFLINE="1")
+    fonts = CODE / "fonts"      # Windows has its own; a Linux may have none
+    if fonts.is_dir():
+        env["SYNTEXT_FONTS"] = str(fonts)
     tesseract = CODE / "tesseract"
     if tesseract.is_dir():
         env.update(PATH=f"{tesseract}{os.pathsep}{env.get('PATH', '')}", TESSDATA_PREFIX=str(tesseract / "tessdata"))
@@ -301,7 +321,26 @@ def speech_environment(folder: Path, env: Dict[str, str]) -> Dict[str, str]:
     kept.mkdir(exist_ok=True)
     env = {**env, "HF_HOME": plain(kept), "HF_HUB_DISABLE_SYMLINKS": "1", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"}
     env.pop("HF_HUB_OFFLINE", None)
+    if sys.platform != "darwin":        # an NVIDIA card is used once its libraries are here
+        env["SPEECH_LIBRARIES_DIR"] = plain(kept) + os.sep + "nvidia"
     return env
+
+
+def tell_of_card(port: int, asked: threading.Event) -> None:
+    """Say in the window whether recordings use the graphics card, once that is known."""
+    while not asked.wait(10):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as reply:
+                card = json.load(reply)["card"]
+        except (OSError, ValueError, KeyError):
+            continue
+        if card["state"] == "ready":
+            say("Recordings now use your NVIDIA graphics card.")
+            return
+        if card["state"] == "not used":
+            if card["why"] != "no NVIDIA card":
+                say(f"Recordings use the processor. The graphics card could not be used: {card['why']}")
+            return
 
 
 class Part:
@@ -550,12 +589,7 @@ def restore(archive: Optional[Path], sure: bool = False) -> int:
             say("Backing up what is here now, in case you want it back.")
             say(f"  {back_up(folder, database, port)}")
         say("Restoring.")
-        (work / "empty.sql").write_text("DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n", "utf-8")
-        database.run("pg_restore", "--no-owner", "--no-privileges", "-f", f"{plain(work)}/database.sql",
-                     f"{plain(work)}/database.dump")
-        # One transaction: if it fails, the database is as it was.
-        database.client("psql", port, "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", f"{plain(work)}/empty.sql",
-                        "-f", f"{plain(work)}/database.sql", "syntextai")
+        database.put_back(port, work / "database.dump", work)
         if (work / "files.tar").exists():
             _remove(folder / "files")
             os.replace(fresh, folder / "files")
@@ -575,8 +609,104 @@ def restore(archive: Optional[Path], sure: bool = False) -> int:
         _remove(fresh)
 
 
+# --- Going back when an update does not start --------------------------------------------------------------------------
+
+def installers() -> Path:
+    """Where the installer leaves a copy of itself: now/ for this version, before/ for the last."""
+    return (Path(os.environ["LOCALAPPDATA"]) / "Syntext" if WINDOWS else Path.home() / ".syntext-app") / "installer"
+
+
+def make_way() -> None:
+    """The installer asks this just before it replaces the program."""
+    kept = installers()
+    if (data_folder() / "go-back").exists() or not (kept / "now").is_dir():
+        return                  # before/ is what is being installed
+    _remove(kept / "before")
+    os.replace(kept / "now", kept / "before")
+
+
+def go_back(folder: Path, dump: Path) -> bool:
+    """Install the version before again. It puts its own database back when it starts."""
+    found = sorted((installers() / "before").glob("Syntext*")) if (installers() / "before").is_dir() else []
+    if not found:
+        say("The version before was not kept. Install it again, then use Restore Syntext.")
+        return False
+    (folder / "go-back").write_text(f"{dump}\n{version()}", "utf-8")
+    say("The new version did not start. Going back to the version you had, with its data.")
+    # On Linux through sh: a downloaded file is not marked as a program.
+    run = [str(found[0]), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/OPEN=1"] if WINDOWS else ["sh", str(found[0]), "--open"]
+    with open(folder / "logs" / "go-back.log", "ab") as log:
+        # A service takes everything it started with it when it ends; this has to outlive it.
+        apart = ["systemd-run", "--user", "--collect", "--quiet", f"--setenv=SYNTEXT_DATA={folder}",
+                 f"--setenv=SYNTEXT_NO_BROWSER={os.getenv('SYNTEXT_NO_BROWSER', '')}"] if os.getenv("INVOCATION_ID") and not WINDOWS else []
+        subprocess.Popen([*apart, *run], cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **_hidden())
+    return True
+
+
+# --- Linux: a service, and removing it. Windows' installer does both itself. --------------------------------------------
+
+UNIT = Path.home() / ".config" / "systemd" / "user" / "syntext.service"
+
+
+def service(on: bool) -> int:
+    """Run by the computer, not by a window: what `restart: unless-stopped` is with Docker."""
+    def systemctl(*words: str) -> int:
+        return subprocess.run(["systemctl", "--user", *words]).returncode
+
+    if not on:
+        if UNIT.exists():
+            systemctl("disable", "--now", "syntext")
+            UNIT.unlink()
+            systemctl("daemon-reload")
+        say("Syntext no longer runs in the background. Open it when you need it.")
+        return 0
+    if stop():
+        return 1
+    UNIT.parent.mkdir(parents=True, exist_ok=True)
+    kept = "".join(f'Environment="{name}={os.environ[name]}"\n' for name in ("SYNTEXT_DATA",) if os.getenv(name))
+    UNIT.write_text(f"""[Unit]
+Description=Syntext
+
+[Service]
+WorkingDirectory={CODE}
+ExecStart="{sys.executable}" -m api.desktop --quiet
+{kept}Restart=on-failure
+RestartPreventExitStatus={GOING_BACK}
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target
+""", "utf-8")
+    if systemctl("daemon-reload") or systemctl("enable", "--now", "syntext"):
+        say("This Linux has no systemd for your account, so Syntext cannot run in the background here.")
+        return 1
+    # Without this, the service ends when its person signs out.
+    if subprocess.run(["loginctl", "enable-linger"], stdin=subprocess.DEVNULL, capture_output=True).returncode:
+        say(f"One more step, so it also runs while you are signed out:  sudo loginctl enable-linger {os.environ.get('USER', '')}")
+    say("Syntext now runs in the background and starts with this computer. To stop that: syntext service off")
+    return 0
+
+
+def uninstall() -> int:
+    program = Path.home() / ".syntext-app"
+    if CODE != (program / "program").resolve():
+        say("This Syntext was not installed by its installer, so there is nothing to remove.")
+        return 1
+    if UNIT.exists():
+        service(False)
+    if stop():
+        return 1
+    for each in (Path.home() / ".local/bin/syntext", Path.home() / ".local/share/applications/syntext.desktop"):
+        each.unlink(missing_ok=True)
+    _remove(program)
+    say(f"Syntext is removed. Your documents and data are still in {data_folder()}.")
+    return 0
+
+
 def open_browser(url: str) -> None:
-    if not os.getenv("SYNTEXT_NO_BROWSER"):
+    if not os.getenv("SYNTEXT_NO_BROWSER") and "--quiet" not in sys.argv:
         webbrowser.open(url)
 
 
@@ -598,8 +728,14 @@ def start() -> int:
     stop_asked.unlink(missing_ok=True)
 
     say("Starting Syntext. The first time takes a minute or two.")
+    back = folder / "go-back"
+    if back.exists() and back.read_text("utf-8").split("\n")[1:] == [version()] and version():
+        say("The version before is being installed. Syntext opens when it is ready.")
+        return GOING_BACK
     database = Database(folder / "database", logs, settings)
     parts: List[Part] = []
+    failed: Optional[Path] = None
+    updating: Optional[Path] = None         # the database from before, until the new version has started
     asked = threading.Event()
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):      # SIGBREAK: the window was closed, on Windows
         if hasattr(signal, name):
@@ -607,10 +743,15 @@ def start() -> int:
     try:
         database_port = database.start()
         database.ready(database_port)
+        if back.exists():
+            database.put_back(database_port, Path(back.read_text("utf-8").split("\n")[0]), folder)
+            settings.keep(version=version())
+            back.unlink()
+            say("This is the version you had before. Your documents and data are as they were.")
         # An update changes the database, so keep a copy from just before it.
         if settings.values.get("version", version()) != version():
             say("Backing up before the update.")
-            database.back_up(database_port, folder / "backups", version()[:7])
+            updating = database.back_up(database_port, folder / "backups", version()[:7])
         # The same address every day, for bookmarks. Another only while it is taken.
         wanted = chosen(folder).get("APP_PORT", "")
         port = free_port(int(wanted) if wanted.isdigit() else int(settings.values.get("port", 3000)))
@@ -624,7 +765,6 @@ def start() -> int:
             if subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=CODE / "api", env=env,
                               stdin=subprocess.DEVNULL, stdout=log, stderr=log, **_hidden()).returncode:
                 raise RuntimeError(f"The database could not be prepared. The reason is in {logs / 'database.log'}.")
-        settings.keep(version=version())
 
         # 127.0.0.1 answers this computer only. For a team, SYNTEXT_HOST=0.0.0.0 in .env.
         parts = [Part("app", ["uvicorn", "api.app:app", "--host", env.get("SYNTEXT_HOST", "127.0.0.1"),
@@ -639,10 +779,14 @@ def start() -> int:
             for part in parts:
                 part.check()
         if not asked.is_set():
+            settings.keep(version=version())
+            updating = None
             url = link(env)
             running.write_text(f"{port} {env['APP_URL']}", "utf-8")
             say(f"\nSyntext is running at {env['APP_URL']}\nKeep this window open. Close it to stop Syntext.")
             open_browser(url)
+            if speech_port:
+                threading.Thread(target=tell_of_card, args=(speech_port, asked), daemon=True).start()
             threading.Thread(target=daily_backups, args=(folder, database, database_port, asked), daemon=True).start()
         while not asked.wait(1) and not stop_asked.exists():
             for part in parts:
@@ -650,6 +794,7 @@ def start() -> int:
         return 0
     except Exception as error:
         say(f"\n{error}" if isinstance(error, RuntimeError) else f"\nSomething went wrong: {error!r}")
+        failed = updating
         return 1
     finally:
         say("Stopping Syntext.")
@@ -658,6 +803,8 @@ def start() -> int:
             part.stop()
         database.stop()
         stop_asked.unlink(missing_ok=True)
+        if failed and go_back(folder, failed):
+            return GOING_BACK
 
 
 def stop() -> int:
@@ -690,8 +837,14 @@ if __name__ == "__main__":
             result = make_backup()
         elif words[:1] == ["restore"]:
             result = restore(Path(words[1]).resolve() if words[1:] else None, sure="--yes" in sys.argv)
+        elif words[:1] == ["service"] and words[1:] in (["on"], ["off"]) and sys.platform == "linux":
+            result = service(words[1] == "on")
+        elif words == ["uninstall"] and sys.platform == "linux":
+            result = uninstall()
         else:
             result = stop() if words[:1] == ["stop"] else start()
+            if "--make-way" in sys.argv and not result:
+                make_way()
     except (RuntimeError, tarfile.TarError, OSError) as error:
         say(f"\n{error}")
         result = 1

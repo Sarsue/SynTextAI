@@ -1,0 +1,76 @@
+# Syntext for Linux, without Docker: builds the installer, installs it on a second
+# machine that has never seen it, and proves the list in desktop/check.py there.
+name: Linux app
+
+on:
+  push:
+    branches: [develop]
+    paths: [linux/**, desktop/**, speech/**, api/desktop.py, api/requirements.txt, .github/workflows/linux.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: astral-sh/setup-uv@v6
+      - name: Build
+        run: |
+          bash linux/build.sh > build.log 2>&1 || {
+            echo "::error title=Build failed::$(grep -vE 'Downloading|%\|' build.log | tail -45 | tail -c 6000 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+          echo "::notice title=Built::$(grep '^== ' build.log | sed ':a;N;$!ba;s/\n/%0A/g')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Syntext-linux
+          path: out/Syntext-linux.run
+          compression-level: 0
+          retention-days: 7
+
+  use:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 90
+    env:
+      CHAT: llama3.2:3b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: Syntext-linux
+      - name: Local AI models, and a machine without developers' programs
+        run: |
+          # What a plain Linux would not have, so that nothing leans on it.
+          sudo systemctl stop docker docker.socket postgresql 2>/dev/null || true
+          sudo mv "$(command -v docker)" /usr/bin/docker.away
+          sudo rm -rf /usr/share/fonts
+          again() { for i in $(seq 10); do "$@" 2>again.log && return; sleep 30; done; echo "::error title=Setting up::$* failed ten times: $(tail -c 300 again.log | tr "\n" " ")"; return 1; }
+          again sh -c 'curl -fsSL https://ollama.com/install.sh | sh' >/dev/null
+          sleep 5
+          again ollama pull qwen3-embedding:0.6b; again ollama pull "$CHAT"
+          ollama list
+          curl -fsSL -o guide.pdf https://www.irs.gov/pub/irs-pdf/p583.pdf
+          # NASA, public domain, 2 minutes. What farmers do with GPS is said at 1:35.
+          curl -fsSL -o video.mp4 https://archive.org/download/NasaSciFiles-HowPilotsUseGps/NASASF-HowPilotsUseGPS_512kb.mp4
+      - name: Install and prove the list
+        run: |
+          start=$SECONDS
+          sudo loginctl enable-linger "$USER"; export XDG_RUNTIME_DIR=/run/user/$(id -u); sleep 2
+          sh Syntext-linux.run > install.log 2>&1 || { echo "::error title=Install failed::$(tail -c 3000 install.log | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+          echo "::notice title=Installed::${{ matrix.system }} in $((SECONDS - start)) s"
+          home=$HOME/.syntext-app/program
+          "$home/python/bin/python" desktop/check.py "$home" guide.pdf video.mp4 Syntext-linux.run
+          "$HOME/.local/bin/syntext" uninstall
+          [ ! -e "$HOME/.syntext-app" ] || { echo "::error title=Uninstall::files were left behind"; exit 1; }

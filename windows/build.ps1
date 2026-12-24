@@ -9,7 +9,7 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"      # or Invoke-WebRequest takes minutes
 
-$PostgresVersion = "16.15-1"
+$PostgresVersion = "17.11-1"
 $PgvectorVersion = "v0.8.7"
 $PythonVersion = "3.12"
 

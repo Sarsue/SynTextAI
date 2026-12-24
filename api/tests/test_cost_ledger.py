@@ -10,6 +10,8 @@ from api.services import llm_service
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, body):
         self._body = body
 

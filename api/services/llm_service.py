@@ -228,6 +228,13 @@ def _is_passing(err: Exception | None) -> bool:
     return isinstance(err, httpx.TransportError)
 
 
+# Models that answered 400 to reasoning_effort, as most small private ones do on
+# Ollama ("does not support thinking"). Asked once, then never again. Until
+# 2026-12-24 every tool that sets its own effort (Write, Translate, Tidy) failed on
+# them each time.
+_TAKES_NO_EFFORT: set = set()
+
+
 async def _post_json(
     url: str,
     headers: Dict[str, str],
@@ -257,6 +264,11 @@ async def _post_json(
     for _ in range(attempts):
         try:
             resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code == 400 and "reasoning_effort" in payload:
+                payload = {k: v for k, v in payload.items() if k != "reasoning_effort"}
+                resp = await client.post(url, headers=headers, json=payload)
+                if resp.status_code == 200:
+                    _TAKES_NO_EFFORT.add(payload["model"])
             resp.raise_for_status()
             body = resp.json()
             _record_usage(payload, body)
@@ -382,7 +394,7 @@ async def _chat_once(
     # medium silently broke query expansion, which began returning "" and then
     # [] — retrieval quietly lost an arm with no error anywhere.
     effort = reasoning_effort if reasoning_effort is not None else CHAT_REASONING_EFFORT
-    if effort:
+    if effort and data["model"] not in _TAKES_NO_EFFORT:
         data["reasoning_effort"] = effort
 
     body = await _post_json(url, headers, data, accept=_has_content)
@@ -477,7 +489,7 @@ async def _stream_once(
         "stream_options": {"include_usage": True},
     }
     effort = reasoning_effort if reasoning_effort is not None else CHAT_REASONING_EFFORT
-    if effort:
+    if effort and data["model"] not in _TAKES_NO_EFFORT:
         data["reasoning_effort"] = effort
 
     parts: List[str] = []

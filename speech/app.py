@@ -22,14 +22,27 @@ recording decode it once.
 Heat: the home server's GPU reached 96 C transcribing back to back (measured
 2026-12-10, docs/ENGINEERING_OVERVIEW.md "Speech on the same GPU"). Before each
 window, if the card is above SPEECH_MAX_GPU_C, this waits for it to cool.
+
+The graphics card. The GPU container has NVIDIA's libraries. Without Docker they
+are fetched (1.1 GB, SPEECH_LIBRARIES_DIR) when the first recording comes to a
+computer with an NVIDIA card, and tried in a program of their own, because a card
+or driver that does not suit them can end the program that asks. Until that has
+worked, and wherever it does not, recordings are heard on the processor.
+SPEECH_DEVICE=cpu leaves the card alone.
 """
 from __future__ import annotations
 
+import ctypes
+import hashlib
 import logging
 import os
 import re
+import shutil
+import subprocess
+import sys
 import threading
 import time
+import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -57,10 +70,6 @@ _audio_cache: Dict[str, Any] = {}  # {"key": (path, mtime), "audio": ndarray}
 
 
 def _cuda_available() -> bool:
-    # SPEECH_DEVICE=cpu: a computer with an NVIDIA card but not the CUDA
-    # libraries counts a card here and then fails on the first recording.
-    if os.getenv("SPEECH_DEVICE") == "cpu":
-        return False
     try:
         import ctranslate2
         return ctranslate2.get_cuda_device_count() > 0
@@ -68,15 +77,156 @@ def _cuda_available() -> bool:
         return False
 
 
+# NVIDIA's libraries, from its own packages on PyPI. cuDNN is the exact version of the
+# cudnn64_9.dll inside ctranslate2 for Windows (speech/requirements.txt): it refuses
+# the rest of itself in any other version. Change the two together.
+LIBRARIES_DIR = os.getenv("SPEECH_LIBRARIES_DIR", "")
+LIBRARIES = [
+    ("https://files.pythonhosted.org/packages/20/e2/fc9a0e985249d873150276d5afb02e39a66817fedbf1a385724393e505ed/"
+     "nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl",
+     "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661"),
+    ("https://files.pythonhosted.org/packages/3d/90/0bd6e586701b3a890fd38aa71c387dab4883d619d6e5ad912ccbd05bfd67/"
+     "nvidia_cudnn_cu12-9.10.2.21-py3-none-win_amd64.whl",
+     "c6288de7d63e6cf62988f0923f96dc339cea362decb1bf5b3141883392a7d65e"),
+] if os.name == "nt" else [
+    ("https://files.pythonhosted.org/packages/cb/c0/0a517bfe63ccd3b92eb254d264e28fca3c7cab75d07daea315250fb1bf73/"
+     "nvidia_cublas_cu12-12.9.2.10-py3-none-manylinux_2_27_x86_64.whl",
+     "e4f53a8ca8c5d6e8c492d0d0a3d565ecb59a751b19cfdaa4f6da0ab2104c1702"),
+    ("https://files.pythonhosted.org/packages/ba/51/e123d997aa098c61d029f76663dedbfb9bc8dcf8c60cbd6adbe42f76d049/"
+     "nvidia_cudnn_cu12-9.10.2.21-py3-none-manylinux_2_27_x86_64.whl",
+     "949452be657fa16687d0930933f032835951ef0892b37d2d53824d1a84dc97a8"),
+]
+_card = {"state": "not needed yet", "why": ""}      # getting ready | ready | not used
+
+
+def _fetch_libraries() -> Path:
+    """The folder with NVIDIA's libraries, filled the first time."""
+    done = Path(LIBRARIES_DIR) / "-".join(sha[:8] for _, sha in LIBRARIES)
+    if done.is_dir():
+        return done
+    import requests
+
+    shutil.rmtree(LIBRARIES_DIR, ignore_errors=True)        # older ones, or a fetch cut short
+    fresh = Path(LIBRARIES_DIR) / "unfinished"
+    fresh.mkdir(parents=True)
+    for url, sha in LIBRARIES:
+        package, seen = fresh / "package.zip", hashlib.sha256()
+        with requests.get(url, stream=True, timeout=60) as reply, open(package, "wb") as out:
+            reply.raise_for_status()
+            for piece in reply.iter_content(1024 * 1024):
+                out.write(piece)
+                seen.update(piece)
+        if seen.hexdigest() != sha:
+            raise RuntimeError(f"{url.rsplit('/', 1)[1]} is not the file expected")
+        with zipfile.ZipFile(package) as parts:
+            for part in parts.infolist():
+                if part.filename.endswith(".dll") or ".so." in part.filename:
+                    with parts.open(part) as source, open(fresh / Path(part.filename).name, "wb") as out:
+                        shutil.copyfileobj(source, out, 1024 * 1024)
+        package.unlink()
+    os.replace(fresh, done)
+    return done
+
+
+def _use_libraries(folder: Path) -> None:
+    """Let ctranslate2 find them when it first uses the card."""
+    if os.name == "nt":                     # Windows looks along PATH
+        os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
+        return
+    # Linux uses one already loaded under the name asked for. Some need others first.
+    left = sorted(folder.glob("*.so.*"))
+    while left:
+        waiting = []
+        for part in left:
+            try:
+                ctypes.CDLL(str(part), mode=ctypes.RTLD_GLOBAL)
+            except OSError as e:
+                waiting.append(part)
+                problem = e
+        if len(waiting) == len(left):
+            raise problem
+        left = waiting
+
+
+def _try_card() -> None:
+    """In a program of its own (python -m speech.app try): one second, on the card."""
+    if LIBRARIES_DIR and os.name != "nt":   # PATH is passed on; what is loaded is not
+        _use_libraries(_fetch_libraries())
+    import numpy
+    from faster_whisper import WhisperModel
+
+    model = WhisperModel(MODEL_NAME, device="cuda", compute_type="int8")
+    list(model.transcribe(numpy.zeros(SAMPLE_RATE, dtype="float32"), language="en")[0])
+
+
+def _prepare_card() -> None:
+    try:
+        folder = _fetch_libraries()
+        while _device is None:                  # the model is still being downloaded
+            time.sleep(1)
+        _use_libraries(folder)
+        tried = subprocess.run([sys.executable, "-m", "speech.app", "try"], capture_output=True, text=True,
+                               errors="replace", timeout=600, stdin=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if tried.returncode:
+            raise RuntimeError((tried.stderr.strip().splitlines() or [f"it ended with {tried.returncode}"])[-1])
+        _card["state"] = "ready"
+        log.info("the graphics card works; recordings use it from here")
+    except Exception as e:
+        _card.update(state="not used", why=str(e)[:300])
+        log.warning("recordings stay on the processor: %s", e)
+
+
+def _device_now() -> str:
+    if os.getenv("SPEECH_DEVICE") == "cpu" or _card["state"] == "not used":
+        return "cpu"
+    if not LIBRARIES_DIR:                       # the containers: built with the libraries, or without
+        return "cuda" if _cuda_available() else "cpu"
+    if _card["state"] == "not needed yet":
+        if _cuda_available():
+            _card["state"] = "getting ready"
+            threading.Thread(target=_prepare_card, daemon=True).start()
+        else:
+            _card.update(state="not used", why="no NVIDIA card")
+    return "cuda" if _card["state"] == "ready" else "cpu"
+
+
+def _give_up_card(e: Exception) -> None:
+    """Until the model is next unloaded: most often other programs have filled the card."""
+    _card.update(state="not used", why=str(e)[:300], then=_card["state"])
+    log.warning("the graphics card failed, so the processor takes over: %s", e)
+
+
 def _load():
     global _model, _device
-    if _model is None:
+    device = _device_now()
+    if _model is None or _device != device:
         from faster_whisper import WhisperModel
-        _device = "cuda" if _cuda_available() else "cpu"
+        _model = None                           # one at a time in memory
         started = time.time()
-        _model = WhisperModel(MODEL_NAME, device=_device, compute_type="int8")
+        try:
+            _model = WhisperModel(MODEL_NAME, device=device, compute_type="int8")
+        except Exception as e:
+            if device != "cuda":
+                raise
+            _give_up_card(e)
+            device = "cpu"
+            _model = WhisperModel(MODEL_NAME, device=device, compute_type="int8")
+        _device = device
         log.info("loaded %s on %s in %.1fs", MODEL_NAME, _device, time.time() - started)
     return _model
+
+
+def _hear(window, language: Optional[str]):
+    """(segments, language), on the processor when the card gives up."""
+    for last in (False, True):
+        try:
+            pieces, info = _load().transcribe(window, language=language, vad_filter=True, beam_size=5)
+            return list(pieces), info.language
+        except Exception as e:
+            if last or _device != "cuda":
+                raise
+            _give_up_card(e)
 
 
 def _gpu_temp() -> Optional[int]:
@@ -133,6 +283,8 @@ def _unload_when_idle() -> None:
         with _lock:
             if _model is not None and _last_used and time.time() - _last_used > IDLE_UNLOAD_S:
                 _model = None
+                if "then" in _card:             # worth another try
+                    _card.update(state=_card.pop("then"), why="")
                 _audio_cache.clear()
                 log.info("idle for %ds; model unloaded", IDLE_UNLOAD_S)
 
@@ -153,8 +305,8 @@ class Window(BaseModel):
 
 @app.get("/health")
 def health() -> Dict[str, Any]:
-    return {"ok": True, "model": MODEL_NAME, "device": _device or ("cuda" if _cuda_available() else "cpu"),
-            "loaded": _model is not None}
+    return {"ok": True, "model": MODEL_NAME, "device": _device or "not loaded yet",
+            "loaded": _model is not None, "card": _card}
 
 
 @app.post("/probe")
@@ -178,7 +330,7 @@ def transcribe(req: Window) -> Dict[str, Any]:
         except Exception as e:
             raise HTTPException(status_code=422, detail=f"could not read the recording: {e}")
         try:
-            model = _load()
+            _load()
         except Exception as e:
             log.exception("the speech model could not be loaded")
             raise HTTPException(status_code=503, detail=f"no speech model: {e}")
@@ -190,14 +342,17 @@ def transcribe(req: Window) -> Dict[str, Any]:
         segments: List[Dict[str, Any]] = []
         language = req.language
         if len(window) >= SAMPLE_RATE // 2:
-            pieces, info = model.transcribe(window, language=req.language, vad_filter=True, beam_size=5)
+            pieces, language = _hear(window, req.language)
             for s in pieces:
                 text = s.text.strip()
                 if text:
                     segments.append({"start": round(req.start + s.start, 2),
                                      "end": round(req.start + s.end, 2), "text": text})
-            language = info.language
         _last_used = time.time()
         log.info("%s %.0f-%.0fs: %d segments in %.1fs (%s)", path.name, req.start,
                  req.start + len(window) / SAMPLE_RATE, len(segments), time.time() - started, language)
     return {"language": language, "segments": segments}
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["try"]:
+    _try_card()

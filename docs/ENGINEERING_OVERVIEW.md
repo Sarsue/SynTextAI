@@ -878,8 +878,13 @@ uses it there with `windows/check.py`.
 - **Audio and video.** Speech is the same `speech/app.py`, always on, using no memory
   to speak of until a recording is added. Its model (1.6 GB) is downloaded then, into
   the data folder, so an update keeps it and people with only documents never wait.
-  On the processor only: `SPEECH_DEVICE=cpu`, because a PC with an NVIDIA card but
-  without the CUDA libraries counts a card and then fails on the first recording.
+- **An NVIDIA card** is used for speech, as `speech-gpu` does with Docker. The first
+  recording on a PC that has one fetches NVIDIA's libraries (1.2 GB, fixed versions,
+  checksums) while the processor starts on it. They are then tried in a program of
+  their own, since a card or driver that does not suit them can end the program that
+  asks. If that works, the next ten minutes of recording go to the card; if not, or if
+  the card fails later, the processor carries on, and Syntext's window says why.
+  cuDNN has to be the version inside ctranslate2 (9.10.2.21 in 4.9.4).
 - **Backup and restore** (`python -m api.desktop backup`, `restore`, both in the Start
   menu) use the file `./syntext backup` writes, so an install can move from Docker to
   this. `DAILY_BACKUPS=7` in `.env` makes one a day while Syntext runs.
@@ -907,23 +912,53 @@ running brought back a deleted document; Windows' own fonts covered ten alphabet
 stand-in model (llama3.2:3b) refused the question about the video three times with the
 transcript in front of it. The default model answered it on Linux and cited 1:03.
 
-Not in it yet: speech on a graphics card, and a signature, so Windows warns on the
-first open. To update, run the newer installer.
+The whole list, 2026-12-24 (1086f16): 34 of 36 lines on a clean Windows. The two left
+are YouTube, which refuses GitHub's machines, and speech on a real NVIDIA card, which
+they do not have. Both need a person's PC.
+There is no signature yet, so Windows warns on the first open. To update, run the
+newer installer.
 
-The first version left out audio and video without asking. Osas, 2026-12-24: "it must
-be complete". So this is what was compared, line by line, with the compose file, the
-`syntext` script and the Dockerfile; do the same for Mac and Linux. It found speech,
-backup and restore, `WATCH_FOLDER`, `APP_PORT` and the fonts for Hindi and Thai drafts.
-The Cloudflare tunnel and Ollama are other people's programs with their own Windows
+**The rule for platforms** (Osas, 2026-12-24): "if we cant support on every platform
+then we should support only what can give us complete feature parity". `LIST` in
+`desktop/check.py` is everything Syntext does, 36 lines, each with a test on an
+installed Syntext. A platform is offered when every line is proven on it, and not
+before. A new feature gets its line there first; `test_desktop.py` fails while a line
+has no test, or a kind of document is missing from it.
+
+The first version left out audio and video without asking, which is why the list
+exists. Making it found: speech, backup and restore, `WATCH_FOLDER`, `APP_PORT`, the
+fonts for Hindi and Thai drafts, going back when an update does not start, starting
+with the computer, and PostgreSQL 16 where production has 17, whose backups 16 cannot
+open. The Cloudflare tunnel and Ollama are other people's programs with their own
 installers; Syntext reaches both at localhost.
 
-The check also found that a small private model (llama3.2:3b) can plan an answer without
-searching at all, and the reader was then told their documents had nothing relevant.
-The coordinator now searches with the person's own words before it may say that.
+It also found faults that Docker installs had: PyAV 19 refused every recording (fixed at
+18 in `speech/requirements.txt`); a planner that never searched could say nothing was
+found (it now searches with the person's own words first); and Write, Translate and
+Tidy never worked with a private model that takes no `reasoning_effort`, as most small
+ones on Ollama (`llm_service._TAKES_NO_EFFORT`).
 
-`speech/requirements.txt` fixes PyAV at 18. faster-whisper 1.1.1 asks for any version,
-and with 19 every recording was refused, so a speech image built after 19 came out
-was broken, with Docker too.
+- **Going back.** The installer keeps a copy of itself and of the one before. When a new
+  version never becomes healthy, the one before is installed again and puts back the
+  database from just before the update. Tested by breaking an installed version.
+- **Starting with the computer** is a tick in the Windows installer and
+  `syntext service on` on Linux.
+
+### Linux
+
+`linux/build.sh` makes one file, `Syntext-linux.run`: `sh Syntext-linux.run`, no root.
+The program goes to `~/.syntext-app`, documents and data to `~/.syntext`; `--service` is
+for servers. It needs a 64-bit Intel or AMD computer and a Linux from 2018 or later.
+PostgreSQL and pgvector are built from source on an old Linux (`linux/database.sh`), for
+any folder and any processor; tesseract is conda-forge's with its libraries beside it;
+the fonts are the Docker image's.
+
+On production's own computer (Ubuntu 26.04, GTX 1060), beside the live install and
+without Docker: a recording heard on the card, YouTube, and an answer from models
+there. It built the installer itself in about 20 minutes.
+
+Tried and dropped: conda-forge's PostgreSQL, which looks for its files where it was
+built and not where it is.
 
 ## Python and package versions
 
