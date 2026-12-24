@@ -232,12 +232,15 @@ class LocalStorageBackend(StorageBackend):
         return True
 
     def list_prefix(self, prefix: str) -> Iterable[str]:
-        base = self._resolve(prefix)
+        # A prefix, as S3 means it: "workspaces/7/" is a folder, and
+        # "workspaces/7/12-" is everything in it that starts with "12-".
+        folder, _, start = prefix.rpartition("/")
+        base = self._resolve(folder)
         if not base.is_dir():
             return
         root = self._root
-        for path in base.rglob("*"):
-            if path.is_file():
+        for path in (base.rglob("*") if not start else base.glob("*")):
+            if path.is_file() and path.name.startswith(start):
                 yield str(path.relative_to(root))
 
     def signed_url(self, object_path: str, ttl: timedelta, download: bool = False) -> Optional[str]:

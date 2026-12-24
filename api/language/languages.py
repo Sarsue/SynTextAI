@@ -93,7 +93,9 @@ class Language:
 
 # Shared facts, so one measurement is stated once.
 _QWEN3 = _c(CLAIMED, "qwen3-embedding:0.6b", "model card: 100+ languages; multilingual_benchmark pending")
-_NO_TRANSLATION = _c(MISSING, None, "nothing translates yet; NLLB-200 is CC-BY-NC (unshippable), MADLAD-400-3B is Apache-2.0, unmeasured")
+_TRANSLATED = _c(READY, "qwen3.8-flash", "2026-12-23, six GDPR articles from English against the official text, chrF fr 86.0, es 85.5, de 83.5 "
+                                          "(a wrong article scores about 49), every number kept")
+_TRANSLATES = _c(CLAIMED, "qwen3.8-flash", "api/builtin/translate.py offers it; quality not measured in this language")
 _DETECTED = _c(READY, "py3langid", "2026-12-05: 24/24 benchmark documents in eleven languages named right")
 _NO_INTERFACE = _c(MISSING, None, "interface strings are English only")
 _TEXT_CLAIMED = _c(CLAIMED, "pypdfium2", "Unicode text layer; multilingual_benchmark pending")
@@ -118,13 +120,13 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         "fr", "French", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:french", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATED, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "es", "Spanish", text=_TEXT_CLAIMED, ocr=_OCR_LATIN, embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:spanish", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATED, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "pt", "Portuguese", text=_TEXT_CLAIMED,
@@ -132,7 +134,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:portuguese", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATES, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "de", "German", text=_TEXT_CLAIMED,
@@ -140,7 +142,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:german", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATED, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "it", "Italian", text=_TEXT_CLAIMED,
@@ -148,7 +150,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:italian", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATES, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "nl", "Dutch", text=_TEXT_CLAIMED,
@@ -156,7 +158,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:dutch", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATES, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "vi", "Vietnamese", text=_TEXT_CLAIMED,
@@ -164,7 +166,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(CLAIMED, "postgres:simple", "no Vietnamese config; 'simple' splits on spaces; multilingual_benchmark q27 rank 2 either way"),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATES, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "zh", "Chinese", text=_TEXT_CLAIMED,
@@ -172,7 +174,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:simple", "split into two-character pairs (public.cjk_pairs); 2026-12-05 keyword arm, 9 questions with Chinese either side: answer page in top 10 for 7, was 1 (jieba 5)"),
         answers=_c(CLAIMED, "gpt-oss-120b", _MMMLU),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATES, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
     Language(
         "ru", "Russian", text=_TEXT_CLAIMED,
@@ -180,7 +182,7 @@ LANGUAGES: Dict[str, Language] = {l.code: l for l in (
         embeddings=_QWEN3,
         keyword_search=_c(READY, "postgres:russian", _KW_MEASURED),
         answers=_c(CLAIMED, "gpt-oss-120b", "not in MMMLU; not measured"),
-        translation=_NO_TRANSLATION, detection=_DETECTED, interface=_NO_INTERFACE,
+        translation=_TRANSLATES, detection=_DETECTED, interface=_NO_INTERFACE,
     ),
 )}
 

@@ -1,3 +1,4 @@
+import gzip
 import os
 import asyncio
 import re
@@ -270,6 +271,100 @@ def delete_document(file_url: str):
         logger.info(f"Deleted {object_path} from storage")
     except Exception as e:
         logger.error(f"Error deleting {object_path} from storage: {e}")
+
+
+# --- What a document owns besides itself ---------------------------------------
+#
+# Reading a document makes more objects beside it: a picture of each diagram
+# page, and the saved reading. All of them carry the file's id in front, so
+# "12-" in the workspace's folder is everything document 12 owns. Until
+# 2026-12-23 deleting or moving a document touched only the upload itself, and
+# its pictures stayed behind.
+
+READING = "reading.json.gz"
+
+
+def _owned_prefix(file_url: str, file_id: int) -> Optional[str]:
+    folder, _, leaf = (object_path_from_url(file_url or "") or "").rpartition("/")
+    return f"{folder}/{int(file_id)}-" if folder and leaf.startswith(f"{int(file_id)}-") else None
+
+
+def _other_objects(file_url: str, file_id: int, figure_urls: List[str]) -> List[str]:
+    """Everything a document owns except the upload. figure_urls adds pictures
+    an earlier move left in another workspace's folder."""
+    prefix = _owned_prefix(file_url, file_id)
+    found = set(get_backend().list_prefix(prefix)) if prefix else set()
+    found |= {path for path in map(object_path_from_url, figure_urls) if path}
+    return sorted(found - {object_path_from_url(file_url or "")})
+
+
+async def remove_document(store, record: Dict[str, Any]) -> bool:
+    """Delete a document: the upload, everything made from it, and its row.
+
+    The one way to delete one, so no caller can forget a part. Callers check
+    permission first.
+    """
+    file_id, url = int(record["id"]), record.get("file_url") or ""
+    figures = await store.file_repo.figure_urls(file_id)
+
+    def objects() -> None:
+        try:
+            for path in _other_objects(url, file_id, figures):
+                get_backend().delete(path)
+        except Exception as e:
+            logger.error(f"Could not remove everything document {file_id} owns: {e}")
+        if object_path_from_url(url):
+            delete_document(url)
+
+    await asyncio.to_thread(objects)
+    return await store.file_repo.delete_file_entry(file_id)
+
+
+def move_document(file_url: str, file_id: int, figure_urls: List[str], workspace_id: int) -> Optional[str]:
+    """Move a document and everything it owns. Returns its new URL, or None if
+    it could not be moved, in which case nothing was."""
+    others = _other_objects(file_url, file_id, figure_urls)
+    moved = move_object_to_workspace(file_url, workspace_id)
+    if moved:
+        for path in others:
+            target = f"workspaces/{int(workspace_id)}/{path.rsplit('/', 1)[-1]}"
+            if path != target and not get_backend().move(path, target):
+                logger.warning(f"Could not move {path} with document {file_id}")
+    return moved
+
+
+async def save_reading(record: Dict[str, Any], reading: Dict[str, Any], name: str = READING) -> None:
+    """Keep what was read from a document, beside it, compressed.
+
+    Best effort: a document must not fail because its reading was not kept.
+    """
+    try:
+        data = await asyncio.to_thread(
+            lambda: gzip.compress(json.dumps(reading, ensure_ascii=False).encode("utf-8"), 6))
+        await store_document_bytes(data, record["workspace_id"], int(record["id"]), name)
+    except Exception as e:
+        logger.warning(f"Could not keep the reading of document {record.get('id')}: {type(e).__name__}: {e}")
+
+
+async def saved_reading(record: Dict[str, Any], version: str) -> Optional[Dict[str, Any]]:
+    """The kept reading, if there is one made by this version of the reader."""
+    prefix = _owned_prefix(record.get("file_url") or "", int(record["id"]))
+    if not prefix:
+        return None
+    try:
+        data = await asyncio.to_thread(get_backend().read, prefix + READING)
+        reading = json.loads(gzip.decompress(data)) if data else None
+        return reading if reading and reading.get("version") == version else None
+    except Exception as e:
+        logger.warning(f"Could not use the reading of document {record.get('id')}: {type(e).__name__}: {e}")
+        return None
+
+
+async def forget_reading(record: Dict[str, Any]) -> None:
+    """So the next run reads the document itself again."""
+    prefix = _owned_prefix(record.get("file_url") or "", int(record["id"]))
+    if prefix:
+        await asyncio.to_thread(get_backend().delete, prefix + READING)
 
 
 def move_object_to_workspace(file_url: str, workspace_id: int) -> Optional[str]:

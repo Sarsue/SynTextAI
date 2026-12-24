@@ -126,7 +126,7 @@ class MediaProcessor(FileProcessor):
     async def process(self, file_data: Optional[bytes], file_id: int, user_id: int,
                       filename: str, file_url: str = "", **kwargs) -> Dict[str, Any]:
         from api.core.storage_backends import LocalStorageBackend, get_backend
-        from api.core.utils import object_path_from_url
+        from api.core.utils import object_path_from_url, save_reading
 
         file_type = filename.rsplit(".", 1)[-1].lower()
         url = speech_url()
@@ -138,6 +138,7 @@ class MediaProcessor(FileProcessor):
         if not object_path:
             return self._failed(file_id, file_type, "This recording has no stored file")
 
+        record = await self.store.file_repo.get_file_by_id(int(file_id)) or {}
         try:
             await self.store.file_repo.update_file_status(int(file_id), "embedding")
         except Exception:
@@ -175,6 +176,11 @@ class MediaProcessor(FileProcessor):
                     # The language heard in the first window holds for the rest,
                     # so a quiet window is not guessed afresh.
                     language = language or body.get("language")
+                    # Kept as heard, sentence by sentence: storage below joins
+                    # them into minutes, and subtitles need the sentences.
+                    if body.get("segments") and record.get("workspace_id"):
+                        await save_reading(record, {"language": language, "segments": body["segments"]},
+                                           name=f"heard-{int(start):06d}.json.gz")
                     units = minute_units(body.get("segments") or [])
                     if units:
                         result = await self.embed_and_store_pages(

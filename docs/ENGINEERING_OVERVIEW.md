@@ -756,7 +756,7 @@ in the workspace. Update the registry and this table together.
 | chunk tokenizer, embeddings (Qwen3-Embedding-0.6B, Apache-2.0, "100+ languages") | ~ | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
 | exact-word search (Postgres 16 text search) | ✓ each document indexed in its own language, measured | simple | ✓ two-character pairs, measured | ✓ runs of three, measured | ~ particles stay attached, 67% | ✓ config | ✓ config | ✓ config |
 | answers (gpt-oss-120b, MMMLU 14 languages) | ~ es fr pt de it; en, nl not in MMMLU | ~ not in MMMLU | ~ | ~ | ~ | ~ not in MMMLU | ~ | ~ |
-| translation | ✗ none | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| translation | ~ see Translate a document | | | | | | | |
 | transcription (Whisper large-v3-turbo, MIT, ~99 languages) | ~ not installed | ~ | ~ | ~ | ~ | ~ | ~ | ~ |
 | language detection (py3langid, BSD-3) | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ~ | ~ |
 | interface | en only | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -857,6 +857,26 @@ image and, if the schema moved, the database. A version that failed is not tried
 again. Checked for real on a Mac: an update whose migration dropped
 `organizations` and whose app would not start was undone in under a minute with
 the data back. People have it only once they download the launcher again.
+
+## What a document leaves in storage
+
+Everything a document owns is `workspaces/<workspace>/<file id>-*`: the upload,
+`figure-p<n>.png` for its diagram pages, `reading.json.gz`, and for a recording
+`heard-<second>.json.gz`. `utils.remove_document` is the one way to delete a
+document and `move_document` the one way to move one. Until 2026-12-23 both
+touched only the upload, so the pictures stayed behind; pictures an old move left
+in another workspace are found through `segments.meta_data` and go too.
+Documents deleted before then may still have pictures in storage. Deleting the
+workspace removes them.
+
+**The reading** (Osas, 2026-12-23) is what Docling made of the document, saved
+before chunking: its own structure (headings, lists, tables, and where each sits
+on the page) and the chunks cut from it. A run that stopped after reading, such as
+an AI outage, goes on from it instead of reading again. Goodman GSZC7, 104 pages:
+about 10 minutes to read on a busy dev Mac, 0.7 MB kept beside a 5 MB PDF. It is used only by
+the same reader: raise `READER_VERSION` in docling_processor.py when a change
+should read documents afresh. `reingest.py` forgets it first. Documents read
+before this have none until they are read again.
 
 ## When a document fails
 
@@ -1113,6 +1133,32 @@ and Russian requests in their own language, 2 of 2 each. The unused
 prompt. Then driven in the browser: written from the composer with live steps and
 a Stop button, the draft opened in English with its source; a write stopped
 part-way left no draft (5 before, 5 after).
+
+**Translate a document** (2026-12-23, `api/builtin/translate.py`). Up to 100 pages
+into one of the 11 languages, as a draft with a page number over each part. It
+works from the stored page text, which is already Markdown. The checking is code:
+every number (with what a comma or point can mean in each language), part code and
+unit must be on the translated page, no phrases may be left in the first language,
+and no reply may run away. A failed part is tried once more and told what it lost;
+what still fails is listed at the top of the draft.
+
+What was measured, into French on Goodman, Carrier and Trane pages:
+- The answer model is not good enough. gpt-oss-20b got 34 of 50 trade words right
+  and called a check valve a butterfly valve with every number intact. gpt-oss-120b
+  36, Mistral Small 3.2 41, Qwen3-Next 80B 45, Qwen3 235B 46 and 47, Qwen3.8 Flash 49.
+  So `addon.models.ask(task="translation")` goes to `TRANSLATION_MODEL`. An install
+  on another provider or its own models uses its chat model, and will do worse.
+- gpt-oss-120b and Mistral handed back one page of table in English with every
+  number right, which is why untranslated text is checked.
+- Docling pads tables with hundreds of dashes; gpt-oss-20b copied them until it had
+  written half a million characters. `compact` strips the padding.
+- Parts of 5,000 characters timed out on tables; 2,200, twelve at once, did not.
+- In the app, pages 1 to 100 of Goodman GSZC7 (93 have words) took 3 min 44 s. Every
+  number was kept; three pages kept some table headings in English, and are listed.
+- Final: 36 manual pages and 18 GDPR articles in 138 s for $0.07, nothing flagged.
+  Closeness to the official GDPR text (chrF): French 86.0, Spanish 85.5, German 83.5.
+  The model has likely seen that law, so trust the manual pages more. The
+  trade-word list was written by us, not by a technician. Other languages are offered, not measured.
 
 **Tidy a spreadsheet** (step 5 part 2, 2026-12-12, `api/builtin/tidy.py`). Open
 source, in the Tools menu (desktop and tablet), built with the toolbox only.

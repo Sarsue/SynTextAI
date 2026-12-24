@@ -39,6 +39,7 @@ import os
 import re
 import subprocess
 import threading
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -69,7 +70,7 @@ from api.language.languages import (
     detect_language_scored,
     ocr_route,
 )
-from api.core.utils import store_document_bytes
+from api.core.utils import save_reading, saved_reading, store_document_bytes
 from api.ingestion import tableformer_cache
 from api.ingestion.base_processor import FileProcessor
 from api.repositories.repository_manager import RepositoryManager
@@ -720,7 +721,9 @@ def _speaker_notes(doc: DoclingDocument) -> Dict[int, str]:
 def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     """Convert and chunk one file. Blocking; call it off the event loop.
 
-    Returns {"units": [...], "pictures": {page: PNG bytes}, "paged": bool}.
+    Returns {"units": [...], "pictures": {page: PNG bytes}, "paged": bool,
+    "document": dict}. The document is Docling's own: every heading, list, table
+    and where each sits on its page, before any of it is cut into chunks.
     A unit is {page_num, text, page_text}, the shape embed_and_store_pages
     takes. A PDF's unit numbers are its pages. Word and Markdown have no pages
     until something renders them, so a section (a run of chunks under the same
@@ -828,7 +831,12 @@ def read_document(data: bytes, filename: str) -> Dict[str, Any]:
     for u in units:
         u["page_text"] = page_text[u["page_num"]]
 
-    return {"units": units, "pictures": pictures, "paged": paged}
+    return {"units": units, "pictures": pictures, "paged": paged, "document": doc.export_to_dict()}
+
+
+# Raise the first number when a change here should read documents afresh: a kept
+# reading made by another version is not used.
+READER_VERSION = f"1/docling-{version('docling')}"
 
 
 class DoclingProcessor(FileProcessor):
@@ -844,17 +852,31 @@ class DoclingProcessor(FileProcessor):
         # A picture is read as a scanned page, so it is a pdf here too.
         ext = os.path.splitext(filename)[1].lower().strip(".")
         file_type = "pdf" if ext in IMAGE_EXTENSIONS else ext if ext in ("pdf", "docx", "pptx") else "text"
-        logger.info(f"Reading {filename} (file {file_id}) with Docling")
-
-        try:
-            read = await asyncio.to_thread(read_document, file_data, filename)
-        except Exception as e:
-            self._log_error(f"Docling could not read {filename}", e)
-            return self._failed(file_id, file_type, "This document could not be read")
-
-        units = read["units"]
-        if read["pictures"]:
-            await self._store_figures(read["pictures"], int(file_id), units)
+        # Reading is the slow part: minutes for a manual, against seconds for
+        # the rest. So it is kept, and a run that stopped after it (the AI
+        # service was down) goes on from there.
+        record = await self.store.file_repo.get_file_by_id(int(file_id)) or {}
+        kept = await saved_reading(record, READER_VERSION) if record.get("workspace_id") else None
+        if kept:
+            logger.info(f"Using the kept reading of {filename} (file {file_id})")
+            units = [{**u, "page_text": kept["pages"][str(u["page_num"])]} for u in kept["units"]]
+        else:
+            logger.info(f"Reading {filename} (file {file_id}) with Docling")
+            try:
+                read = await asyncio.to_thread(read_document, file_data, filename)
+            except Exception as e:
+                self._log_error(f"Docling could not read {filename}", e)
+                return self._failed(file_id, file_type, "This document could not be read")
+            units = read["units"]
+            if read["pictures"]:
+                await self._store_figures(read["pictures"], int(file_id), units)
+            if units and record.get("workspace_id"):
+                await save_reading(record, {
+                    "version": READER_VERSION,
+                    "units": [{k: v for k, v in u.items() if k != "page_text"} for u in units],
+                    "pages": {str(u["page_num"]): u["page_text"] for u in units},
+                    "document": read["document"],
+                })
 
         try:
             await self.store.file_repo.update_file_status(int(file_id), "embedding")

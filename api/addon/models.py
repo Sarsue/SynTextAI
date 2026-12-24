@@ -15,15 +15,21 @@ MAX_PROMPT_CHARS = 200_000
 
 
 EFFORTS = ("none", "low", "medium", "high")
+TASKS = ("writing", "translation")
 
 
-async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str | None = None) -> str:
+async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str | None = None,
+              task: str = "writing") -> str:
     """The model's reply to `prompt`. Refuses (503) when the model gives none.
 
     max_tokens is the room for the reply, up to 8000: a long document needs
     several thousand. effort ("none", "low", "medium", "high") is how much a
     reasoning model may think first; thinking is spent from the same room, so
     long writing wants "low". Ignored by models that do not reason.
+
+    task is what the model is for. "translation" goes to the model the install
+    translates with, which knows more languages; anything else to the one that
+    answers questions.
     """
     if getattr(ctx, "uses_model", True) is False:
         raise ValueError("This tool is declared uses_model=False, so it may not ask the AI model")
@@ -35,8 +41,13 @@ async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str |
                             detail="That is too much text to send to the AI model at once")
     if effort is not None and effort not in EFFORTS:
         raise ValueError(f"effort must be one of {EFFORTS}")
-    reply = await llm_service.gradient_chat(prompt, max_tokens=max(16, min(int(max_tokens), 8000)),
-                                            reasoning_effort=effort)
+    if task not in TASKS:
+        raise ValueError(f"task must be one of {TASKS}")
+    options = {"reasoning_effort": effort}
+    if task == "translation" and llm_service.TRANSLATION_MODEL != llm_service.CHAT_MODEL:
+        # Without the effort setting, which some models refuse.
+        options = {"model": llm_service.TRANSLATION_MODEL}
+    reply = await llm_service.gradient_chat(prompt, max_tokens=max(16, min(int(max_tokens), 8000)), **options)
     if not reply:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="The AI model did not answer. Try again in a moment.")

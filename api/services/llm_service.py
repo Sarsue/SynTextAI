@@ -61,6 +61,16 @@ logger = logging.getLogger(__name__)
 # Active models
 CHAT_MODEL = os.getenv("MODEL_CHAT_ID", "openai/gpt-oss-20b")
 
+# What translates documents (api/builtin/translate.py). Measured 2026-12-23 on
+# eight HVAC manual pages into French, trade words right of 50: gpt-oss-20b 34
+# ("check valve" came out as a butterfly valve), gpt-oss-120b 36, Mistral Small
+# 3.2 41, Qwen3-Next 80B 45, Qwen3 235B 46 and 47, Qwen3.8 Flash 49, the pages
+# done in 31 seconds against the 235B's 71. Only DeepInfra is known to have it,
+# so any other provider, and an install's own models, translate with the chat
+# model. TRANSLATION_MODEL overrides either.
+TRANSLATION_MODEL = (os.getenv("TRANSLATION_MODEL") or "").strip() or (
+    "Qwen/Qwen3.8-Flash" if "deepinfra.com" in INFERENCE_BASE_URL else CHAT_MODEL)
+
 # How much of its token budget the chat model may spend thinking before it
 # answers. "low" | "medium" | "high"; empty sends nothing and takes the
 # provider's default.

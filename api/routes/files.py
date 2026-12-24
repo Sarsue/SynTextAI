@@ -9,9 +9,9 @@ from ..core.utils import (
     store_document,
     store_document_bytes,
     delete_document,
+    move_document,
+    remove_document,
     generate_signed_url,
-    move_object_to_workspace,
-    object_path_from_url,
     canonical_document_url,
     workspace_object_path,
     SIGNED_URL_TTL,
@@ -765,10 +765,7 @@ async def delete_file(
             # Pre-workspace rows fall back to the uploader.
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
 
-        if file_to_delete.get('file_url') and object_path_from_url(file_to_delete.get('file_url')):
-             await asyncio.to_thread(delete_document, file_to_delete.get('file_url'))
-
-        if not await store.file_repo.delete_file_entry(file_id):
+        if not await remove_document(store, file_to_delete):
              raise HTTPException(status_code=500, detail="Failed to delete file entry.")
 
         # Answers cached from a set of documents that included this one must
@@ -954,8 +951,10 @@ async def move_file_to_workspace(
         # would mean deleting the old workspace destroyed a document belonging
         # to the new one. Failing here leaves everything as it was.
         moved_url = await asyncio.to_thread(
-            move_object_to_workspace,
+            move_document,
             file.get('file_url') or '',
+            file_id,
+            await store.file_repo.figure_urls(file_id),
             target_workspace_id,
         )
         if not moved_url:

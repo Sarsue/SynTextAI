@@ -12,7 +12,8 @@ gets.
 
 WHAT IT DOES
 
-For each file: delete its stored pages (segments; their chunks go with them)
+For each file: delete its stored pages (segments; their chunks go with them),
+forget its saved reading, so the document itself is read and not our copy of it,
 and queue the same `ingest_file` run an upload queues, with the payload of the
 file's last ingest run. The worker then reads it exactly as a fresh upload
 would. Docling reads locally, so the only cost is embeddings, at a fraction of
@@ -34,6 +35,7 @@ from typing import List
 
 from sqlalchemy import text
 
+from api.core.utils import forget_reading
 from api.repositories.repository_manager import RepositoryManager
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -91,6 +93,7 @@ async def main() -> int:
         async with store.file_repo.get_async_session() as session:
             await session.execute(text("DELETE FROM segments WHERE file_id = :f"), {"f": fid})
             await session.commit()
+        await forget_reading({"id": fid, "file_url": url})
         # Through the repository, as the worker does: the status is an enum and
         # the file list reads it to show the document as not ready yet.
         await store.file_repo.update_file_status(fid, "processing")

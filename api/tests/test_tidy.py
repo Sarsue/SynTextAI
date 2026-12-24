@@ -351,4 +351,4 @@ async def test_tidy_is_in_the_tools_menu_on_desktop_but_not_on_phones(store, ten
     desktop = [t["name"] for t in await addon.tools.available(_ctx(store, tenant.owner), ws) if t["addon"] == "syntext"]
     phone_ctx = addon.Context(user_id=tenant.owner, language=None, device=addon.Device(kind="phone"), store=store)
     phone = [t["name"] for t in await addon.tools.available(phone_ctx, ws) if t["addon"] == "syntext"]
-    assert desktop == ["summarize", "tidy"] and phone == ["summarize"]
+    assert desktop == ["summarize", "tidy", "translate"] and phone == ["summarize", "translate"]

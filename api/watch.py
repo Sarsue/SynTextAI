@@ -144,17 +144,14 @@ def _now() -> str:
 async def _delete(store: Any, file_id: Optional[int]) -> None:
     """Remove one document the way the delete button does."""
     from api.core import query_cache
-    from api.core.utils import delete_document, object_path_from_url
+    from api.core.utils import remove_document
 
     if not file_id:
         return
     found = await store.file_repo.get_file_by_id(int(file_id))
     if not found:
         return
-    url = found.get("file_url")
-    if url and object_path_from_url(url):
-        await asyncio.to_thread(delete_document, url)
-    await store.file_repo.delete_file_entry(int(file_id))
+    await remove_document(store, found)
     await query_cache.bump_document_version(found.get("workspace_id"))
 
 

@@ -94,9 +94,11 @@ languages.
   then reads the best 40 against the question and puts the answer first.
 - **Tools.** Write turns your documents into a new one, such as an SOP, as a
   draft to check. Tidy a spreadsheet keeps the columns that matter for what you
-  need and applies your own rules, such as "Amount below 0 means remove". Save
-  a filled-in tool as a recipe and run it again next month. Plug-ins add their
-  own tools to the same list.
+  need and applies your own rules, such as "Amount below 0 means remove".
+  Translate a document turns up to 100 pages into any of the 11 languages, as a
+  draft to check, and says which pages lost a number. It keeps headings, lists
+  and tables, not the page's design. Save a filled-in tool as a recipe and run it
+  again next month. Plug-ins add their own tools to the same list.
 - **Privacy filter.** Before text goes to an AI service outside your install,
   card, bank and ID numbers, emails, phone numbers and your own words are
   hidden, then put back in the answer. Admins tune it in Settings > Privacy,

@@ -294,7 +294,7 @@ def _plain_error(exc: BaseException) -> str:
 
 
 async def _remove_outputs(store, outputs: List[Dict[str, Any]]) -> None:
-    from api.core.utils import delete_document
+    from api.core.utils import remove_document
     for output in outputs or []:
         try:
             if output.get("kind") == "draft":
@@ -302,9 +302,7 @@ async def _remove_outputs(store, outputs: List[Dict[str, Any]]) -> None:
             elif output.get("kind") == "file":
                 record = await store.file_repo.get_file_by_id(int(output["id"]))
                 if record:
-                    if record.get("file_url"):
-                        await asyncio.to_thread(delete_document, record["file_url"])
-                    await store.file_repo.delete_file_entry(int(output["id"]))
+                    await remove_document(store, record)
         except Exception:
             logger.exception("Could not remove add-on job output %s", output)
 

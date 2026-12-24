@@ -626,6 +626,14 @@ class AsyncFileRepository(AsyncBaseRepository):
                 logger.error(f"Could not read page {page_number} of file {file_id}: {e}")
                 return None
 
+    async def figure_urls(self, file_id: int) -> List[str]:
+        """Where the pictures of this document's diagram pages are stored."""
+        async with self.get_async_session() as session:
+            rows = (await session.execute(
+                text("SELECT DISTINCT coalesce(meta_data->'flags'->>'figure_url', meta_data->>'figure_url') "
+                     "FROM segments WHERE file_id = :fid"), {"fid": int(file_id)})).scalars().all()
+        return [url for url in rows if url]
+
     async def get_page_figure(self, file_id: int, page_number: int) -> Optional[str]:
         """The stored picture of one page, if that page had one.
 
@@ -767,6 +775,12 @@ class AsyncFileRepository(AsyncBaseRepository):
                 file.workspace_id = workspace_id
                 if file_url:
                     file.file_url = file_url
+                    # Its pictures moved with it, so their addresses do too.
+                    await session.execute(text(
+                        "UPDATE segments SET meta_data = regexp_replace(meta_data::text, "
+                        ":was, :now, 'g')::json WHERE file_id = :fid AND meta_data::text LIKE '%figure_url%'"),
+                        {"was": f"workspaces/[0-9]+/{int(file_id)}-figure-",
+                         "now": f"workspaces/{int(workspace_id)}/{int(file_id)}-figure-", "fid": int(file_id)})
                 await session.commit()
                 logger.info(f"Updated file {file_id} workspace to {workspace_id}")
                 return True
