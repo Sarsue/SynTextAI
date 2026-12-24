@@ -30,6 +30,36 @@ interface FileViewerComponentProps {
     darkMode: boolean;
 }
 
+// Past this many rows the browser struggles, so the sheet is shown as text.
+const MOST_ROWS = 5000;
+
+/** A sheet as api/ingestion/spreadsheet.py writes it: a title line, then one
+ *  Markdown table. Split by hand, not drawn as Markdown, which would take the
+ *  asterisks and underscores out of people's data. */
+const SheetText: React.FC<{ text: string }> = ({ text }) => {
+    const lines = text.split('\n');
+    const start = lines.findIndex(line => line.startsWith('| '));
+    const cells = (line: string) =>
+        line.replace(/^\| /, '').replace(/ \|$/, '').split(' | ').map(c => c.replace(/\\\|/g, '|'));
+    if (start < 0 || lines.length - start > MOST_ROWS) {
+        return <pre className="extracted-page__text">{text}</pre>;
+    }
+    const [head, , ...rows] = lines.slice(start);
+    return (
+        <div className="extracted-page__text extracted-page__text--formatted">
+            <h2>{lines.slice(0, start).join(' ').replace(/^#+ /, '').trim()}</h2>
+            <table>
+                <thead><tr>{cells(head).map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
+                <tbody>
+                    {rows.filter(row => row.startsWith('|')).map((row, i) => (
+                        <tr key={i}>{cells(row).map((c, j) => <td key={j}>{c}</td>)}</tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
 const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragment = '', onClose, onError, darkMode }) => {
     const [fileType, setFileType] = useState<string>('unknown');
     const [pages, setPages] = useState<{ page_number: number | null; content: string }[] | null>(null);
@@ -205,7 +235,8 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
             const extension = file.file_name.split('.').pop()?.toLowerCase() || '';
             const isSlides = extension === 'pptx';
             // The reader writes these as Markdown: headings, lists and tables.
-            // A .txt or .csv is shown as it was typed.
+            // A .txt is shown as it was typed.
+            const isSheet = ['xlsx', 'csv'].includes(extension);
             const isFormatted = ['docx', 'pptx', 'html', 'htm', 'eml', 'md'].includes(extension);
             return (
                 <div className="extracted-container file-content-area">
@@ -224,7 +255,9 @@ const FileViewerComponent: React.FC<FileViewerComponentProps> = ({ file, fragmen
                                     ? t('Slide {n}', { n: p.page_number ?? i + 1 })
                                     : t('Page {page}', { page: p.page_number ?? i + 1 })}
                             </div>
-                            {isFormatted ? (
+                            {isSheet ? (
+                                <SheetText text={p.content} />
+                            ) : isFormatted ? (
                                 // No pictures: the text can come from an email, and
                                 // loading one would tell its sender it was read.
                                 <div className="extracted-page__text extracted-page__text--formatted">

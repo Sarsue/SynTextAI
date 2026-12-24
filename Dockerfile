@@ -43,7 +43,7 @@ RUN npm run build && \
     rm -rf /root/.npm /tmp/*
 
 # Stage 2: Set up the Python backend and dependencies
-FROM python:3.10-slim-bookworm AS base
+FROM python:3.12-slim-bookworm AS base
 
 # Define build arguments for Firebase credentials
 ARG FIREBASE_PROJECT_ID

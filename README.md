@@ -26,7 +26,9 @@ provider. With your own models, nothing leaves. See
    we recommend a Linux server or virtual machine: it stays on, and everyone
    reaches it at one address. It needs
    [Docker Desktop](https://docs.docker.com/get-started/get-docker/), which is
-   free.
+   free for personal use and for companies with fewer than 250 people and under
+   US$10 million a year in revenue. Larger companies and governments need a paid
+   Docker plan, or a Linux server with Docker Engine, which is free.
 2. **Open.** Double-click it. Syntext opens in your browser. Set up your company
    and invite your team.
 3. **Pin.** Everyone opens it in their browser and pins it to their phone or

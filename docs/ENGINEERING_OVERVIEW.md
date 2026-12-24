@@ -858,6 +858,25 @@ again. Checked for real on a Mac: an update whose migration dropped
 `organizations` and whose app would not start was undone in under a minute with
 the data back. People have it only once they download the launcher again.
 
+## Python and package versions
+
+The image runs Python 3.12 (supported to October 2028) since 2026-12-23. On 3.10,
+which ended in October 2026, pip silently kept serving old versions: Pillow stayed
+at 12.3.0 with 43 published holes, and it opens the images people upload. GitHub's
+alerts showed only two, because they read the files in the repo and not what gets
+installed. To see everything, run `pip-audit` inside the image and `npm audit` in
+frontend/. After the move npm lists nothing and pip-audit lists one: Pillow
+CVE-2026-137940, which has no fix yet. It cannot check the CPU build of torch.
+
+Checked on 3.12: all 866 tests, and eight Goodman pages plus one scanned page read
+exactly as on 3.10. Three things came up:
+- SQLAlchemy is held below 2.1, which changes the default database driver and no
+  longer installs greenlet. Any fresh build would have hit it.
+- From Python 3.11 a time limit raises TimeoutError, which is an OSError, so a job
+  past its limit was tried again. `_retryable` now excludes it.
+- Every package also has a Windows build (178, 467 MB), which matters for an app
+  without Docker.
+
 ## What a document leaves in storage
 
 Everything a document owns is `workspaces/<workspace>/<file id>-*`: the upload,

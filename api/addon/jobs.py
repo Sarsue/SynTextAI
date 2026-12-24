@@ -282,7 +282,8 @@ def _retryable(exc: BaseException) -> bool:
     """A passing problem worth one more try: something we depend on was down."""
     if isinstance(exc, HTTPException):
         return exc.status_code in (502, 503, 504)
-    return isinstance(exc, (ConnectionError, OSError)) and not isinstance(exc, (FileNotFoundError, PermissionError))
+    # Since Python 3.11 the time limit's error is a TimeoutError, an OSError too.
+    return isinstance(exc, OSError) and not isinstance(exc, (FileNotFoundError, PermissionError, TimeoutError))
 
 
 def _plain_error(exc: BaseException) -> str:

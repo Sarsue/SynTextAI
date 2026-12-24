@@ -197,7 +197,7 @@ const Home: React.FC = () => {
                     ))}
                 </div>
                 <p className="home-footnote">
-                    {t('Needs Docker Desktop, which is free.')}{' '}
+                    {t('Needs Docker Desktop, free for personal use and small businesses.')}{' '}
                     <a href={`/docs/${language}#if-your-computer-warns-you`}>{t('Seeing a warning when you open it?')}</a>
                 </p>
             </section>
