@@ -1380,6 +1380,14 @@ That found a trap: on Linux, Docker creates `addons` as root when it is missing,
 the first copy was refused. The guide now says what to run. The download could
 create the folder itself before starting Syntext; not done.
 
+**Gate run 2026-12-24** (1755049, translation and saved readings, no change to search
+or answering): HVAC cited 16 of 20, right 15; small business cited 16 of 27, right 16
+of 31; retrieval 20 of 20 and 21 of 27. Two of the small business misses (3 and 12)
+were refusals, "I couldn't find enough evidence", with the right page found: the
+coordinator passed on one passage from it and the writer said no. The saved gate runs
+since 2026-12-10 hold 23 such refusals in 611 answers to questions the documents
+cover, so it is old. Not fixed. Look at the writer refusing on a single passage.
+
 **Gate run 2026-12-23** (6920467, no change to search or answering): HVAC cited 16
 of 20, right 15; small business cited 18 of 27, right 18 of 31; retrieval 20 of 20
 and 21 of 27. Small business was 21 and 20 on 12-20 with the same retrieval, so

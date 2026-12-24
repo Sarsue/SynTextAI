@@ -184,7 +184,7 @@ why: decisions, measurements, and what was tried and dropped.
 
 ## How well it answers
 
-Measured on 14 and 23 December 2026 with the default models, through the app, the way you
+Measured on 14 and 24 December 2026 with the default models, through the app, the way you
 would use it. Every number comes from a script in `api/evals/`, so you can check
 them or run them on your own documents.
 
@@ -218,8 +218,8 @@ sets are ours. A model does not answer the same way twice, so one run moves by a
 
 | Questions about | Right page cited | Runs |
 | --- | --- | --- |
-| HVAC service manuals | 16 of 20 | one, 23 December |
-| Small-business guides (IRS, OSHA, ADA, SBA) | 18 of 27 | one, 23 December |
+| HVAC service manuals | 16 of 20 | one, 24 December |
+| Small-business guides (IRS, OSHA, ADA, SBA) | 16 of 27 | one, 24 December |
 | Official documents, questions in 11 languages | 42.7 of 51 | three, 14 December: 41, 43, 44 |
 
 The small-business set also asks four things its documents do not cover. All four
