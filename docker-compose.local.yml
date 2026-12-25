@@ -86,6 +86,8 @@ services:
       # Uploaded documents, on local storage. The worker mounts the same volume
       # at the same path, because the API writes what the worker reads.
       - document_storage:/app/data
+      # Add-ons (api/core/addons.py), as in docker-compose.selfhost.yml.
+      - ./addons:/app/addons:ro
     environment:
       - REDIS_URL=redis://redis:6379/0
       - STORAGE_BACKEND=local
@@ -172,6 +174,8 @@ services:
       - document_storage:/app/data
       # A watched folder (api/watch.py), as in docker-compose.selfhost.yml.
       - ${WATCH_FOLDER:-./watched}:/app/watched:ro
+      # Add-ons (api/core/addons.py), as in docker-compose.selfhost.yml.
+      - ./addons:/app/addons:ro
     depends_on:
       redis:
         condition: service_healthy
