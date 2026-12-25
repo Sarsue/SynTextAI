@@ -1501,6 +1501,12 @@ That found a trap: on Linux, Docker creates `addons` as root when it is missing,
 the first copy was refused. The guide now says what to run. The download could
 create the folder itself before starting Syntext; not done.
 
+**Gate run 2026-12-25** (a8fec7c, the release that brings Windows and Linux without
+Docker, on Python 3.12): HVAC cited 17 of 20, right 16; small business cited 17 of 27,
+right 17 of 31; retrieval unchanged, 20 of 20 and 21 of 27. Pillow 13.0.0 has an open
+advisory with no fixed version (GHSA-rr9w-vmjp-9cg9, ImageMath division). Syntext never
+calls ImageMath, so it does not apply; take the fix when there is one.
+
 **Gate run 2026-12-24** (1755049, translation and saved readings, no change to search
 or answering): HVAC cited 16 of 20, right 15; small business cited 16 of 27, right 16
 of 31; retrieval 20 of 20 and 21 of 27. Two of the small business misses (3 and 12)
