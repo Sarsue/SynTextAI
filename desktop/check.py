@@ -167,11 +167,19 @@ def left():
             if ("api.desktop part" in l or any(str(home / ours) in l for ours in ("postgres", "valkey"))) and not l.startswith(("Z", "powershell"))]
 
 
+def all_gone(seconds=10):
+    """Nothing of ours stays. The database says it has stopped a moment before its process ends, and
+    on a slow disk that moment can be seen (2026-12-27)."""
+    end = time.monotonic() + seconds
+    while (still := left()) and time.monotonic() < end:
+        time.sleep(0.5)
+    assert not still, still
+
+
 def stop(run):
     command("stop")
     run.wait(60)
-    time.sleep(1)
-    assert not left(), left()
+    all_gone()
 
 
 def sql(text, *values):
@@ -652,7 +660,7 @@ def main():
     parts = [l for l in left() if "postgres" not in l]
     assert not parts, parts
     command("stop")             # what the installer does first
-    assert not left(), left()
+    all_gone()
     prove("nothing left", "stopped, and ended by force")
 
     # An update, seen from the new version's side.
@@ -753,7 +761,7 @@ def main():
             command("service", "off")
             registry.shutdown()
             (home / "version").write_text(label, "utf-8")
-        assert not left(), left()
+        all_gone()
         assert not list((Path.home() / ".config/systemd/user").glob("syntext*")), "a timer was left"
         prove("updates itself", f"{took:.0f} s after it was turned on, with a backup; every document is still there")
 
@@ -773,7 +781,7 @@ def main():
             assert state == "enabled", state
             lingers = subprocess.run(["loginctl", "show-user", str(os.getuid()), "-p", "Linger"], capture_output=True, text=True).stdout
             command("service", "off")
-            assert not left(), left()
+            all_gone()
             prove("comes back", f"a service, {lingers.strip()}")
 
     attempt("comes back", comes_back)
