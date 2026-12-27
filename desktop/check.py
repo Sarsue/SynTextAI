@@ -461,11 +461,15 @@ def main():
     attempt("answer", answers, "How long do I keep employment tax records?",
             "For how many years must I keep employment tax records?", "How many years do I keep records of employment taxes?")
 
-    def tool(addon, name, inputs, minutes=20):
+    def tool(addon, name, inputs, minutes=20, again=True):
         job = call("POST", f"/api/v1/workspaces/{space}/tools/{addon}/{name}/runs", json=inputs)["job_id"]
         for _ in range(minutes * 30):
             found = call("GET", f"/api/v1/addon-jobs/{job}")
             if found["status"] not in ("waiting", "running"):
+                if again and "model did not answer" in str(found.get("error")):
+                    # The small stand-in model on a slow machine, not Syntext: once more, as it says.
+                    note(f"{name}: the model did not answer, so it is asked once more")
+                    return tool(addon, name, inputs, minutes, again=False)
                 assert found["status"] == "done", str(found)[:600]
                 return found
             time.sleep(2)
