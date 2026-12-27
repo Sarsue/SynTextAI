@@ -60,6 +60,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 CODE = Path(__file__).resolve().parent.parent       # the folder that holds api/
 WINDOWS = os.name == "nt"
@@ -348,6 +349,10 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings,
         # Windows still reads files as cp1252 unless told otherwise.
         PYTHONUTF8="1", PYTHONUNBUFFERED="1", PYTHONPATH=str(CODE),
     )
+    # A model on this computer shares its time between the batches it is given, so four at once all
+    # pass the three minute limit together and a long document starts over again and again.
+    if urlparse(env["DO_EMBEDDINGS_URL"]).hostname in ("localhost", "127.0.0.1", "::1"):
+        env.setdefault("EMBED_CONCURRENCY", "1")
     env.setdefault("APP_URL", f"http://localhost:{port}")
     env.setdefault("CORS_ORIGINS", env["APP_URL"])
     if speech_port:

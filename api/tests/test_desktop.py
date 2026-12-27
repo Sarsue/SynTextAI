@@ -46,6 +46,21 @@ def test_a_persons_env_file_wins_but_cannot_move_the_database(tmp_path, monkeypa
     assert env["APP_URL"] == env["CORS_ORIGINS"] == "http://localhost:3001"
 
 
+def test_a_model_on_this_computer_gets_one_batch_at_a_time(tmp_path, monkeypatch):
+    monkeypatch.delenv("EMBED_CONCURRENCY", raising=False)
+    settings = desktop.Settings(tmp_path)
+    settings.keep(database_password="secret")
+
+    def batches(text):
+        (tmp_path / ".env").write_text(text)
+        return desktop.environment(tmp_path, 1, 2, settings).get("EMBED_CONCURRENCY")
+
+    assert batches("DO_EMBEDDINGS_URL=http://127.0.0.1:11434/v1\n") == "1"
+    assert batches("DO_EMBEDDINGS_URL=http://localhost:11434/v1\n") == "1"
+    assert batches("DO_EMBEDDINGS_URL=http://localhost:11434/v1\nEMBED_CONCURRENCY=3\n") == "3"
+    assert batches("") is None          # a service elsewhere keeps the usual four
+
+
 def test_the_owners_database_settings_are_kept_and_the_address_is_ours(tmp_path, monkeypatch):
     (tmp_path / "database").mkdir()
     (tmp_path / "database" / "PG_VERSION").write_text("17")
