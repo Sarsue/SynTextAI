@@ -984,6 +984,31 @@ without it, close to the hardware. Four things were missing next to the Docker s
   /etc/hosts, so a tunnel that points to `http://app:3000` for Docker needs no change.
   Only one of the two installs may have the tunnel on, or visitors land on either.
 
+### One line on a rented server
+
+Osas, 2026-12-27: the server runs on Linux only, people use it in a browser on any
+device, and installing it must be plug and play. So the home page and README say
+one thing: `curl -fsSL https://syntextai.com/install.sh | sudo bash`
+(`frontend/public/install.sh`, Ubuntu 22.04 or later, Intel or AMD, 8 GB). The Mac
+and Windows launcher stays as a way to try Syntext. The Docker-free Windows version
+is built and tested but not offered, and the Mac one is not planned.
+
+- **No domain needed.** Let's Encrypt has given certificates for plain IP addresses
+  since January 2026, for 6 days each. Caddy asks for the `shortlived` profile and
+  renews them. `default_sni` is needed because a browser does not say which IP
+  address it wants. A domain can come later: the same line with the name at the end.
+- **Its own user, `syntext`,** since cloud servers often sign in as root and Syntext
+  should not run as root. `/usr/local/bin/syntext` runs its commands as that user.
+- **Only Caddy faces the internet.** Syntext answers 127.0.0.1, so the setup link is
+  never sent without HTTPS. `syntext link` shows it again until setup is done.
+- **It refuses before changing anything**: too little memory, ARM, ports 80 or 443
+  taken, a domain that points elsewhere.
+- **Tested** by the `cloud` job in linux.yml with Pebble, Let's Encrypt's own test
+  server, on Ubuntu 22.04 and the newest. GitHub's machines cannot be reached from
+  outside, so the real Let's Encrypt is proven only on a real server.
+- **Order of a release:** the line downloads what the `publish` job puts in the
+  registry, about an hour after a `master` push.
+
 ## Python and package versions
 
 The image runs Python 3.12 (supported to October 2028) since 2026-12-23. On 3.10,
