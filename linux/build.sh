@@ -39,7 +39,7 @@ DOCLING=("$PYTHON" "$OUT/python/bin/docling-tools" models download -o "$OUT/mode
 
 step "Tesseract"
 # conda-forge's runs from any folder, on any Linux since 2014, with its libraries beside it.
-curl -fsSL -o "$WORK/mamba.tar.bz2" https://micro.mamba.pm/api/micromamba/linux-64/latest
+curl -fsSL --retry 6 -o "$WORK/mamba.tar.bz2" https://micro.mamba.pm/api/micromamba/linux-64/latest
 "$PYTHON" -c "import sys, tarfile; tarfile.open(sys.argv[1]).extract('bin/micromamba', sys.argv[2], filter='data')" "$WORK/mamba.tar.bz2" "$WORK"
 MAMBA_ROOT_PREFIX="$WORK/mamba" "$WORK/bin/micromamba" create -y -q -p "$WORK/tesseract" -c conda-forge tesseract=5
 mkdir -p "$OUT/tesseract/bin" "$OUT/tesseract/lib" "$OUT/tesseract/tessdata"
@@ -50,7 +50,7 @@ done
 ln -s bin/tesseract "$OUT/tesseract/tesseract"
 cp -r "$WORK/tesseract/share/tessdata/configs" "$OUT/tesseract/tessdata/configs"
 for language in eng osd vie ara fas urd; do
-    curl -fsSL -o "$OUT/tesseract/tessdata/$language.traineddata" "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$language.traineddata"
+    curl -fsSL --retry 6 -o "$OUT/tesseract/tessdata/$language.traineddata" "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$language.traineddata"
 done
 
 step "Fonts"
