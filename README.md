@@ -14,36 +14,69 @@ sent to us.
 
 ## Get started
 
-Install once. Use it on every device.
+Install it on one Linux server. Use it on every device.
+
+1. **Get a Linux server.** Rent one from a cloud provider, or use your own. It
+   needs Ubuntu 22.04 or later, an Intel or AMD processor, 8 GB of memory and
+   30 GB of disk space, and nothing else running on it. If your provider has a
+   firewall, allow incoming traffic on ports 80 and 443.
+2. **Paste one line** into the server's terminal. Most providers have a Console
+   button that opens it in your browser.
+
+   ```bash
+   curl -fsSL https://syntextai.com/install.sh | sudo bash
+   ```
+
+   It installs Syntext, gives it a secure web address, and shows you a private
+   link.
+3. **Finish in your browser.** Open that link. Name your company, create your
+   account, and paste a key from your AI provider, by default
+   [DeepInfra](https://deepinfra.com). Then invite your team.
+4. **Use it anywhere.** Everyone opens the address in a browser on Mac, Windows,
+   Linux, iPhone or Android, and can [pin it](#pinning-it) like an app.
 
 Your server keeps the documents, but the AI does not have to run there. With an
 outside AI provider, your documents' text and your questions go to that
 provider. With your own models, nothing leaves. See
 [Two ways to run it](#two-ways-to-run-it).
 
-1. **Download.** Install Syntext on one computer or server: download it from
-   [syntextai.com](https://syntextai.com) for Mac, Windows or Linux. For a team,
-   we recommend a Linux server or virtual machine: it stays on, and everyone
-   reaches it at one address. It needs
-   [Docker Desktop](https://docs.docker.com/get-started/get-docker/), which is
-   free for personal use and for companies with fewer than 250 people and under
-   US$10 million a year in revenue. Larger companies and governments need a paid
-   Docker plan, or a Linux server with Docker Engine, which is free.
-2. **Open.** Double-click it. Syntext opens in your browser. Set up your company
-   and invite your team.
-3. **Pin.** Everyone opens it in their browser and pins it to their phone or
-   computer, like an app.
+After that the server looks after itself: Syntext starts with it, installs each new
+release, and backs up every day, keeping the last 7. Copy those backups to another
+computer too.
 
-Run the download again any time to update. It backs up your database first, and
-goes back to the version you had if the new one does not start. `Syntext stop` in
-a terminal stops it. Syntext keeps its files in a `Syntext` folder in your home
-folder.
+### Use your own domain
 
-Direct downloads:
+Syntext first opens at your server's number, such as `https://203.0.113.5`. To use
+a name instead, add an A record for it that points to your server, then paste the
+line again with the name at the end:
+
+```bash
+curl -fsSL https://syntextai.com/install.sh | sudo bash -s -- syntext.yourcompany.com
+```
+
+### On the server
+
+| Command | What it does |
+| --- | --- |
+| `sudo syntext link` | Shows the address, or the private setup link until setup is done |
+| `sudo syntext restart` | Restarts Syntext, for example after changing its settings |
+| `sudo syntext backup` | Makes a backup now |
+| `sudo syntext update` | Installs a new release now, if there is one |
+
+Settings are in `/home/syntext/.syntext/.env`, and backups in
+`/home/syntext/.syntext/backups`.
+
+### Try it on your own computer
+
+To look around before renting a server, run Syntext on a Mac or a Windows PC. For
+a team, use a Linux server: it stays on, and it is the one we support.
+
+Install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) first. It
+is free for personal use and for companies with fewer than 250 people and under
+US$10 million a year in revenue. Then download Syntext and double-click it:
 [Mac](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext-mac.zip) ·
-[Windows](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe) ·
-Linux ([Intel/AMD](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-amd64.tar.gz),
-[ARM](https://github.com/Sarsue/SynTextAI/releases/latest/download/syntext-linux-arm64.tar.gz))
+[Windows](https://github.com/Sarsue/SynTextAI/releases/latest/download/Syntext.exe).
+It opens in your browser. Run the download again any time to update.
 
 ### If your computer warns you
 
@@ -59,9 +92,6 @@ signed yet. To open it:
 - **Android (Chrome):** the ⋮ menu, then Install app.
 - **Windows, Mac and Linux (Chrome or Edge):** the install icon in the address
   bar. **Safari on Mac:** File, then Add to Dock.
-
-In the office, people open it at the address of the computer running it. To open
-it from anywhere, see [Reach it from anywhere](#reach-it-from-anywhere).
 
 Want to read or change the code? See
 [For developers: run from source](#for-developers-run-from-source). To extend
@@ -265,8 +295,7 @@ vectors belong to the model that made them.
 
 **Minimum**, for a light installation using an outside AI provider:
 
-- A server or laptop with [Docker](https://docs.docker.com/get-docker/) and the
-  Docker Compose plugin.
+- A Linux server with Ubuntu 22.04 or later and an Intel or AMD processor.
 - 8 GB of memory, 2 CPU cores and 30 GB of free disk space.
 - An OpenAI-compatible endpoint for answers and one for embeddings, from a
   provider or from a model server you run.
@@ -332,6 +361,9 @@ docker compose -f docker-compose.selfhost.yml logs -f app
 ```
 
 ### Reach it from anywhere
+
+A server set up with the one line in [Get started](#get-started) already has a
+secure address. This is for an install that runs in Docker.
 
 Behind a public domain, put a reverse proxy (Caddy, nginx, Traefik) in front for
 HTTPS and point it at port 3000. Set `APP_URL` to the `https://` address so
@@ -444,6 +476,10 @@ folder. Change `.env` there, then run Syntext again instead of `./start.sh`.
 
 ## Backup and restore
 
+On a Linux server set up with the one line, `sudo syntext backup` makes a backup and
+`sudo syntext restore <file>` puts one back. The rest of this section is for an
+install that runs in Docker.
+
 If you downloaded Syntext, first get the backup script, once. Open a terminal in
 the `Syntext` folder in your home folder, with Syntext running (on Windows, use a
 WSL terminal):
@@ -505,7 +541,8 @@ in throwaway Docker containers.
 
 ## Updating
 
-If you downloaded Syntext, run it again. If you run it from source, run
+A Linux server set up with the one line updates itself. If you downloaded Syntext
+for Mac or Windows, run it again. If you run it from source, run
 `git pull && ./start.sh`. Either way it downloads the newest image and restarts;
 the migration step updates the database first.
 
@@ -562,8 +599,8 @@ To follow another branch, pass `--branch <name>` and check that branch out first
   a large batch of uploads takes a while to become searchable.
 - **Postgres only, for now.** A SQLite option for a desktop app is planned; the
   search engine already sits behind an interface for it.
-- **No built-in HTTPS.** Put your own reverse proxy in front, or use the
-  Cloudflare tunnel in the compose file.
+- **In Docker, no built-in HTTPS.** Put your own reverse proxy in front, or use the
+  Cloudflare tunnel in the compose file. The one-line install has it.
 - **Recordings are heard, not watched.** Video is transcribed from its sound;
   what is only shown on screen (slides, captions burned in) is not read.
 

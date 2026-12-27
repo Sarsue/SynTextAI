@@ -87,7 +87,7 @@ class Page(NamedTuple):
 PAGES = (
     Page("", "Install and use",
          "Install Syntext, pin it to your phone or computer, and see what it reads and does.",
-         ("get-started", "if-your-computer-warns-you", "pinning-it", "what-it-does",
+         ("get-started", "use-your-own-domain", "on-the-server", "try-it-on-your-own-computer", "if-your-computer-warns-you", "pinning-it", "what-it-does",
           "how-well-it-answers", "finding-the-right-page", "answering", "requirements",
           "limitations", "support-and-sponsorship")),
     Page("/run", "Run it",
