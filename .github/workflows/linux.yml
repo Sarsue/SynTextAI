@@ -132,8 +132,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [ubuntu-latest, ubuntu-22.04]
-    runs-on: ${{ matrix.system }}
+        ubuntu: ['24.04', '22.04']
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -142,9 +142,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Syntext-linux
-      - name: A certificate authority to test with
+      # A clean Ubuntu of its own: GitHub's machines have a proxy on port 443 at times.
+      - name: A new server
         run: |
-          sudo systemctl stop docker docker.socket; sudo mv "$(command -v docker)" /usr/bin/docker.away
+          printf '%s\n' 'FROM ubuntu:${{ matrix.ubuntu }}' 'RUN apt-get update -qq && apt-get install -y -qq systemd systemd-sysv dbus-user-session libpam-systemd sudo curl python3 iproute2 ca-certificates >/dev/null' 'CMD ["/sbin/init"]' | docker build -q -t server -
+          docker run -d --name server --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp:exec \
+              -v "$RUNNER_TEMP:$RUNNER_TEMP" -v "$GITHUB_WORKSPACE:/w" server
+          # Some servers hand the signed-in person's session folder to every sudo.
+          docker exec server sh -c 'echo XDG_RUNTIME_DIR=/run/user/0 >> /etc/environment'
+          for i in $(seq 30); do docker exec server systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break; sleep 1; done
+      - name: A certificate authority to test with
+        shell: docker exec -w /w server bash -e {0}
+        run: |
           mkdir pebble; cd pebble
           at=https://github.com/letsencrypt/pebble
           for name in pebble pebble-challtestsrv; do curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 "$at/releases/download/v2.10.3/$name-linux-amd64.tar.gz" | tar xz; done
@@ -157,7 +166,7 @@ jobs:
             "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false,
             "profiles": {"default": {"description": "90 days", "validityPeriod": 7776000}, "shortlived": {"description": "6 days", "validityPeriod": 518400}}}}
           END
-          ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p'); echo "IP=$ip" >> "$GITHUB_ENV"
+          ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p'); echo "IP=$ip" > ../ip
           nohup $(find . -name pebble-challtestsrv -type f) -defaultIPv4 "$ip" -defaultIPv6 "" -http01 "" -https01 "" -tlsalpn01 "" -doh "" > dns.log 2>&1 &
           PEBBLE_VA_NOSLEEP=1 nohup $(find . -name pebble -type f) -config config.json -dnsserver 127.0.0.1:8053 > pebble.log 2>&1 &
           sudo cp test/certs/pebble.minica.pem /usr/local/share/ca-certificates/pebble-itself.crt
@@ -165,7 +174,9 @@ jobs:
           sudo cp root.crt /usr/local/share/ca-certificates/pebble-root.crt
           sudo update-ca-certificates
       - name: One line, as on the home page
+        shell: docker exec -w /w server bash -e {0}
         run: |
+          . ./ip
           line() { cat frontend/public/install.sh | sudo SYNTEXT_IP="$IP" SYNTEXT_INSTALLER="${FILE:-}" SYNTEXT_ACME=https://localhost:14000/dir bash -s -- "$@"; }
           show() { sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g'; }
           bad() { echo "::error title=$1::$(tail -c 2500 "$2" | show)%0A$(sudo journalctl -u caddy --no-pager -o cat | tail -5 | cut -c1-600 | show)"; exit 1; }
@@ -184,7 +195,7 @@ jobs:
             [ "$(sudo syntext link)" = "$link" ] && echo "the same link again"
             # Only Caddy may be reached from outside.
             ! curl -fsS --max-time 5 "http://$IP:3000/health" 2>/dev/null && echo "not open without HTTPS"
-            sudo -u syntext XDG_RUNTIME_DIR=/run/user/$(id -u syntext) systemctl --user is-active syntext syntext-update.timer
+            sudo -u syntext env XDG_RUNTIME_DIR=/run/user/$(id -u syntext) systemctl --user is-active syntext syntext-update.timer
             systemctl is-enabled caddy
             sudo grep -c '^DAILY_BACKUPS=7$' /home/syntext/.syntext/.env
           } > found.log 2>&1 || bad "What it made" found.log
@@ -194,7 +205,7 @@ jobs:
           ! grep -q Downloading domain.log && curl -fsS https://syntext.example.test/health && grep "https://syntext.example.test/#/setup" domain.log || bad "Domain address" domain.log
           # And again as it was typed the first time: it keeps the domain.
           line > again.log 2>&1 && grep -q "https://syntext.example.test/#/setup" again.log || bad "Again" again.log
-          echo "::notice title=One line::${{ matrix.system }}, first install $took s%0A$(show < found.log)"
+          echo "::notice title=One line::Ubuntu ${{ matrix.ubuntu }}, first install $took s%0A$(show < found.log)"
 
   publish:
     if: github.ref == 'refs/heads/master'

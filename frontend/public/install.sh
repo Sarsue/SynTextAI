@@ -20,7 +20,9 @@ set -euo pipefail
 
 say() { printf '%s\n' "$*"; }
 fail() { printf '\n%s\n' "$*" >&2; exit 1; }
-as_syntext() { (cd /home/syntext && sudo -u syntext -H XDG_RUNTIME_DIR="/run/user/$(id -u syntext)" "$@"); }
+# env after sudo, not before: sudo can carry over the XDG_RUNTIME_DIR of whoever is
+# signed in, and it wins (GitHub's Ubuntu 22.04, 2026-12-27).
+as_syntext() { (cd /home/syntext && sudo -u syntext -H env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="/run/user/$(id -u syntext)" "$@"); }
 
 is_ip() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 # The address the internet sees. Many clouds do not show it to the server itself.
@@ -36,7 +38,7 @@ check() {
     local free; free=$(df -Pm /home | awk 'NR == 2 {print int($4 / 1024)}')
     [ -x /home/syntext/.syntext-app/program/python/bin/python ] || [ "$free" -ge 12 ] || fail "Syntext needs at least 12 GB of free disk space, and more for your documents. This server has $free GB."
     local others; others=$(ss -Hltnp '( sport = :80 or sport = :443 )' | grep -v '"caddy"' || true)
-    [ -z "$others" ] || fail "Another website already runs on this server (port 80 or 443). Syntext needs a server of its own."
+    [ -z "$others" ] || fail "Another program already uses port 80 or 443 on this server: $(sed -n 's/.*users:(("\([^"]*\)".*/\1/p' <<< "$others" | sort -u | paste -sd ' '). Syntext needs a server of its own."
     [ ! -s /etc/caddy/Caddyfile ] || ! command -v caddy >/dev/null || grep -q '^# Syntext' /etc/caddy/Caddyfile ||
         fail "Caddy already serves something else on this server. Syntext needs a server of its own."
 }
@@ -92,7 +94,7 @@ install_syntext() {
 # Syntext belongs to the user syntext. This runs its commands as that user.
 [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
 cd /home/syntext || exit 1
-run() { sudo -u syntext -H XDG_RUNTIME_DIR="/run/user/$(id -u syntext)" "$@"; }
+run() { sudo -u syntext -H env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="/run/user/$(id -u syntext)" "$@"; }
 if [ "${1:-}" = restart ]; then run systemctl --user restart syntext; exit; fi
 run /home/syntext/.local/bin/syntext "$@"
 WRAP
