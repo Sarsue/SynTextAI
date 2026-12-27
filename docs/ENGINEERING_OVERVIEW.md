@@ -873,7 +873,8 @@ uses it there with `windows/check.py`.
 - **Everything ends together.** The app and worker each watch the start program and
   end when it does (a pipe on Mac and Linux, its process on Windows), so closing the window, a crash or Task Manager
   leaves nothing running. A database left behind is stopped on the next start.
-- **No Redis.** The worker looks for work every second and reaches the app over HTTP.
+- **No Redis on Windows.** The worker looks for work every second and reaches the app
+  over HTTP. Linux has Valkey (below).
 - **An update backs up first** (`backups/`, the last three), like the launcher.
 - **Audio and video.** Speech is the same `speech/app.py`, always on, using no memory
   to speak of until a recording is added. Its model (1.6 GB) is downloaded then, into
@@ -920,7 +921,7 @@ newer installer.
 
 **The rule for platforms** (Osas, 2026-12-24): "if we cant support on every platform
 then we should support only what can give us complete feature parity". `LIST` in
-`desktop/check.py` is everything Syntext does, 36 lines, each with a test on an
+`desktop/check.py` is everything Syntext does, 39 lines, each with a test on an
 installed Syntext. A platform is offered when every line is proven on it, and not
 before. A new feature gets its line there first; `test_desktop.py` fails while a line
 has no test, or a kind of document is missing from it.
@@ -959,6 +960,29 @@ there. It built the installer itself in about 20 minutes.
 
 Tried and dropped: conda-forge's PostgreSQL, which looks for its files where it was
 built and not where it is.
+
+### A server on Linux without Docker
+
+Osas, 2026-12-26: keep the Docker image for whoever wants it, and run production
+without it, close to the hardware. Four things were missing next to the Docker server:
+
+- **It updates itself.** `syntext autoupdate on` (`api/desktop_updates.py`) looks every
+  5 minutes. The installer of each `master` push goes to ghcr.io as
+  `syntextai:linux`, beside the Docker image, after it passes the list. About 1.5 GB
+  each time, resumed when cut short, and run only if its SHA-256 is the registry's.
+  A version that does not start, or does not answer within 10 minutes, is replaced by
+  the one before and not tried again (`syntext update --retry` does).
+- **The owner's PostgreSQL settings** are in `~/.syntext/database.conf`. Syntext
+  writes `syntext.conf` at every start and that file includes theirs, after our memory
+  setting and before our address and port, since the last value wins.
+- **Valkey**, Redis under its free licence, comes with it: the home page demo has its
+  queue there, and it also keeps answers to repeated questions and announces work at
+  once. There is no Windows version, so Windows has none of the three: the demo is off,
+  a repeated question is answered again, and the worker looks once a second.
+- **Ollama and the Cloudflare tunnel** as services of the computer:
+  `sudo bash scripts/server-setup.sh --without-docker`. The name `app` is added to
+  /etc/hosts, so a tunnel that points to `http://app:3000` for Docker needs no change.
+  Only one of the two installs may have the tunnel on, or visitors land on either.
 
 ## Python and package versions
 

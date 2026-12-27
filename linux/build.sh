@@ -4,7 +4,8 @@
 #
 #   python/     Python and our packages     postgres/   PostgreSQL with pgvector
 #   models/     the document reader's       tesseract/  text in scans of some scripts
-#   fonts/      for drafts saved as PDF     api/ speech/ frontend/build/ docs/  Syntext
+#   fonts/      for drafts saved as PDF     valkey/     Redis under its free licence
+#   api/ speech/ frontend/build/ docs/  Syntext
 #
 # Runs on GitHub's Linux machine (.github/workflows/linux.yml), which has Docker, Node
 # and uv. Docker is only a way to an old Linux to build on; nothing here ships with it.
@@ -24,9 +25,9 @@ ln -sf python3.12 "$OUT/python/bin/python"
 uv pip install --python "$PYTHON" --break-system-packages --index-strategy unsafe-best-match \
     --extra-index-url https://download.pytorch.org/whl/cpu -r "$CODE/api/requirements.txt" -r "$CODE/speech/requirements.txt"
 
-step "PostgreSQL"
+step "PostgreSQL and Valkey"
 docker run --rm -v "$CODE/linux:/linux:ro" -v "$OUT:/out" quay.io/pypa/manylinux_2_28_x86_64 \
-    sh -c 'dnf install -y -q zlib-devel bison flex perl >/dev/null && sh /linux/database.sh /out && chown -R '"$(id -u):$(id -g)"' /out/postgres'
+    sh -c 'dnf install -y -q zlib-devel bison flex perl >/dev/null && sh /linux/database.sh /out && chown -R '"$(id -u):$(id -g)"' /out/postgres /out/valkey'
 
 step "The document reader's models"
 export HF_HOME="$OUT/models/hf" HF_HUB_DISABLE_SYMLINKS=1 DOCLING_ARTIFACTS_PATH="$OUT/models/docling"

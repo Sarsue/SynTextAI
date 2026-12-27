@@ -5,6 +5,8 @@
     python -m api.desktop backup   everything in one dated file, while it runs or not
     python -m api.desktop restore [file]    put one of those back
     python -m api.desktop service on|off    Linux: run in the background, from when the computer starts
+    python -m api.desktop update            Linux: install a newer release, if there is one (api/desktop_updates.py)
+    python -m api.desktop autoupdate on|off Linux: do that every 5 minutes, for a server
     python -m api.desktop uninstall         Linux: remove the program; documents and data stay
 
 WHY THIS EXISTS
@@ -20,8 +22,13 @@ plain programs: the database, the schema step, the worker, the app and speech.
   ready-made package on PyPI, pixeltable-pgserver, was tried first: its pgvector
   is built for new processors and crashes on others ("Illegal instruction",
   2026-12-23), so the installer builds pgvector itself, for any processor.
-- There is no Redis. The worker asks the database every second, and tells the
-  app over HTTP (api/core/events.py has always been able to).
+- On Linux, Valkey (Redis under its free licence) comes with it, for what the
+  redis container does: the homepage demo's queue, answers kept for a repeated
+  question, and work announced at once. It has no Windows version, and there the
+  worker asks the database every second and tells the app over HTTP
+  (api/core/events.py has always been able to).
+- database.conf in the data folder is the owner's: PostgreSQL's own settings,
+  such as how much memory it may use, kept over restarts and updates.
 - Speech (speech/app.py) is one more program. Its model, 1.6 GB, is downloaded
   when the first recording is added, so people with only documents never wait.
 - The app, the worker and speech end when this program does, however it ends:
@@ -57,6 +64,7 @@ CODE = Path(__file__).resolve().parent.parent       # the folder that holds api/
 WINDOWS = os.name == "nt"
 LOG_LIMIT = 10 * 1024 * 1024
 BACKUPS_KEPT = 3
+UPDATE_MINUTES = 10     # for a new version to answer, before the one before is put back
 GOING_BACK = 3          # how start() ends then: a service must not start this version again
 
 # What docker-compose.selfhost.yml sets for a fresh install.
@@ -77,6 +85,15 @@ FIRST_ENV = """\
 #
 # WATCH_FOLDER=C:\\Users\\you\\OneDrive
 # DAILY_BACKUPS=7
+"""
+FIRST_DATABASE_CONF = """\
+# PostgreSQL's settings for this Syntext, one per line. Restart Syntext to use them.
+# What each one does: https://www.postgresql.org/docs/17/runtime-config.html
+# Its address and port are Syntext's to choose. For example, on a server with 16 GB:
+#
+# shared_buffers = 2GB
+# effective_cache_size = 10GB
+# log_min_duration_statement = 200ms
 """
 
 
@@ -193,9 +210,16 @@ class Database:
         self.stop()             # one left running when the computer or Syntext was cut off
         port = free_port(54329)
         (self.folder / "syntext.conf").write_text(
-            f"listen_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n"
-            "shared_buffers = 128MB\nmax_connections = 60\n", "utf-8")
-        self.run("pg_ctl", "-D", plain(self.folder), "-w", "-t", "120", "start")
+            # The last word on a setting wins: theirs over the first line, ours over theirs.
+            "shared_buffers = 128MB\nmax_connections = 60\ninclude_if_exists = '../database.conf'\n"
+            f"listen_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n", "utf-8")
+        try:
+            self.run("pg_ctl", "-D", plain(self.folder), "-w", "-t", "120", "start")
+        except RuntimeError as error:
+            theirs = self.folder.with_name("database.conf")
+            if theirs.exists() and re.search(r"^\s*[^#\s]", theirs.read_text("utf-8", "replace"), re.MULTILINE):
+                raise RuntimeError(f"{error} It may be a setting in {theirs}.") from None
+            raise
         return port
 
     def port(self) -> int:
@@ -265,6 +289,21 @@ class Database:
             self.run("pg_ctl", "-D", plain(self.folder), "-m", "fast", "-w", "-t", "30", "stop", check=False)
 
 
+def memory_store(folder: Path, settings: Settings) -> Optional[Dict[str, str]]:
+    """Valkey's settings file and address, or None where it does not come with Syntext.
+    As the redis container is set: nothing on disk, and the oldest goes when it is full."""
+    if not (CODE / "valkey" / "valkey-server").exists():
+        return None
+    if "memory_password" not in settings.values:
+        settings.keep(memory_password=secrets.token_urlsafe(24))
+    password, port = settings.values["memory_password"], free_port(54629)
+    conf = folder / "valkey.conf"
+    conf.touch(0o600)
+    conf.write_text(f"bind 127.0.0.1\nport {port}\nrequirepass {password}\nsave \"\"\nappendonly no\n"
+                    "maxmemory 128mb\nmaxmemory-policy allkeys-lru\n", "utf-8")
+    return {"conf": str(conf), "url": f"redis://:{password}@127.0.0.1:{port}/0"}
+
+
 # Upper and lower case outside English need a real locale: with "C", a search
 # for "École" would not find "école".
 LOCALE = ["--locale=en-US"] if WINDOWS else ["--locale=C.UTF-8"]
@@ -285,7 +324,7 @@ def chosen(folder: Path) -> Dict[str, str]:
 
 
 def environment(folder: Path, port: int, database_port: int, settings: Settings,
-                speech_port: Optional[int] = None) -> Dict[str, str]:
+                speech_port: Optional[int] = None, memory_url: str = "") -> Dict[str, str]:
     env = {**os.environ, **DEFAULTS}
     # An empty line means "off", except where Syntext cannot do without a value.
     env.update({k: v or DEFAULTS.get(k, "") for k, v in chosen(folder).items()})
@@ -301,7 +340,7 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings,
     env.update(
         DATABASE_HOST="127.0.0.1", DATABASE_PORT=str(database_port), DATABASE_NAME="syntextai",
         DATABASE_USER="syntext", DATABASE_PASSWORD=settings.values["database_password"], DATABASE_SSLMODE="disable",
-        SYNTEXT_DESKTOP="1", SYNTEXT_RELEASE=version() or "unknown", REDIS_URL="", STORAGE_BACKEND="local", STORAGE_DIR=str(folder / "files"),
+        SYNTEXT_DESKTOP="1", SYNTEXT_RELEASE=version() or "unknown", REDIS_URL=memory_url, STORAGE_BACKEND="local", STORAGE_DIR=str(folder / "files"),
         SYNTEXT_ADDONS_DIR=str(folder / "addons"), WATCH_DIR=env.get("WATCH_FOLDER") or str(folder / "watched"),
         WORKER_HEARTBEAT_PATH=str(folder / "worker-heartbeat"),
         API_BASE_URL=f"http://127.0.0.1:{port}",
@@ -344,9 +383,11 @@ def tell_of_card(port: int, asked: threading.Event) -> None:
 
 
 class Part:
-    """The app, the worker or speech: started, and started again if it falls over."""
+    """The app, the worker or speech: started, and started again if it falls over.
+    program: one that is not ours (Valkey), so it cannot watch for this one's end."""
 
-    def __init__(self, name: str, args: List[str], env: Dict[str, str], logs: Path):
+    def __init__(self, name: str, args: List[str], env: Dict[str, str], logs: Path, program: str = ""):
+        self.program = program
         self.name, self.args, self.env, self.log = name, args, env, logs / f"{name}.log"
         self.process: Optional[subprocess.Popen] = None
         self.started: List[float] = []
@@ -354,8 +395,9 @@ class Part:
     def start(self) -> None:
         if self.log.exists() and self.log.stat().st_size > LOG_LIMIT:
             os.replace(self.log, self.log.with_suffix(".old.log"))
+        run = [self.program, *self.args] if self.program else [sys.executable, "-m", "api.desktop", "part", *self.args]
         with open(self.log, "ab") as log:
-            self.process = subprocess.Popen([sys.executable, "-m", "api.desktop", "part", *self.args], cwd=CODE,
+            self.process = subprocess.Popen(run, cwd=CODE, preexec_fn=_end_with_this() if self.program else None,
                                             env={**self.env, "SYNTEXT_STARTED_BY": str(os.getpid())},
                                             stdin=subprocess.DEVNULL if WINDOWS else subprocess.PIPE,
                                             stdout=log, stderr=log, **_hidden())
@@ -370,7 +412,7 @@ class Part:
 
     def stop(self) -> None:
         if self.process and self.process.poll() is None:
-            if WINDOWS:
+            if WINDOWS or self.program:
                 self.process.terminate()
             else:
                 self.process.stdin.close()
@@ -379,6 +421,14 @@ class Part:
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait(10)
+
+
+def _end_with_this() -> Any:
+    """Linux: the system ends a program when the one that started it ends, however that was."""
+    import ctypes
+
+    prctl = ctypes.CDLL(None).prctl         # found here: little is safe between fork and exec
+    return lambda: prctl(1, int(signal.SIGTERM))        # PR_SET_PDEATHSIG
 
 
 def run_part(module: str, args: List[str]) -> None:
@@ -654,6 +704,9 @@ def service(on: bool) -> int:
         return subprocess.run(["systemctl", "--user", *words]).returncode
 
     if not on:
+        from api import desktop_updates
+
+        desktop_updates.automatic(False)
         if UNIT.exists():
             systemctl("disable", "--now", "syntext")
             UNIT.unlink()
@@ -717,6 +770,8 @@ def start() -> int:
         each.mkdir(parents=True, exist_ok=True)
     if not (folder / ".env").exists():
         (folder / ".env").write_text(FIRST_ENV, "utf-8")
+    if not (folder / "database.conf").exists():
+        (folder / "database.conf").write_text(FIRST_DATABASE_CONF, "utf-8")
     settings = Settings(folder)
 
     address = running_at(folder)
@@ -744,8 +799,9 @@ def start() -> int:
         database_port = database.start()
         database.ready(database_port)
         if back.exists():
-            database.put_back(database_port, Path(back.read_text("utf-8").split("\n")[0]), folder)
-            settings.keep(version=version())
+            dump, broken = (back.read_text("utf-8").split("\n") + [""])[:2]
+            database.put_back(database_port, Path(dump), folder)
+            settings.keep(version=version(), failed=broken)      # not to be tried again by itself
             back.unlink()
             say("This is the version you had before. Your documents and data are as they were.")
         # An update changes the database, so keep a copy from just before it.
@@ -760,7 +816,8 @@ def start() -> int:
         # Not in a checkout without speech/requirements.txt, nor with a speech service of their own.
         hears = importlib.util.find_spec("faster_whisper") and not chosen(folder).get("SPEECH_URL")
         speech_port = free_port(54429) if hears else None
-        env = environment(folder, port, database_port, settings, speech_port)
+        memory = memory_store(folder, settings)
+        env = environment(folder, port, database_port, settings, speech_port, memory["url"] if memory else "")
         with open(logs / "database.log", "ab") as log:
             if subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=CODE / "api", env=env,
                               stdin=subprocess.DEVNULL, stdout=log, stderr=log, **_hidden()).returncode:
@@ -773,11 +830,16 @@ def start() -> int:
         if speech_port:
             parts.append(Part("speech", ["uvicorn", "speech.app:app", "--host", "127.0.0.1", "--port", str(speech_port)],
                               speech_environment(folder, env), logs))
+        if memory:
+            parts.insert(0, Part("valkey", [memory["conf"]], dict(os.environ), logs, str(CODE / "valkey" / "valkey-server")))
         for part in parts:
             part.start()
+        began = time.monotonic()
         while not answers(port) and not asked.wait(0.5):
             for part in parts:
                 part.check()
+            if updating and time.monotonic() - began > UPDATE_MINUTES * 60:
+                raise RuntimeError(f"The new version did not answer within {UPDATE_MINUTES} minutes. The reason may be in {logs / 'app.log'}.")
         if not asked.is_set():
             settings.keep(version=version())
             updating = None
@@ -799,7 +861,7 @@ def start() -> int:
     finally:
         say("Stopping Syntext.")
         running.unlink(missing_ok=True)
-        for part in parts:
+        for part in reversed(parts):
             part.stop()
         database.stop()
         stop_asked.unlink(missing_ok=True)
@@ -839,6 +901,14 @@ if __name__ == "__main__":
             result = restore(Path(words[1]).resolve() if words[1:] else None, sure="--yes" in sys.argv)
         elif words[:1] == ["service"] and words[1:] in (["on"], ["off"]) and sys.platform == "linux":
             result = service(words[1] == "on")
+        elif words[:1] == ["autoupdate"] and words[1:] in (["on"], ["off"]) and sys.platform == "linux":
+            from api import desktop_updates
+
+            result = desktop_updates.automatic(words[1] == "on", tell=True)
+        elif words == ["update"] and sys.platform == "linux":
+            from api import desktop_updates
+
+            result = desktop_updates.update(quiet="--quiet" in sys.argv, again="--retry" in sys.argv)
         elif words == ["uninstall"] and sys.platform == "linux":
             result = uninstall()
         else:

@@ -46,6 +46,48 @@ def test_a_persons_env_file_wins_but_cannot_move_the_database(tmp_path, monkeypa
     assert env["APP_URL"] == env["CORS_ORIGINS"] == "http://localhost:3001"
 
 
+def test_the_owners_database_settings_are_kept_and_the_address_is_ours(tmp_path, monkeypatch):
+    (tmp_path / "database").mkdir()
+    (tmp_path / "database" / "PG_VERSION").write_text("17")
+    database = desktop.Database(tmp_path / "database", tmp_path, desktop.Settings(tmp_path))
+    (tmp_path / "database.conf").write_text("shared_buffers = 2GB\nport = 1\n")
+    monkeypatch.setattr(database, "run", lambda *_, **__: 0)
+    port = database.start()
+    lines = (tmp_path / "database" / "syntext.conf").read_text().splitlines()
+    theirs = lines.index("include_if_exists = '../database.conf'")
+    assert lines.index("shared_buffers = 128MB") < theirs < lines.index(f"port = {port}")
+    assert (tmp_path / "database.conf").read_text() == "shared_buffers = 2GB\nport = 1\n"
+    assert database.port() == port
+
+    def fails(*_, **__):
+        raise RuntimeError("no.")
+
+    monkeypatch.setattr(database, "run", fails)
+    with pytest.raises(RuntimeError, match="database.conf"):
+        database.start()
+    (tmp_path / "database.conf").write_text(desktop.FIRST_DATABASE_CONF)
+    with pytest.raises(RuntimeError, match="^no.$"):        # nothing of theirs in it, so not their fault
+        database.start()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Valkey comes with Linux only")
+def test_a_program_that_is_not_ours_ends_however_this_one_does(tmp_path):
+    code = ("import os, sys, time; from pathlib import Path; from api import desktop\n"
+            "p = desktop.Part('x', ['60'], dict(os.environ), Path(sys.argv[1]), '/bin/sleep'); p.start()\n"
+            "print(p.process.pid, flush=True); time.sleep(60)")
+    above = subprocess.Popen([sys.executable, "-c", code, str(tmp_path)], cwd=desktop.CODE, stdout=subprocess.PIPE,
+                             env={**os.environ, "PYTHONPATH": str(desktop.CODE)})
+    pid = int(above.stdout.readline())
+    above.kill()
+    above.wait()
+    for _ in range(50):
+        stat = f"/proc/{pid}/stat"
+        if not os.path.exists(stat) or open(stat).read().split(") ")[1][0] == "Z":
+            return
+        time.sleep(0.1)
+    raise AssertionError("it is still running")
+
+
 def test_a_part_ends_when_the_program_that_started_it_does(tmp_path):
     (tmp_path / "waits.py").write_text("import time\nprint('on', flush=True)\ntime.sleep(60)\n")
     part = subprocess.Popen([sys.executable, "-m", "api.desktop", "part", "waits"], cwd=desktop.CODE,

@@ -1,12 +1,18 @@
 # Syntext for Linux, without Docker: builds the installer, installs it on a second
-# machine that has never seen it, and proves the list in desktop/check.py there.
+# machine that has never seen it, and proves the list in desktop/check.py there. A
+# release that passes goes to the public registry beside the Docker image, where
+# servers that update themselves find it (api/desktop_updates.py).
 name: Linux app
 
 on:
   push:
-    branches: [develop]
-    paths: [linux/**, desktop/**, speech/**, api/desktop.py, api/requirements.txt, .github/workflows/linux.yml]
+    branches: [develop, master]
   workflow_dispatch:
+
+# The newest push only: an older release finishing last would be taken for the newest.
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -74,3 +80,61 @@ jobs:
           "$home/python/bin/python" desktop/check.py "$home" guide.pdf video.mp4 Syntext-linux.run
           "$HOME/.local/bin/syntext" uninstall
           [ ! -e "$HOME/.syntext-app" ] || { echo "::error title=Uninstall::files were left behind"; exit 1; }
+
+  # A fresh Ubuntu made into a server by scripts/server-setup.sh, as a person would.
+  server:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: Syntext-linux
+      - name: Set it up and look at what runs
+        run: |
+          sudo systemctl stop docker docker.socket; sudo mv "$(command -v docker)" /usr/bin/docker.away
+          cat > answers.py <<'END'
+          import os, pty, sys
+          left = [(b"with Ollama?", b"y"), (b"Set up a tunnel now?", b"y"), (b"tunnel's token", b"not-a-real-token")]
+          seen = b""
+          def read(fd):
+              global seen
+              got = os.read(fd, 1024); seen += got
+              if left and left[0][0] in seen:
+                  os.write(fd, left.pop(0)[1] + b"\n"); seen = b""
+              return got
+          sys.exit(os.waitstatus_to_exitcode(pty.spawn(["sudo", "bash", "scripts/server-setup.sh", "--without-docker"], read)) or len(left))
+          END
+          python3 answers.py > setup.log 2>&1 < /dev/null || { echo "::error title=Setup failed::$(tail -c 3000 setup.log | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          sleep 5
+          {
+            for i in $(seq 90); do curl -fsS http://127.0.0.1:3000/health && break; sleep 2; done; echo
+            curl -fsS http://app:3000/health && echo &&
+            curl -fsS http://127.0.0.1:11434/api/version && echo &&
+            systemctl show ollama -p Environment | grep -o OLLAMA_KEEP_ALIVE=24h &&
+            systemctl --user is-active syntext syntext-update.timer &&
+            sudo journalctl -u cloudflared --no-pager -o cat | grep -i -m1 'token is not valid' &&
+            ps -eo args | grep -c '[n]ot-a-real-token' | grep -x 0
+          } > found.log 2>&1 || { echo "::error title=Server::$(tail -c 2500 found.log | sed ':a;N;$!ba;s/\n/%0A/g')%0A$(sudo journalctl -u cloudflared --no-pager -o cat | tail -5 | tr '\n' ' ')"; exit 1; }
+          echo "::notice title=Server::$(sed ':a;N;$!ba;s/\n/%0A/g' found.log)"
+
+  publish:
+    if: github.ref == 'refs/heads/master'
+    needs: [use, server]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Syntext-linux
+      - uses: oras-project/setup-oras@v1
+      - name: Publish
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+          oras push "ghcr.io/sarsue/syntextai:linux,linux-$GITHUB_SHA" --artifact-type application/vnd.syntext.linux \
+              --annotation "org.opencontainers.image.revision=$GITHUB_SHA" Syntext-linux.run:application/x-sh

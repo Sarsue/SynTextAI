@@ -22,6 +22,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -56,6 +57,7 @@ LIST = {
     "privacy": "The privacy filter",
     "assistant": "Claude and other assistants (MCP)",
     "guide": "The instructions, in the app",
+    "visitors": "Visitors try it on the home page",
     # Running
     "start": "Starts with one click and nothing else installed",
     "nothing left": "Stops completely, however it ends",
@@ -66,6 +68,8 @@ LIST = {
     "docker backup": "Opens a backup made by the Docker version",
     "update": "An update backs up first",
     "go back": "An update that does not start goes back by itself",
+    "updates itself": "Finds, checks and installs a new release by itself",
+    "tuned": "The owner's own database settings",
     # Speed
     "nvidia ready": "NVIDIA's libraries arrive and load, and a card that fails is not used",
     "nvidia": "Speech on a real NVIDIA card",
@@ -157,7 +161,7 @@ def left():
     else:
         listed = subprocess.run(["ps", "-eo", "stat,args"], capture_output=True, text=True).stdout
     return [l[:120] for l in listed.splitlines()
-            if ("api.desktop part" in l or str(home / "postgres") in l) and not l.startswith(("Z", "powershell"))]
+            if ("api.desktop part" in l or any(str(home / ours) in l for ours in ("postgres", "valkey"))) and not l.startswith(("Z", "powershell"))]
 
 
 def stop(run):
@@ -326,12 +330,16 @@ def main():
     data.mkdir(parents=True)
     watched.mkdir()
     settings()
+    (data / "database.conf").write_text("# Mine\nshared_buffers = 96MB\nport = 1\n", "utf-8")
     shutil.copytree(home / "api" / "examples" / "starter", data / "addons" / "starter")
     run, address = start()
     page = requests.get(address, timeout=30).text
     assert page.lstrip().lower().startswith("<!doctype html"), page[:200]
     prove("start", f"ready at {address}")
 
+    memory = sql("show shared_buffers")[0][0]
+    assert memory == "96MB", memory
+    prove("tuned", f"{memory} of memory, and its port stayed ours")
     lowered = sql("select lower('ÉCOLE ПРИВЕТ'), to_tsvector('simple', 'ÉCOLE Привет')::text")[0]
     assert lowered == ("école привет", "'école':1 'привет':2"), lowered
 
@@ -548,6 +556,27 @@ def main():
             assert len(owner.raw("GET", path).text) > 2000
         prove("guide", "English and French")
 
+    def visits():
+        if WINDOWS:
+            note("no Valkey for Windows, so visitors cannot try it on the home page")
+            return
+        call("PUT", "/api/v1/demo/settings", json={"on": True})
+        visitor = requests.Session()
+        assert visitor.get(f"{address}/api/v1/demo", timeout=30).json()["on"]
+        words = "The lighthouse at Port Clement is painted every nine years. The last time was 2021, by Philippa Moreau. " * 5
+        job = visitor.post(f"{address}/api/v1/demo/file", data=words.encode(), headers={"X-File-Name": "lighthouse.txt"}, timeout=60)
+        assert job.status_code == 202, job.text
+        for _ in range(300):
+            found = visitor.get(f"{address}/api/v1/demo/results/{job.json()['id']}", timeout=30).json()
+            if found["status"] in ("done", "failed"):
+                break
+            time.sleep(2)
+        assert found["status"] == "done", found
+        call("PUT", "/api/v1/demo/settings", json={"on": False})
+        prove("visitors", f"a summary without signing in: {str(found['result'].get('text'))[:120]}")
+
+    attempt("visitors", visits)
+
     def tries_card():
         prove("nvidia ready", inside(CARD, HF_HOME=str(data / "speech"), SPEECH_LIBRARIES_DIR=str(data / "speech" / "nvidia"),
                                      SPEECH_MODEL=os.getenv("SPEECH_MODEL", "large-v3-turbo")))
@@ -653,6 +682,68 @@ def main():
 
     if installer:
         attempt("go back", goes_back)
+
+    def updates_itself():
+        """From a registry of our own that holds this installer, while the program says it is an older one."""
+        if WINDOWS:
+            note("on Windows a person runs the newer installer")
+            return
+        import hashlib
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        label = (home / "version").read_text("utf-8")
+        with open(installer, "rb") as whole:
+            digest = "sha256:" + hashlib.file_digest(whole, "sha256").hexdigest()
+        manifest = {"layers": [{"digest": digest, "size": installer.stat().st_size}],
+                    "annotations": {"org.opencontainers.image.revision": label}}
+
+        class Registry(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                if "/blobs/" in self.path:
+                    with open(installer, "rb") as whole:
+                        shutil.copyfileobj(whole, self.wfile)
+                else:
+                    self.wfile.write(json.dumps({"token": "x"} if "token" in self.path else manifest).encode())
+
+            def log_message(self, *words):
+                pass
+
+        registry = ThreadingHTTPServer(("127.0.0.1", 0), Registry)
+        threading.Thread(target=registry.serve_forever, daemon=True).start()
+        env["SYNTEXT_REGISTRY"] = f"http://127.0.0.1:{registry.server_port}"
+        (home / "version").write_text("c" * 40, "utf-8")
+        (data / "running").unlink(missing_ok=True)
+        try:
+            command("service", "on")
+            wait_running()
+            copies = len(list((data / "backups").glob(f"*-before-{label[:7]}.dump")))
+            began = time.monotonic()
+            command("autoupdate", "on")
+            for _ in range(900):
+                time.sleep(1)
+                if (home / "version").exists() and (home / "version").read_text("utf-8") == label and (data / "running").exists() \
+                        and json.loads(install.read_text("utf-8"))["version"] == label:
+                    break
+            else:
+                raise RuntimeError(subprocess.run(["journalctl", "--user", "-u", "syntext-update", "-n", "20", "--no-pager"],
+                                                  capture_output=True, text=True).stdout[-700:])
+            took = time.monotonic() - began
+            assert wait_running() == address and set(files()) == had
+            assert len(list((data / "backups").glob(f"*-before-{label[:7]}.dump"))) > min(copies, 2)
+            again = subprocess.run([*program, "update"], cwd=home, env=env, capture_output=True, text=True).stdout
+            assert "Up to date" in again, again
+        finally:
+            command("service", "off")
+            registry.shutdown()
+            (home / "version").write_text(label, "utf-8")
+        assert not left(), left()
+        assert not list((Path.home() / ".config/systemd/user").glob("syntext*")), "a timer was left"
+        prove("updates itself", f"{took:.0f} s after it was turned on, with a backup; every document is still there")
+
+    if installer:
+        attempt("updates itself", updates_itself)
 
     def comes_back():
         if WINDOWS:
