@@ -46,8 +46,9 @@ def test_the_installable_app_files_always_revalidate(tmp_path):
     (tmp_path / "theme.js").write_text("//")
     (tmp_path / "docs.css").write_text("")
     (tmp_path / "addon.js").write_text("//")
+    (tmp_path / "install.sh").write_text("#!/bin/bash")
     c = _client(tmp_path)
-    for path in ("/service-worker.js", "/manifest.json", "/theme.js", "/docs.css", "/addon.js"):
+    for path in ("/service-worker.js", "/manifest.json", "/theme.js", "/docs.css", "/addon.js", "/install.sh"):
         r = c.get(path)
         assert r.status_code == 200, path
         assert r.headers["Cache-Control"] == "no-cache, must-revalidate", path

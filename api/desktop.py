@@ -7,6 +7,7 @@
     python -m api.desktop service on|off    Linux: run in the background, from when the computer starts
     python -m api.desktop update            Linux: install a newer release, if there is one (api/desktop_updates.py)
     python -m api.desktop autoupdate on|off Linux: do that every 5 minutes, for a server
+    python -m api.desktop link              its address, or the private setup link until setup is done
     python -m api.desktop uninstall         Linux: remove the program; documents and data stay
 
 WHY THIS EXISTS
@@ -485,6 +486,18 @@ def link(env: Dict[str, str]) -> str:
     return next((l.strip() for l in done.stdout.splitlines() if l.startswith("http")), env["APP_URL"])
 
 
+def tell_link() -> int:
+    """For a server, which has no browser to open the setup page in (frontend/public/install.sh)."""
+    folder = data_folder()
+    if not running_at(folder):
+        say("Syntext is not running.")
+        return 1
+    settings = Settings(folder)
+    port = int((folder / "running").read_text("utf-8").split()[0])
+    say(link(environment(folder, port, Database(folder / "database", folder / "logs", settings).port(), settings)))
+    return 0
+
+
 # --- Backups -----------------------------------------------------------------------------------------------------------
 
 def back_up(folder: Path, database: Database, port: int, keep: int = 0) -> Path:
@@ -909,6 +922,8 @@ if __name__ == "__main__":
             from api import desktop_updates
 
             result = desktop_updates.update(quiet="--quiet" in sys.argv, again="--retry" in sys.argv)
+        elif words == ["link"]:
+            result = tell_link()
         elif words == ["uninstall"] and sys.platform == "linux":
             result = uninstall()
         else:

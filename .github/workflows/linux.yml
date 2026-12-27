@@ -124,9 +124,80 @@ jobs:
           } > found.log 2>&1 || { echo "::error title=Server::$(tail -c 2500 found.log | sed ':a;N;$!ba;s/\n/%0A/g')%0A$(sudo journalctl -u cloudflared --no-pager -o cat | tail -5 | tr '\n' ' ')"; exit 1; }
           echo "::notice title=Server::$(sed ':a;N;$!ba;s/\n/%0A/g' found.log)"
 
+  # A rented server, set up with the one line on the home page. Let's Encrypt cannot
+  # reach GitHub's machines, so Pebble, its own test version, gives the certificates:
+  # the same requests and checks, for the server's address and then for a domain.
+  cloud:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: frontend/public
+      - uses: actions/download-artifact@v4
+        with:
+          name: Syntext-linux
+      - name: A certificate authority to test with
+        run: |
+          sudo systemctl stop docker docker.socket; sudo mv "$(command -v docker)" /usr/bin/docker.away
+          mkdir pebble; cd pebble
+          at=https://github.com/letsencrypt/pebble
+          for name in pebble pebble-challtestsrv; do curl -fsSL --retry 5 "$at/releases/download/v2.10.3/$name-linux-amd64.tar.gz" | tar xz; done
+          for file in certs/pebble.minica.pem certs/localhost/cert.pem certs/localhost/key.pem; do
+            curl -fsSL --retry 5 --create-dirs -o "test/$file" "https://raw.githubusercontent.com/letsencrypt/pebble/v2.10.3/test/$file"; done
+          cat > config.json <<'END'
+          {"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
+            "certificate": "test/certs/localhost/cert.pem", "privateKey": "test/certs/localhost/key.pem",
+            "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": false,
+            "profiles": {"default": {"description": "90 days", "validityPeriod": 7776000}, "shortlived": {"description": "6 days", "validityPeriod": 518400}}}}
+          END
+          ip=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p'); echo "IP=$ip" >> "$GITHUB_ENV"
+          nohup $(find . -name pebble-challtestsrv -type f) -defaultIPv4 "$ip" -defaultIPv6 "" -http01 "" -https01 "" -tlsalpn01 "" -doh "" > dns.log 2>&1 &
+          PEBBLE_VA_NOSLEEP=1 nohup $(find . -name pebble -type f) -config config.json -dnsserver 127.0.0.1:8053 > pebble.log 2>&1 &
+          sudo cp test/certs/pebble.minica.pem /usr/local/share/ca-certificates/pebble-itself.crt
+          for i in $(seq 20); do curl -fsS --cacert test/certs/pebble.minica.pem https://localhost:15000/roots/0 -o root.crt && break; sleep 1; done
+          sudo cp root.crt /usr/local/share/ca-certificates/pebble-root.crt
+          sudo update-ca-certificates
+      - name: One line, as on the home page
+        run: |
+          line() { cat frontend/public/install.sh | sudo SYNTEXT_IP="$IP" SYNTEXT_INSTALLER="${FILE:-}" SYNTEXT_ACME=https://localhost:14000/dir bash -s -- "$@"; }
+          show() { sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g'; }
+          bad() { echo "::error title=$1::$(tail -c 2500 "$2" | show)%0A$(sudo journalctl -u caddy --no-pager -o cat | tail -5 | cut -c1-600 | show)"; exit 1; }
+          start=$SECONDS
+          # Refused before anything changes: a domain that does not lead here.
+          line example.com > refused.log 2>&1 && bad "Took a domain that is not ours" refused.log
+          grep -q 'does not point to this server' refused.log && [ ! -e /home/syntext ] || bad "Refused wrongly" refused.log
+          FILE=$PWD/Syntext-linux.run line > install.log 2>&1 || bad "Install" install.log
+          took=$((SECONDS - start))
+          link=$(grep -o "https://$IP/#/setup?code=[^ ]*" install.log) || bad "No setup link" install.log
+          {
+            # From outside, over HTTPS with the certificate checked. The link opens setup, a wrong one does not.
+            curl -fsS "https://$IP/api/v1/setup/status?code=${link#*code=}" | grep -o '"code_ok":true'
+            curl -fsS "https://$IP/api/v1/setup/status?code=wrong" | grep -o '"code_ok":false'
+            curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' "http://$IP/" | grep "30. https://$IP/"
+            [ "$(sudo syntext link)" = "$link" ] && echo "the same link again"
+            # Only Caddy may be reached from outside.
+            ! curl -fsS --max-time 5 "http://$IP:3000/health" 2>/dev/null && echo "not open without HTTPS"
+            sudo -u syntext XDG_RUNTIME_DIR=/run/user/$(id -u syntext) systemctl --user is-active syntext syntext-update.timer
+            systemctl is-enabled caddy
+            sudo grep -c '^DAILY_BACKUPS=7$' /home/syntext/.syntext/.env
+          } > found.log 2>&1 || bad "What it made" found.log
+          # Later, with a domain. Nothing is downloaded again.
+          echo "$IP syntext.example.test" | sudo tee -a /etc/hosts
+          line syntext.example.test > domain.log 2>&1 || bad "Domain" domain.log
+          ! grep -q Downloading domain.log && curl -fsS https://syntext.example.test/health && grep "https://syntext.example.test/#/setup" domain.log || bad "Domain address" domain.log
+          # And again as it was typed the first time: it keeps the domain.
+          line > again.log 2>&1 && grep -q "https://syntext.example.test/#/setup" again.log || bad "Again" again.log
+          echo "::notice title=One line::${{ matrix.system }}, first install $took s%0A$(show < found.log)"
+
   publish:
     if: github.ref == 'refs/heads/master'
-    needs: [use, server]
+    needs: [use, server, cloud]
     runs-on: ubuntu-latest
     permissions:
       packages: write

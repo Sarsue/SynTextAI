@@ -419,7 +419,7 @@ def _is_app_page(path: str) -> bool:
 
 
 _SAME_NAME_EVERY_BUILD = ("", ".", "index.html", "service-worker.js", "manifest.json", "theme.js", "docs.css",
-                          "addon.js")
+                          "addon.js", "install.sh")
 
 
 class SPAStaticFiles(StaticFiles):
