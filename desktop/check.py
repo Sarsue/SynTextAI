@@ -125,7 +125,10 @@ def settings(**extra):
     local = {"MODEL_ACCESS_KEY": "local", "INFERENCE_BASE_URL": "http://127.0.0.1:11434/v1",
              "DO_EMBEDDINGS_URL": "http://127.0.0.1:11434/v1", "MODEL_EMBEDDING_ID": "qwen3-embedding:0.6b",
              "MODEL_CHAT_ID": model, "COORDINATOR_MODEL": model, "AGENT_FALLBACK_MODEL": "",
-             "CHAT_REASONING_EFFORT": ""} if model else {"MODEL_ACCESS_KEY": os.environ["CHECK_KEY"]}
+             "CHAT_REASONING_EFFORT": "",
+             # The small stand-in model can ramble. A reply has three minutes to arrive, and 4000
+             # tokens do not fit in that on GitHub's slowest machines (2026-12-27, six tries, twice).
+             "DRAFT_MAX_TOKENS": "500"} if model else {"MODEL_ACCESS_KEY": os.environ["CHECK_KEY"]}
     values = {**local, "WATCH_FOLDER": str(watched), "DAILY_BACKUPS": "9", "SYNTEXT_HOST": "0.0.0.0",
               **{k: os.environ[k] for k in ("SPEECH_MODEL",) if os.getenv(k)}, **extra}
     (data / ".env").write_text("".join(f"{k}={v}\n" for k, v in values.items()), "utf-8")
