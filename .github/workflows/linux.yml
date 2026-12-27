@@ -64,7 +64,9 @@ jobs:
           sudo rm -rf /usr/share/fonts
           again() { for i in $(seq 10); do "$@" 2>again.log && return; sleep 30; done; echo "::error title=Setting up::$* failed ten times: $(tail -c 300 again.log | tr "\n" " ")"; return 1; }
           again sh -c 'curl -fsSL https://ollama.com/install.sh | sh' >/dev/null
+          sudo systemctl enable -q ollama; sudo systemctl restart ollama     # its installer does not always (2026-12-26)
           sleep 5
+          curl -fsS http://127.0.0.1:11434/api/version || { echo "::error title=Ollama::$(sudo journalctl -u ollama --no-pager -o cat | tail -15 | tr '\n' ' ')"; exit 1; }
           again ollama pull qwen3-embedding:0.6b; again ollama pull "$CHAT"
           ollama list
           curl -fsSL -o guide.pdf https://www.irs.gov/pub/irs-pdf/p583.pdf
