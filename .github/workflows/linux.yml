@@ -148,6 +148,7 @@ jobs:
           mkdir pebble; cd pebble
           at=https://github.com/letsencrypt/pebble
           for name in pebble pebble-challtestsrv; do curl -fsSL --retry 5 "$at/releases/download/v2.10.3/$name-linux-amd64.tar.gz" | tar xz; done
+          find . -name 'pebble*' -type f -exec chmod +x {} +      # packed without it
           for file in certs/pebble.minica.pem certs/localhost/cert.pem certs/localhost/key.pem; do
             curl -fsSL --retry 5 --create-dirs -o "test/$file" "https://raw.githubusercontent.com/letsencrypt/pebble/v2.10.3/test/$file"; done
           cat > config.json <<'END'
