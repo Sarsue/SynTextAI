@@ -12,8 +12,8 @@ PGVECTOR=v0.8.7
 VALKEY=8.1.13      # Redis under its free licence; Redis' own stopped being free after 7.2
 WORK=$(mktemp -d)
 cd "$WORK"
-curl -fsSL "https://ftp.postgresql.org/pub/source/v$POSTGRES/postgresql-$POSTGRES.tar.gz" | tar xz
-curl -fsSL "https://github.com/pgvector/pgvector/archive/refs/tags/$PGVECTOR.tar.gz" | tar xz
+curl -fsSL --retry 6 "https://ftp.postgresql.org/pub/source/v$POSTGRES/postgresql-$POSTGRES.tar.gz" | tar xz
+curl -fsSL --retry 6 "https://github.com/pgvector/pgvector/archive/refs/tags/$PGVECTOR.tar.gz" | tar xz
 cd "postgresql-$POSTGRES"
 # The programs look for their libraries beside themselves.
 ./configure --quiet --prefix=/syntext --disable-rpath --without-readline --without-icu LDFLAGS="-Wl,-rpath,'\$\$ORIGIN/../lib',--disable-new-dtags" CFLAGS="-O2"
@@ -33,7 +33,7 @@ mkdir -p "$OUT"
 rm -rf "$OUT/postgres"
 cp -a "$MADE" "$OUT/postgres"
 cd "$WORK"
-curl -fsSL "https://github.com/valkey-io/valkey/archive/refs/tags/$VALKEY.tar.gz" | tar xz
+curl -fsSL --retry 6 "https://github.com/valkey-io/valkey/archive/refs/tags/$VALKEY.tar.gz" | tar xz
 make -s -C "valkey-$VALKEY" -j"$(nproc)" BUILD_TLS=no USE_SYSTEMD=no >/dev/null
 mkdir -p "$OUT/valkey"
 cp "valkey-$VALKEY/src/valkey-server" "valkey-$VALKEY/COPYING" "$OUT/valkey/"
