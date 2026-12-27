@@ -1,5 +1,5 @@
 #!/bin/sh
-# PostgreSQL and pgvector from their official sources, into $1/postgres, for any folder
+# PostgreSQL, pgvector and Valkey from their official sources, into $1/postgres and $1/valkey, for any folder
 # and any 64-bit Intel or AMD processor. linux/build.sh runs it inside manylinux, whose
 # old system libraries make it start on any Linux since 2018. Needs a compiler and zlib.
 #
@@ -9,6 +9,7 @@ set -eu
 OUT=$1
 POSTGRES=17.11      # the same as windows/build.ps1
 PGVECTOR=v0.8.7
+VALKEY=8.1.13      # Redis under its free licence; Redis' own stopped being free after 7.2
 WORK=$(mktemp -d)
 cd "$WORK"
 curl -fsSL "https://ftp.postgresql.org/pub/source/v$POSTGRES/postgresql-$POSTGRES.tar.gz" | tar xz
@@ -31,4 +32,11 @@ done
 mkdir -p "$OUT"
 rm -rf "$OUT/postgres"
 cp -a "$MADE" "$OUT/postgres"
+cd "$WORK"
+curl -fsSL "https://github.com/valkey-io/valkey/archive/refs/tags/$VALKEY.tar.gz" | tar xz
+make -s -C "valkey-$VALKEY" -j"$(nproc)" BUILD_TLS=no USE_SYSTEMD=no >/dev/null
+mkdir -p "$OUT/valkey"
+cp "valkey-$VALKEY/src/valkey-server" "valkey-$VALKEY/COPYING" "$OUT/valkey/"
+strip "$OUT/valkey/valkey-server"
+cd /
 rm -rf "$WORK"
