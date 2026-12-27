@@ -34,7 +34,7 @@ check() {
     local memory; memory=$(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
     [ "$memory" -ge 7000 ] || fail "Syntext needs 8 GB of memory. This server has $(((memory + 512) / 1024)) GB."
     local free; free=$(df -Pm /home | awk 'NR == 2 {print int($4 / 1024)}')
-    [ -x /home/syntext/.syntext-app/program/python/bin/python ] || [ "$free" -ge 20 ] || fail "Syntext needs 20 GB of free disk space. This server has $free GB."
+    [ -x /home/syntext/.syntext-app/program/python/bin/python ] || [ "$free" -ge 12 ] || fail "Syntext needs at least 12 GB of free disk space, and more for your documents. This server has $free GB."
     local others; others=$(ss -Hltnp '( sport = :80 or sport = :443 )' | grep -v '"caddy"' || true)
     [ -z "$others" ] || fail "Another website already runs on this server (port 80 or 443). Syntext needs a server of its own."
     [ ! -s /etc/caddy/Caddyfile ] || ! command -v caddy >/dev/null || grep -q '^# Syntext' /etc/caddy/Caddyfile ||
@@ -162,11 +162,11 @@ $ADDRESS {
 }
 END_CADDY
     caddy fmt --overwrite /etc/caddy/Caddyfile >/dev/null
-    systemctl enable -q caddy
-    systemctl reload-or-restart caddy
     if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
         ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
     fi
+    systemctl enable -q caddy
+    systemctl reload-or-restart caddy
 }
 
 wait_for_certificate() {
