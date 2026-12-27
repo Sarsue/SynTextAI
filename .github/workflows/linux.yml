@@ -147,10 +147,10 @@ jobs:
           sudo systemctl stop docker docker.socket; sudo mv "$(command -v docker)" /usr/bin/docker.away
           mkdir pebble; cd pebble
           at=https://github.com/letsencrypt/pebble
-          for name in pebble pebble-challtestsrv; do curl -fsSL --retry 5 "$at/releases/download/v2.10.3/$name-linux-amd64.tar.gz" | tar xz; done
+          for name in pebble pebble-challtestsrv; do curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 "$at/releases/download/v2.10.3/$name-linux-amd64.tar.gz" | tar xz; done
           find . -name 'pebble*' -type f -exec chmod +x {} +      # packed without it
           for file in certs/pebble.minica.pem certs/localhost/cert.pem certs/localhost/key.pem; do
-            curl -fsSL --retry 5 --create-dirs -o "test/$file" "https://raw.githubusercontent.com/letsencrypt/pebble/v2.10.3/test/$file"; done
+            curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 --create-dirs -o "test/$file" "https://raw.githubusercontent.com/letsencrypt/pebble/v2.10.3/test/$file"; done
           cat > config.json <<'END'
           {"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000",
             "certificate": "test/certs/localhost/cert.pem", "privateKey": "test/certs/localhost/key.pem",
