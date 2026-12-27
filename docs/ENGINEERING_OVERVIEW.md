@@ -1009,6 +1009,12 @@ is built and tested but not offered, and the Mac one is not planned.
 - **`sudo -u syntext env XDG_RUNTIME_DIR=...`, never the setting before `sudo`'s
   command:** where /etc/environment or PAM sets it, sudo hands over that one, and
   `systemctl --user` asks the wrong person's session ("Operation not permitted").
+- **A model on the same computer indexes one batch at a time** (`EMBED_CONCURRENCY=1`,
+  set by `api/desktop.py`; 2026-12-27). Ollama shares its time between the requests it
+  holds, so four batches of 50 all pass the 180 second limit together, and the work is
+  thrown away. Measured with the real code and a stand-in model, 200 passages needing
+  200 s: four at once gave up after 963 s, one at a time finished in 232 s. It is also
+  why a PDF took a slow GitHub machine 25 minutes. The Docker version still sends four.
 - **Order of a release:** the line downloads what the `publish` job puts in the
   registry, about an hour after a `master` push.
 
