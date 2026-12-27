@@ -563,7 +563,14 @@ def main():
         call("PUT", "/api/v1/demo/settings", json={"on": True})
         visitor = requests.Session()
         assert visitor.get(f"{address}/api/v1/demo", timeout=30).json()["on"]
-        words = "The lighthouse at Port Clement is painted every nine years. The last time was 2021, by Philippa Moreau. " * 5
+        words = ("The lighthouse at Port Clement was built in 1887 to guide fishing boats past the reef. "
+                 "It is painted white every nine years, and the last time was in the summer of 2021. "
+                 "Philippa Moreau led that work with a crew of six people from the village. "
+                 "They found rust on the northern stairs and replaced eleven of the iron steps. "
+                 "The lamp was changed to an electric one in 1954 and turns once every twelve seconds. "
+                 "Visitors may climb to the top on Saturdays between May and September. "
+                 "A ticket costs four dollars, and the money pays for the next coat of paint. "
+                 "In winter the building is closed because the wind makes the balcony dangerous.")
         job = visitor.post(f"{address}/api/v1/demo/file", data=words.encode(), headers={"X-File-Name": "lighthouse.txt"}, timeout=60)
         assert job.status_code == 202, job.text
         for _ in range(300):
@@ -718,7 +725,7 @@ def main():
         try:
             command("service", "on")
             wait_running()
-            copies = len(list((data / "backups").glob(f"*-before-{label[:7]}.dump")))
+            older = set((data / "backups").glob("*.dump"))
             began = time.monotonic()
             command("autoupdate", "on")
             for _ in range(900):
@@ -731,7 +738,8 @@ def main():
                                                   capture_output=True, text=True).stdout[-700:])
             took = time.monotonic() - began
             assert wait_running() == address and set(files()) == had
-            assert len(list((data / "backups").glob(f"*-before-{label[:7]}.dump"))) > min(copies, 2)
+            made = [d.name for d in set((data / "backups").glob("*.dump")) - older]
+            assert len(made) == 1 and made[0].endswith(f"-before-{label[:7]}.dump"), made
             again = subprocess.run([*program, "update"], cwd=home, env=env, capture_output=True, text=True).stdout
             assert "Up to date" in again, again
         finally:
