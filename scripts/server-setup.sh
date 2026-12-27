@@ -113,7 +113,7 @@ if [ -n "$WIFI_IF" ] && ! ip -4 addr show "$WIFI_IF" | grep -q 'inet '; then
 fi
 
 # --- Without Docker ------------------------------------------------------------
-as_user() { sudo -u "$USER_NAME" XDG_RUNTIME_DIR="/run/user/$(id -u "$USER_NAME")" "$@"; }
+as_user() { sudo -u "$USER_NAME" env XDG_RUNTIME_DIR="/run/user/$(id -u "$USER_NAME")" "$@"; }
 
 install_ollama() {
     curl -fsSL https://ollama.com/install.sh | sh

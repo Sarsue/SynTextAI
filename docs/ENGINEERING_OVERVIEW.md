@@ -1004,8 +1004,11 @@ is built and tested but not offered, and the Mac one is not planned.
 - **It refuses before changing anything**: too little memory, ARM, ports 80 or 443
   taken, a domain that points elsewhere.
 - **Tested** by the `cloud` job in linux.yml with Pebble, Let's Encrypt's own test
-  server, on Ubuntu 22.04 and the newest. GitHub's machines cannot be reached from
+  server, in a clean Ubuntu 22.04 and 24.04. GitHub's machines cannot be reached from
   outside, so the real Let's Encrypt is proven only on a real server.
+- **`sudo -u syntext env XDG_RUNTIME_DIR=...`, never the setting before `sudo`'s
+  command:** where /etc/environment or PAM sets it, sudo hands over that one, and
+  `systemctl --user` asks the wrong person's session ("Operation not permitted").
 - **Order of a release:** the line downloads what the `publish` job puts in the
   registry, about an hour after a `master` push.
 
