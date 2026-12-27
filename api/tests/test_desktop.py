@@ -242,3 +242,20 @@ def test_the_version_that_failed_does_not_start_while_the_one_before_is_installe
     (tmp_path / "go-back").write_text("a dump\nnew")
     assert desktop.start() == desktop.GOING_BACK
     assert (tmp_path / "go-back").exists()
+
+
+def test_the_setup_link_is_told_only_while_syntext_runs(tmp_path, monkeypatch, capsys):
+    # frontend/public/install.sh prints this on a server, which has no browser.
+    monkeypatch.setenv("SYNTEXT_DATA", str(tmp_path))
+    monkeypatch.delenv("APP_URL", raising=False)
+    assert desktop.tell_link() == 1
+    (tmp_path / "running").write_text("3000 https://203.0.113.5")
+    (tmp_path / ".env").write_text("APP_URL=https://203.0.113.5\n")
+    (tmp_path / "database").mkdir()
+    (tmp_path / "database" / "syntext.conf").write_text("port = 5000\n")
+    desktop.Settings(tmp_path).keep(database_password="x")
+    monkeypatch.setattr(desktop, "answers", lambda port: port == 3000)
+    monkeypatch.setattr(desktop, "link", lambda env: f"{env['APP_URL']} {env['DATABASE_PORT']}")
+    capsys.readouterr()
+    assert desktop.tell_link() == 0
+    assert capsys.readouterr().out.strip() == "https://203.0.113.5 5000"
