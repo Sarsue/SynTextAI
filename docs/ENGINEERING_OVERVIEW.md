@@ -1065,9 +1065,10 @@ same tunnel: 106 s down, every table with the same row count. What the move need
   removes it, so for anyone else: update the Docker version, back up, then move.
 - Both tunnels on during the preparation, safely, because both led to port 3000.
 
-It answers 127.0.0.1 only; the Docker version also answered the home network. Docker
-is stopped and its volumes kept; `~/move/back-to-docker.sh` returns to them, without
-what was added since. The rest of this section describes the Docker setup before that.
+It answers 127.0.0.1 only; the Docker version also answered the home network. Docker,
+its volumes and `~/syntext` were removed from the server on 2026-12-28, so there is no
+switch back. One last copy of that setup (backup, `.env`, the DigitalOcean backup) is in
+`~/before-docker-removal`. The rest of this section describes the Docker setup before that.
 
 Since 2026-12-05 syntextai.com runs on a Dell G3 3779 laptop at home (i7-8750H,
 16 GB, GTX 1060 6 GB, 1.8 TB) on Ubuntu Server over Wi-Fi, reached from the Mac
