@@ -1074,6 +1074,25 @@ answer until one finished.
 
 ## Production: the home server
 
+**Without Docker since 2026-12-27.** The installed Linux version runs as the user
+service `syntext`, with data and settings in `~/.syntext`, and updates itself
+(`syntext-update.timer`). Ollama and `cloudflared` are system services. Same data,
+same tunnel: 106 s down, every table with the same row count. What the move needed:
+
+- `APP_URL=https://syntextai.com` in `.env`. Unset, this version uses
+  `http://localhost:3000`, which breaks file links and sign-in cookies.
+- `DO_EMBEDDINGS_URL=http://127.0.0.1:11434/v1`: the name `ollama` exists only in Docker.
+- Add-ons copied by hand: a Docker backup does not hold them.
+- **The dump made without `pgcrypto`** (`pg_dump --exclude-extension=pgcrypto`). The
+  old managed database had it, nothing uses it, and our PostgreSQL does not ship it,
+  so `syntext restore` of an ordinary Docker backup failed. Still to fix in
+  `Database.put_back`, for anyone else who moves.
+- Both tunnels on during the preparation, safely, because both led to port 3000.
+
+It answers 127.0.0.1 only; the Docker version also answered the home network. Docker
+is stopped and its volumes kept; `~/move/back-to-docker.sh` returns to them, without
+what was added since. The rest of this section describes the Docker setup before that.
+
 Since 2026-12-05 syntextai.com runs on a Dell G3 3779 laptop at home (i7-8750H,
 16 GB, GTX 1060 6 GB, 1.8 TB) on Ubuntu Server over Wi-Fi, reached from the Mac
 as SSH alias `syntext` (key `~/.ssh/syntext_server`). It runs
