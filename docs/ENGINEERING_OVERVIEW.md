@@ -858,23 +858,26 @@ again. Checked for real on a Mac: an update whose migration dropped
 `organizations` and whose app would not start was undone in under a minute with
 the data back. People have it only once they download the launcher again.
 
-## Without Docker (Windows)
+## Without Docker
 
 Osas, 2026-12-22: "i want a docker free app". `api/desktop.py` starts what
 docker-compose.selfhost.yml starts, as plain programs: PostgreSQL, the schema step,
-the worker, the app and speech. `windows/build.ps1` puts everything in one folder,
-`windows/syntext.iss` makes `Syntext-Setup.exe` from it (no administrator needed),
-and `.github/workflows/windows.yml` builds it, installs it on a second machine and
-uses it there with `windows/check.py`.
+the worker, the app and speech. It runs on Linux only.
 
-- **Data** is in `%LOCALAPPDATA%\Syntext\data`, apart from the program in
-  `%LOCALAPPDATA%\Programs\Syntext`. Updating or uninstalling leaves it alone. A
-  `.env` there works as it does with Docker.
+**There was a Windows version**, built and tested in December 2026 (34 of the 36 lines
+below, on a clean Windows) and never offered. Removed 2026-12-27, once the server was
+Linux only and people use it in a browser. The last commit that has it is `2477eb6`:
+`windows/`, `.github/workflows/windows.yml` and the `WINDOWS` branches in
+`api/desktop.py`. `api/core/storage_backends.py` still changes file names Windows
+cannot store: harmless, and that folder needs a benchmark run to release, so it goes
+with the next change there. The Windows and Mac downloads that use Docker
+(`launcher/`) are something else and stay.
+
+- **Data** is in `~/.syntext`, apart from the program in `~/.syntext-app`. Updating or
+  uninstalling leaves it alone. A `.env` there works as it does with Docker.
 - **Everything ends together.** The app and worker each watch the start program and
-  end when it does (a pipe on Mac and Linux, its process on Windows), so closing the window, a crash or Task Manager
-  leaves nothing running. A database left behind is stopped on the next start.
-- **No Redis on Windows.** The worker looks for work every second and reaches the app
-  over HTTP. Linux has Valkey (below).
+  end when it does (a pipe from it closes), so a stop, a crash or a forced end leaves
+  nothing running. A database left behind is stopped on the next start.
 - **An update backs up first** (`backups/`, the last three), like the launcher.
 - **Audio and video.** Speech is the same `speech/app.py`, always on, using no memory
   to speak of until a recording is added. Its model (1.6 GB) is downloaded then, into
@@ -886,38 +889,13 @@ uses it there with `windows/check.py`.
   asks. If that works, the next ten minutes of recording go to the card; if not, or if
   the card fails later, the processor carries on, and Syntext's window says why.
   cuDNN has to be the version inside ctranslate2 (9.10.2.21 in 4.9.4).
-- **Backup and restore** (`python -m api.desktop backup`, `restore`, both in the Start
-  menu) use the file `./syntext backup` writes, so an install can move from Docker to
+- **Backup and restore** (`syntext backup`, `syntext restore`) use the file `./syntext backup` writes, so an install can move from Docker to
   this. `DAILY_BACKUPS=7` in `.env` makes one a day while Syntext runs.
 - **Only this computer can open it**, until `SYNTEXT_HOST=0.0.0.0` is in `.env`.
 
 Tried and dropped: `pixeltable-pgserver`, PostgreSQL as a Python package. Its
 pgvector is compiled for new processors and died here with "Illegal instruction".
 The installer has the official PostgreSQL, and pgvector built for any processor.
-
-What Windows needed: file names without `? : |`; the short form of a folder such as
-`C:\Users\José`, which PostgreSQL's programs cannot read; Microsoft's runtime files
-beside the programs; a tokenizer cache without symlinks.
-
-Checked 2026-12-24 (ec9b131) on a GitHub machine that had never seen it: the
-installer is 1,041 MB and took 172 s, the first start 39 s. It read a 26-page IRS
-guide and answered from the right page with models on that machine, kept the document
-over a restart, left nothing running when ended by force, updated after that with a
-backup, and uninstalled. With the AI on the same small machine the PDF took 9 minutes
-in one run and 30 in the next; reading it was about 2 of those in an earlier run.
-Microsoft's runtime is already on GitHub's machines, so a PC without it is not proven.
-
-Checked again the same day with everything in it (6297dcb): a 2 minute NASA video was
-heard correctly in 74 s once the model was downloaded, and played; a backup made while
-running brought back a deleted document; Windows' own fonts covered ten alphabets. The
-stand-in model (llama3.2:3b) refused the question about the video three times with the
-transcript in front of it. The default model answered it on Linux and cited 1:03.
-
-The whole list, 2026-12-24 (1086f16): 34 of 36 lines on a clean Windows. The two left
-are YouTube, which refuses GitHub's machines, and speech on a real NVIDIA card, which
-they do not have. Both need a person's PC.
-There is no signature yet, so Windows warns on the first open. To update, run the
-newer installer.
 
 **The rule for platforms** (Osas, 2026-12-24): "if we cant support on every platform
 then we should support only what can give us complete feature parity". `LIST` in
@@ -942,8 +920,7 @@ ones on Ollama (`llm_service._TAKES_NO_EFFORT`).
 - **Going back.** The installer keeps a copy of itself and of the one before. When a new
   version never becomes healthy, the one before is installed again and puts back the
   database from just before the update. Tested by breaking an installed version.
-- **Starting with the computer** is a tick in the Windows installer and
-  `syntext service on` on Linux.
+- **Starting with the computer** is `syntext service on`.
 
 ### Linux
 
@@ -977,8 +954,7 @@ without it, close to the hardware. Four things were missing next to the Docker s
   setting and before our address and port, since the last value wins.
 - **Valkey**, Redis under its free licence, comes with it: the home page demo has its
   queue there, and it also keeps answers to repeated questions and announces work at
-  once. There is no Windows version, so Windows has none of the three: the demo is off,
-  a repeated question is answered again, and the worker looks once a second.
+  once.
 - **Ollama and the Cloudflare tunnel** as services of the computer:
   `sudo bash scripts/server-setup.sh --without-docker`. The name `app` is added to
   /etc/hosts, so a tunnel that points to `http://app:3000` for Docker needs no change.
@@ -990,8 +966,8 @@ Osas, 2026-12-27: the server runs on Linux only, people use it in a browser on a
 device, and installing it must be plug and play. So the home page and README say
 one thing: `curl -fsSL https://syntextai.com/install.sh | sudo bash`
 (`frontend/public/install.sh`, Ubuntu 22.04 or later, Intel or AMD, 8 GB). The Mac
-and Windows launcher stays as a way to try Syntext. The Docker-free Windows version
-is built and tested but not offered, and the Mac one is not planned.
+and Windows launcher stays as a way to try Syntext. There is no
+other server version.
 
 - **No domain needed.** Let's Encrypt has given certificates for plain IP addresses
   since January 2026, for 6 days each. Caddy asks for the `shortlived` profile and

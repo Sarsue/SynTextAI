@@ -36,7 +36,6 @@ import ctypes
 import hashlib
 import logging
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -78,17 +77,10 @@ def _cuda_available() -> bool:
 
 
 # NVIDIA's libraries, from its own packages on PyPI. cuDNN is the exact version of the
-# cudnn64_9.dll inside ctranslate2 for Windows (speech/requirements.txt): it refuses
+# one ctranslate2 is built with (speech/requirements.txt): it refuses
 # the rest of itself in any other version. Change the two together.
 LIBRARIES_DIR = os.getenv("SPEECH_LIBRARIES_DIR", "")
 LIBRARIES = [
-    ("https://files.pythonhosted.org/packages/20/e2/fc9a0e985249d873150276d5afb02e39a66817fedbf1a385724393e505ed/"
-     "nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl",
-     "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661"),
-    ("https://files.pythonhosted.org/packages/3d/90/0bd6e586701b3a890fd38aa71c387dab4883d619d6e5ad912ccbd05bfd67/"
-     "nvidia_cudnn_cu12-9.10.2.21-py3-none-win_amd64.whl",
-     "c6288de7d63e6cf62988f0923f96dc339cea362decb1bf5b3141883392a7d65e"),
-] if os.name == "nt" else [
     ("https://files.pythonhosted.org/packages/cb/c0/0a517bfe63ccd3b92eb254d264e28fca3c7cab75d07daea315250fb1bf73/"
      "nvidia_cublas_cu12-12.9.2.10-py3-none-manylinux_2_27_x86_64.whl",
      "e4f53a8ca8c5d6e8c492d0d0a3d565ecb59a751b19cfdaa4f6da0ab2104c1702"),
@@ -120,7 +112,7 @@ def _fetch_libraries() -> Path:
             raise RuntimeError(f"{url.rsplit('/', 1)[1]} is not the file expected")
         with zipfile.ZipFile(package) as parts:
             for part in parts.infolist():
-                if part.filename.endswith(".dll") or ".so." in part.filename:
+                if ".so." in part.filename:
                     with parts.open(part) as source, open(fresh / Path(part.filename).name, "wb") as out:
                         shutil.copyfileobj(source, out, 1024 * 1024)
         package.unlink()
@@ -130,10 +122,7 @@ def _fetch_libraries() -> Path:
 
 def _use_libraries(folder: Path) -> None:
     """Let ctranslate2 find them when it first uses the card."""
-    if os.name == "nt":                     # Windows looks along PATH
-        os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
-        return
-    # Linux uses one already loaded under the name asked for. Some need others first.
+    # It uses one already loaded under the name asked for. Some need others first.
     left = sorted(folder.glob("*.so.*"))
     while left:
         waiting = []
@@ -150,7 +139,7 @@ def _use_libraries(folder: Path) -> None:
 
 def _try_card() -> None:
     """In a program of its own (python -m speech.app try): one second, on the card."""
-    if LIBRARIES_DIR and os.name != "nt":   # PATH is passed on; what is loaded is not
+    if LIBRARIES_DIR:       # what the program above loaded is not passed on
         _use_libraries(_fetch_libraries())
     import numpy
     from faster_whisper import WhisperModel
@@ -256,8 +245,6 @@ def _wait_to_cool() -> None:
 
 
 def _resolve(object_path: str) -> Path:
-    if os.name == "nt":     # as api/core/storage_backends.py stored it
-        object_path = re.sub(r'[<>:"|?*\\\x00-\x1f]', "_", object_path)
     target = (STORAGE_DIR / object_path).resolve()
     if STORAGE_DIR not in target.parents:
         raise HTTPException(status_code=400, detail="path is outside storage")

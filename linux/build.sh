@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puts everything Syntext needs into one folder, out/Syntext, and makes the installer
-# out/Syntext-linux.run from it. The Linux twin of windows/build.ps1; keep them alike:
+# out/Syntext-linux.run from it:
 #
 #   python/     Python and our packages     postgres/   PostgreSQL with pgvector
 #   models/     the document reader's       tesseract/  text in scans of some scripts

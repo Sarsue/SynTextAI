@@ -1,5 +1,5 @@
 # The speech service (speech/app.py). Used by speech/Dockerfile and by the app
-# without Docker (windows/build.ps1).
+# without Docker (linux/build.sh).
 faster-whisper==1.1.1
 # Fixed, because it asks for any version: with av 19 no recording could be opened
 # ("unexpected keyword argument 'metadata_errors'", 2026-12-24).

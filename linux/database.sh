@@ -7,7 +7,7 @@
 # files where it was built.
 set -eu
 OUT=$1
-POSTGRES=17.11      # the same as windows/build.ps1
+POSTGRES=17.11
 PGVECTOR=v0.8.7
 VALKEY=8.1.13      # Redis under its free licence; Redis' own stopped being free after 7.2
 WORK=$(mktemp -d)

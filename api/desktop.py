@@ -25,9 +25,7 @@ plain programs: the database, the schema step, the worker, the app and speech.
   2026-12-23), so the installer builds pgvector itself, for any processor.
 - On Linux, Valkey (Redis under its free licence) comes with it, for what the
   redis container does: the homepage demo's queue, answers kept for a repeated
-  question, and work announced at once. It has no Windows version, and there the
-  worker asks the database every second and tells the app over HTTP
-  (api/core/events.py has always been able to).
+  question, and work announced at once.
 - database.conf in the data folder is the owner's: PostgreSQL's own settings,
   such as how much memory it may use, kept over restarts and updates.
 - Speech (speech/app.py) is one more program. Its model, 1.6 GB, is downloaded
@@ -38,8 +36,10 @@ plain programs: the database, the schema step, the worker, the app and speech.
   before is kept (installers()), and run again with its database put back.
 - A backup is the file `./syntext backup` writes: the same parts, the same names.
 
-Everything lives in one folder: %LOCALAPPDATA%\\Syntext on Windows, or
-SYNTEXT_DATA. A .env there overrides any setting, as it does with Docker.
+It is for Linux. A Windows version was built and tested, never offered, and removed
+on 2026-12-27: the server runs on Linux and people use it in a browser.
+
+Everything lives in one folder: ~/.syntext, or SYNTEXT_DATA. A .env there overrides any setting, as it does with Docker.
 """
 from __future__ import annotations
 
@@ -63,7 +63,6 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 CODE = Path(__file__).resolve().parent.parent       # the folder that holds api/
-WINDOWS = os.name == "nt"
 LOG_LIMIT = 10 * 1024 * 1024
 BACKUPS_KEPT = 3
 UPDATE_MINUTES = 10     # for a new version to answer, before the one before is put back
@@ -85,7 +84,7 @@ FIRST_ENV = """\
 # Settings for this Syntext. Save this file, then close Syntext and open it again.
 # Every setting is listed under Configuration on the /docs page. For example:
 #
-# WATCH_FOLDER=C:\\Users\\you\\OneDrive
+# WATCH_FOLDER=/home/you/Documents
 # DAILY_BACKUPS=7
 """
 FIRST_DATABASE_CONF = """\
@@ -102,26 +101,17 @@ FIRST_DATABASE_CONF = """\
 def data_folder() -> Path:
     if os.getenv("SYNTEXT_DATA"):
         return Path(os.environ["SYNTEXT_DATA"]).resolve()
-    if WINDOWS:
-        return Path(os.environ["LOCALAPPDATA"]) / "Syntext" / "data"
     return Path.home() / ".syntext"
 
 
 def version() -> str:
-    """The commit this was built from (windows/build.ps1); empty in a checkout."""
+    """The commit this was built from (linux/build.sh); empty in a checkout."""
     label = CODE / "version"
     return label.read_text("utf-8").strip() if label.exists() else ""
 
 
 def say(text: str) -> None:
     print(text, flush=True)
-
-
-def _hidden() -> Dict[str, Any]:
-    """No black window per program, and none of them hears this one's Ctrl+C."""
-    if WINDOWS:
-        return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
-    return {"start_new_session": True}
 
 
 def free_port(wanted: int) -> int:
@@ -131,28 +121,13 @@ def free_port(wanted: int) -> int:
             answer.settimeout(0.3)
             if answer.connect_ex(("127.0.0.1", port)) == 0:
                 continue
-            if not WINDOWS:     # a port closed a moment ago is free, which Windows assumes
-                bind.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            bind.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)      # a port closed a moment ago is free
             try:
                 bind.bind(("127.0.0.1", port))
                 return port
             except OSError:
                 continue
     raise RuntimeError(f"No free port between {wanted} and {wanted + 200}.")
-
-
-def plain(path: Path) -> str:
-    """A path PostgreSQL can read. On Windows its programs take names in the
-    computer's old alphabet, so C:\\Users\\José can fail; Windows keeps a short
-    form in plain letters (C:\\Users\\JOS~1) for programs like these."""
-    if not WINDOWS or str(path).isascii():
-        return str(path)
-    import ctypes
-
-    short = ctypes.create_unicode_buffer(1024)
-    if ctypes.windll.kernel32.GetShortPathNameW(str(path), short, 1024) and short.value.isascii():
-        return short.value
-    return str(path)
 
 
 class Settings:
@@ -166,8 +141,7 @@ class Settings:
         self.values.update(values)
         fresh = self.path.with_suffix(".new")
         fresh.write_text(json.dumps(self.values, indent=2), "utf-8")
-        if not WINDOWS:
-            fresh.chmod(0o600)
+        fresh.chmod(0o600)
         os.replace(fresh, self.path)
 
 
@@ -182,8 +156,8 @@ class Database:
         # To a file, never a pipe: the server keeps whatever pg_ctl was given,
         # and waiting for that pipe to close would wait for ever.
         with open(self.log, "ab") as log:
-            done = subprocess.run([plain(self.bin / (program + (".exe" if WINDOWS else ""))), *args], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                  env={**os.environ, **env}, timeout=180, **_hidden())
+            done = subprocess.run([str(self.bin / program), *args], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                  env={**os.environ, **env}, timeout=180, start_new_session=True)
         if check and done.returncode:
             raise RuntimeError(f"The database reported a problem ({program}). The reason is in {self.log}.")
         return done.returncode
@@ -199,8 +173,8 @@ class Database:
         secret.write_text(password, "utf-8")
         fresh.mkdir()           # the short form exists once the folder does
         try:
-            self.run("initdb", "-D", plain(fresh), "-U", "syntext", "-E", "UTF8", "--auth=scram-sha-256",
-                     f"--pwfile={plain(secret)}", *LOCALE)
+            self.run("initdb", "-D", str(fresh), "-U", "syntext", "-E", "UTF8", "--auth=scram-sha-256",
+                     f"--pwfile={secret}", LOCALE)
         finally:
             secret.unlink()
         with open(fresh / "postgresql.conf", "a", encoding="utf-8") as conf:
@@ -216,7 +190,7 @@ class Database:
             "shared_buffers = 128MB\nmax_connections = 60\ninclude_if_exists = '../database.conf'\n"
             f"listen_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n", "utf-8")
         try:
-            self.run("pg_ctl", "-D", plain(self.folder), "-w", "-t", "120", "start")
+            self.run("pg_ctl", "-D", str(self.folder), "-w", "-t", "120", "start")
         except RuntimeError as error:
             theirs = self.folder.with_name("database.conf")
             if theirs.exists() and re.search(r"^\s*[^#\s]", theirs.read_text("utf-8", "replace"), re.MULTILINE):
@@ -266,11 +240,11 @@ class Database:
     def put_back(self, port: int, dump: Path, work: Path) -> None:
         """The database as it is in dump. One transaction: if it fails, nothing changed."""
         (work / "empty.sql").write_text("DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n", "utf-8")
-        self.run("pg_restore", "--no-owner", "--no-privileges", "-f", f"{plain(work)}/database.sql",
-                 f"{plain(dump.parent)}/{dump.name}")
+        self.run("pg_restore", "--no-owner", "--no-privileges", "-f", f"{work}/database.sql",
+                 f"{dump.parent}/{dump.name}")
         try:
-            self.client("psql", port, "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", f"{plain(work)}/empty.sql",
-                        "-f", f"{plain(work)}/database.sql", "syntextai")
+            self.client("psql", port, "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", f"{work}/empty.sql",
+                        "-f", f"{work}/database.sql", "syntextai")
         finally:
             for name in ("empty.sql", "database.sql"):
                 (work / name).unlink(missing_ok=True)
@@ -279,7 +253,7 @@ class Database:
         """Everything but the files people added, which updates never change."""
         folder.mkdir(exist_ok=True)
         fresh = folder / "unfinished"
-        self.client("pg_dump", port, "-Fc", "-f", f"{plain(folder)}/{fresh.name}", "syntextai")
+        self.client("pg_dump", port, "-Fc", "-f", f"{folder}/{fresh.name}", "syntextai")
         done = folder / f"{time.strftime('%Y-%m-%d-%H%M%S')}-before-{name}.dump"
         os.replace(fresh, done)
         for old in sorted(folder.glob("*.dump"))[:-BACKUPS_KEPT]:
@@ -288,7 +262,7 @@ class Database:
 
     def stop(self) -> None:
         if (self.folder / "postmaster.pid").exists():
-            self.run("pg_ctl", "-D", plain(self.folder), "-m", "fast", "-w", "-t", "30", "stop", check=False)
+            self.run("pg_ctl", "-D", str(self.folder), "-m", "fast", "-w", "-t", "30", "stop", check=False)
 
 
 def memory_store(folder: Path, settings: Settings) -> Optional[Dict[str, str]]:
@@ -308,7 +282,7 @@ def memory_store(folder: Path, settings: Settings) -> Optional[Dict[str, str]]:
 
 # Upper and lower case outside English need a real locale: with "C", a search
 # for "École" would not find "école".
-LOCALE = ["--locale=en-US"] if WINDOWS else ["--locale=C.UTF-8"]
+LOCALE = "--locale=C.UTF-8"
 
 
 def _remove(folder: Path) -> None:
@@ -320,8 +294,7 @@ def chosen(folder: Path) -> Dict[str, str]:
     """What this person set in .env."""
     from dotenv import dotenv_values
 
-    # Notepad may put a mark at the start of the file. interpolate: a folder can
-    # hold a $, and Windows ones hold \\ which is only special inside quotes.
+    # An editor may put a mark at the start of the file. interpolate: a folder can hold a $.
     return {k: v or "" for k, v in dotenv_values(folder / ".env", encoding="utf-8-sig", interpolate=False).items()}
 
 
@@ -333,7 +306,7 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings,
     models = CODE / "models"
     if models.is_dir():         # the installer puts them there; a checkout uses its own
         env.update(DOCLING_ARTIFACTS_PATH=str(models / "docling"), HF_HOME=str(models / "hf"), HF_HUB_OFFLINE="1")
-    fonts = CODE / "fonts"      # Windows has its own; a Linux may have none
+    fonts = CODE / "fonts"      # a Linux may have none
     if fonts.is_dir():
         env["SYNTEXT_FONTS"] = str(fonts)
     tesseract = CODE / "tesseract"
@@ -346,7 +319,6 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings,
         SYNTEXT_ADDONS_DIR=str(folder / "addons"), WATCH_DIR=env.get("WATCH_FOLDER") or str(folder / "watched"),
         WORKER_HEARTBEAT_PATH=str(folder / "worker-heartbeat"),
         API_BASE_URL=f"http://127.0.0.1:{port}",
-        # Windows still reads files as cp1252 unless told otherwise.
         PYTHONUTF8="1", PYTHONUNBUFFERED="1", PYTHONPATH=str(CODE),
     )
     # A model on this computer shares its time between the batches it is given, so four at once all
@@ -364,10 +336,10 @@ def speech_environment(folder: Path, env: Dict[str, str]) -> Dict[str, str]:
     """Speech keeps its model with the data, so an update does not download it again."""
     kept = folder / "speech"
     kept.mkdir(exist_ok=True)
-    env = {**env, "HF_HOME": plain(kept), "HF_HUB_DISABLE_SYMLINKS": "1", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"}
+    env = {**env, "HF_HOME": str(kept), "HF_HUB_DISABLE_SYMLINKS": "1", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"}
     env.pop("HF_HUB_OFFLINE", None)
     if sys.platform != "darwin":        # an NVIDIA card is used once its libraries are here
-        env["SPEECH_LIBRARIES_DIR"] = plain(kept) + os.sep + "nvidia"
+        env["SPEECH_LIBRARIES_DIR"] = str(kept) + os.sep + "nvidia"
     return env
 
 
@@ -404,9 +376,9 @@ class Part:
         run = [self.program, *self.args] if self.program else [sys.executable, "-m", "api.desktop", "part", *self.args]
         with open(self.log, "ab") as log:
             self.process = subprocess.Popen(run, cwd=CODE, preexec_fn=_end_with_this() if self.program else None,
-                                            env={**self.env, "SYNTEXT_STARTED_BY": str(os.getpid())},
-                                            stdin=subprocess.DEVNULL if WINDOWS else subprocess.PIPE,
-                                            stdout=log, stderr=log, **_hidden())
+                                            env=self.env,
+                                            stdin=subprocess.PIPE,
+                                            stdout=log, stderr=log, start_new_session=True)
         self.started.append(time.monotonic())
 
     def check(self) -> None:
@@ -418,7 +390,7 @@ class Part:
 
     def stop(self) -> None:
         if self.process and self.process.poll() is None:
-            if WINDOWS or self.program:
+            if self.program:
                 self.process.terminate()
             else:
                 self.process.stdin.close()
@@ -438,25 +410,12 @@ def _end_with_this() -> Any:
 
 
 def run_part(module: str, args: List[str]) -> None:
-    """Inside a part: be that module, and end when the program that started it does.
-
-    On a Mac or Linux that is a pipe from it closing. Not on Windows, where a
-    read waiting on that pipe also holds up every library that looks at it while
-    loading: numpy never finished, and neither did Syntext (2026-12-23)."""
+    """Inside a part: be that module, and end when the program that started it does,
+    which closes the pipe from it."""
     import runpy
 
     def watch() -> None:
-        if WINDOWS:
-            import ctypes
-
-            kernel = ctypes.WinDLL("kernel32")
-            kernel.OpenProcess.restype = ctypes.c_void_p
-            kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
-            above = kernel.OpenProcess(0x00100000, False, int(os.environ["SYNTEXT_STARTED_BY"]))    # SYNCHRONIZE
-            if above:
-                kernel.WaitForSingleObject(above, 0xFFFFFFFF)       # for as long as it runs
-        else:
-            sys.stdin.buffer.read()
+        sys.stdin.buffer.read()
         # The database takes back what was not finished, and a job another run
         # can pick up is handed back when its lease ends, as after a power cut.
         os._exit(0)
@@ -487,7 +446,7 @@ def running_at(folder: Path) -> Optional[str]:
 def link(env: Dict[str, str]) -> str:
     """The setup page the first time, the app after that."""
     done = subprocess.run([sys.executable, "-m", "api.core.install"], cwd=CODE, env=env, stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, encoding="utf-8", timeout=120, **_hidden())
+                          capture_output=True, text=True, encoding="utf-8", timeout=120, start_new_session=True)
     return next((l.strip() for l in done.stdout.splitlines() if l.startswith("http")), env["APP_URL"])
 
 
@@ -513,7 +472,7 @@ def back_up(folder: Path, database: Database, port: int, keep: int = 0) -> Path:
     work.mkdir(parents=True)
     try:
         database.client("pg_dump", port, "-Fc", "--no-owner", "--no-privileges", "-f",
-                        f"{plain(work)}/database.dump", "syntextai")
+                        f"{work}/database.dump", "syntextai")
         with tarfile.open(work / "files.tar", "w") as files:
             for path in sorted((folder / "files").rglob("*")):
                 if path.is_dir():
@@ -541,8 +500,7 @@ def back_up(folder: Path, database: Database, port: int, keep: int = 0) -> Path:
         os.replace(work / "all.tar.gz", done)
     finally:
         _remove(work)
-    if not WINDOWS:             # it holds the settings, keys included
-        done.chmod(0o600)
+    done.chmod(0o600)           # it holds the settings, keys included
     if keep > 0:
         for old in sorted(kept.glob("syntext-backup-*.tar.gz"))[:-keep]:
             old.unlink()
@@ -591,8 +549,6 @@ def unpack(files: Path, into: Path) -> None:
             if not member.isfile() or not name.startswith("files/"):
                 continue
             name = name.removeprefix("files/")
-            if WINDOWS:         # as api/core/storage_backends.py will look for it
-                name = re.sub(r'[<>:"|?*\\\x00-\x1f]', "_", name)
             target = (into / name).resolve()
             if into.resolve() not in target.parents:
                 raise RuntimeError("This is not a Syntext backup.")
@@ -681,7 +637,7 @@ def restore(archive: Optional[Path], sure: bool = False) -> int:
 
 def installers() -> Path:
     """Where the installer leaves a copy of itself: now/ for this version, before/ for the last."""
-    return (Path(os.environ["LOCALAPPDATA"]) / "Syntext" if WINDOWS else Path.home() / ".syntext-app") / "installer"
+    return Path.home() / ".syntext-app" / "installer"
 
 
 def make_way() -> None:
@@ -701,17 +657,16 @@ def go_back(folder: Path, dump: Path) -> bool:
         return False
     (folder / "go-back").write_text(f"{dump}\n{version()}", "utf-8")
     say("The new version did not start. Going back to the version you had, with its data.")
-    # On Linux through sh: a downloaded file is not marked as a program.
-    run = [str(found[0]), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/OPEN=1"] if WINDOWS else ["sh", str(found[0]), "--open"]
+    run = ["sh", str(found[0]), "--open"]      # through sh: a downloaded file is not marked as a program
     with open(folder / "logs" / "go-back.log", "ab") as log:
         # A service takes everything it started with it when it ends; this has to outlive it.
         apart = ["systemd-run", "--user", "--collect", "--quiet", f"--setenv=SYNTEXT_DATA={folder}",
-                 f"--setenv=SYNTEXT_NO_BROWSER={os.getenv('SYNTEXT_NO_BROWSER', '')}"] if os.getenv("INVOCATION_ID") and not WINDOWS else []
-        subprocess.Popen([*apart, *run], cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **_hidden())
+                 f"--setenv=SYNTEXT_NO_BROWSER={os.getenv('SYNTEXT_NO_BROWSER', '')}"] if os.getenv("INVOCATION_ID") else []
+        subprocess.Popen([*apart, *run], cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     return True
 
 
-# --- Linux: a service, and removing it. Windows' installer does both itself. --------------------------------------------
+# --- A service, and removing it ----------------------------------------------------------------------------------------
 
 UNIT = Path.home() / ".config" / "systemd" / "user" / "syntext.service"
 
@@ -810,9 +765,8 @@ def start() -> int:
     failed: Optional[Path] = None
     updating: Optional[Path] = None         # the database from before, until the new version has started
     asked = threading.Event()
-    for name in ("SIGINT", "SIGTERM", "SIGBREAK"):      # SIGBREAK: the window was closed, on Windows
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), lambda *_: asked.set())
+    for each in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(each, lambda *_: asked.set())
     try:
         database_port = database.start()
         database.ready(database_port)
@@ -838,7 +792,7 @@ def start() -> int:
         env = environment(folder, port, database_port, settings, speech_port, memory["url"] if memory else "")
         with open(logs / "database.log", "ab") as log:
             if subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=CODE / "api", env=env,
-                              stdin=subprocess.DEVNULL, stdout=log, stderr=log, **_hidden()).returncode:
+                              stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True).returncode:
                 raise RuntimeError(f"The database could not be prepared. The reason is in {logs / 'database.log'}.")
 
         # 127.0.0.1 answers this computer only. For a team, SYNTEXT_HOST=0.0.0.0 in .env.

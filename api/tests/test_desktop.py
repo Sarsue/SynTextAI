@@ -163,10 +163,10 @@ def test_a_watched_folder_and_speech_are_passed_on(tmp_path, monkeypatch):
     settings = desktop.Settings(tmp_path)
     settings.keep(database_password="secret")
     assert desktop.environment(tmp_path, 1, 2, settings)["WATCH_DIR"] == str(tmp_path / "watched")
-    # As Notepad can save it: a mark first, and a Windows path as it is written.
-    (tmp_path / ".env").write_text("WATCH_FOLDER=C:\\new\\OneDrive - A $mall Company\n", "utf-8-sig")
+    # As some editors save it, with a mark first; and a $ in the name stays as it is.
+    (tmp_path / ".env").write_text("WATCH_FOLDER=/home/me/OneDrive - A $mall Company\n", "utf-8-sig")
     env = desktop.environment(tmp_path, 1, 2, settings, speech_port=7)
-    assert env["WATCH_DIR"] == "C:\\new\\OneDrive - A $mall Company"
+    assert env["WATCH_DIR"] == "/home/me/OneDrive - A $mall Company"
     assert env["SPEECH_URL"] == "http://127.0.0.1:7"
     # The app's models come with it; speech has to be able to fetch its own.
     speech = desktop.speech_environment(tmp_path, {**env, "HF_HUB_OFFLINE": "1"})
@@ -181,13 +181,12 @@ def _files_tar(path, names):
             tar.addfile(info, io.BytesIO(b"hi"))
 
 
-def test_a_backup_from_docker_is_unpacked_under_names_windows_can_store(tmp_path, monkeypatch):
+def test_a_backup_from_docker_is_unpacked_without_what_is_not_a_document(tmp_path):
     _files_tar(tmp_path / "files.tar", ["./files/workspaces/7/12-What is RAG?.md", "./worker_heartbeat"])
-    monkeypatch.setattr(desktop, "WINDOWS", True)
     (tmp_path / "out").mkdir()
     desktop.unpack(tmp_path / "files.tar", tmp_path / "out")
     assert [p.relative_to(tmp_path / "out").as_posix() for p in (tmp_path / "out").rglob("*") if p.is_file()] == [
-        "workspaces/7/12-What is RAG_.md"]
+        "workspaces/7/12-What is RAG?.md"]
 
 
 def test_a_backup_cannot_write_outside_its_folder(tmp_path):

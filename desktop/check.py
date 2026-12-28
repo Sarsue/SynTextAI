@@ -7,7 +7,7 @@ we should support only what can give us complete feature parity"). A platform is
 offered when every line of it is proven there. Something new in Syntext gets a line
 here first; test_desktop.py fails while a line has no test below.
 
-Run by .github/workflows/windows.yml and linux.yml on machines that have never seen
+Run by .github/workflows/linux.yml on machines that have never seen
 Syntext. The AI models are local ones (Ollama), so no key is needed. They are stand-ins
 small enough for those machines: this proves the platform, not how good answers are
 (api/evals does that), so what is checked is that each thing works and what it makes.
@@ -24,7 +24,6 @@ import sys
 import tempfile
 import threading
 import time
-import zipfile
 from pathlib import Path
 
 LIST = {
@@ -74,7 +73,6 @@ LIST = {
     "nvidia ready": "NVIDIA's libraries arrive and load, and a card that fails is not used",
     "nvidia": "Speech on a real NVIDIA card",
 }
-WINDOWS = os.name == "nt"
 HERE = Path(__file__).resolve().parent
 SPEECH_PORT = 54429
 
@@ -83,9 +81,9 @@ if __name__ == "__main__":
 
     home, pdf, video = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), Path(sys.argv[3])
     installer = Path(sys.argv[4]).resolve() if sys.argv[4:] else None
-    root = Path(os.getenv("LOCALAPPDATA") or tempfile.mkdtemp()) / "José Côté"      # a space and accents, as people have
+    root = Path(tempfile.mkdtemp()) / "José Côté"      # a space and accents, as people have
     data, watched = root / "Syntext data", root / "Mes documents"
-    program = [str(home / "python" / ("python.exe" if WINDOWS else "bin/python")), "-m", "api.desktop"]
+    program = [str(home / "python" / "bin" / "python"), "-m", "api.desktop"]
     env = {**os.environ, "SYNTEXT_DATA": str(data), "SYNTEXT_NO_BROWSER": "1", "PYTHONUTF8": "1"}
     clock, report, proven, wrong = time.monotonic(), [], {}, []
 
@@ -157,14 +155,9 @@ def command(*words, **options):
 
 def left():
     """Programs of ours still running."""
-    if WINDOWS:
-        listed = subprocess.run(["powershell", "-NoProfile", "-Command",
-                                 "Get-CimInstance Win32_Process | ForEach-Object { $_.Name + ' ' + $_.CommandLine }"],
-                                capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
-    else:
-        listed = subprocess.run(["ps", "-eo", "stat,args"], capture_output=True, text=True).stdout
+    listed = subprocess.run(["ps", "-eo", "stat,args"], capture_output=True, text=True).stdout
     return [l[:120] for l in listed.splitlines()
-            if ("api.desktop part" in l or any(str(home / ours) in l for ours in ("postgres", "valkey"))) and not l.startswith(("Z", "powershell"))]
+            if ("api.desktop part" in l or any(str(home / ours) in l for ours in ("postgres", "valkey"))) and not l.startswith("Z")]
 
 
 def all_gone(seconds=10):
@@ -287,9 +280,9 @@ folder = app._fetch_libraries()
 app._use_libraries(folder)
 import ctranslate2
 failed = []
-for part in sorted(p for p in folder.iterdir() if '.dll' in p.name or '.so' in p.name):
+for part in sorted(p for p in folder.iterdir() if '.so' in p.name):
     try:
-        ctypes.WinDLL(str(part), winmode=0) if os.name == 'nt' else ctypes.CDLL(str(part))
+        ctypes.CDLL(str(part))
     except OSError as error:
         failed.append(str(error))
 app._device = 'cpu'
@@ -389,7 +382,7 @@ def main():
     call("PUT", "/api/v1/watch", json={"workspace_id": space})
     (watched / "Été.txt").write_text("The gate opens at dawn, says Philippa.", "utf-8")
     made = documents()
-    clip = "How do pilots use GPS?.mp4"         # a name no Windows file can have, as a link's often is
+    clip = "How do pilots use GPS?.mp4"         # with a ?, as a link's name often has
     add(clip, video.read_bytes())
     add_all({name: content for name, (content, _) in made.items()})
     add("Guide d’été.pdf", pdf.read_bytes())
@@ -572,9 +565,6 @@ def main():
         prove("guide", "English and French")
 
     def visits():
-        if WINDOWS:
-            note("no Valkey for Windows, so visitors cannot try it on the home page")
-            return
         call("PUT", "/api/v1/demo/settings", json={"on": True})
         visitor = requests.Session()
         assert visitor.get(f"{address}/api/v1/demo", timeout=30).json()["on"]
@@ -683,11 +673,7 @@ def main():
         whole, label = app.read_text("utf-8"), (home / "version").read_text("utf-8")
         (home / "version").write_text("b" * 40, "utf-8")       # as a real update has: its own name
         app.write_text("raise SystemExit('a release that does not start')\n", "utf-8")
-        if WINDOWS:
-            out = open(root / "window.txt", "ab")
-            subprocess.Popen(program, cwd=home, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out).wait(600)
-        else:
-            command("service", "on")        # the harder way: systemd would start it again, and ends what it started
+        command("service", "on")        # the harder way: systemd would start it again, and ends what it started
         try:
             assert wait_running(minutes=10) == address
         except Exception:
@@ -707,9 +693,6 @@ def main():
 
     def updates_itself():
         """From a registry of our own that holds this installer, while the program says it is an older one."""
-        if WINDOWS:
-            note("on Windows a person runs the newer installer")
-            return
         import hashlib
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -769,20 +752,15 @@ def main():
         attempt("updates itself", updates_itself)
 
     def comes_back():
-        if WINDOWS:
-            found = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/Syntext.lnk"
-            assert found.exists()
-            prove("comes back", "at sign-in")
-        else:
-            (data / "running").unlink(missing_ok=True)
-            command("service", "on")
-            assert wait_running() == address
-            state = subprocess.run(["systemctl", "--user", "is-enabled", "syntext"], capture_output=True, text=True).stdout.strip()
-            assert state == "enabled", state
-            lingers = subprocess.run(["loginctl", "show-user", str(os.getuid()), "-p", "Linger"], capture_output=True, text=True).stdout
-            command("service", "off")
-            all_gone()
-            prove("comes back", f"a service, {lingers.strip()}")
+        (data / "running").unlink(missing_ok=True)
+        command("service", "on")
+        assert wait_running() == address
+        state = subprocess.run(["systemctl", "--user", "is-enabled", "syntext"], capture_output=True, text=True).stdout.strip()
+        assert state == "enabled", state
+        lingers = subprocess.run(["loginctl", "show-user", str(os.getuid()), "-p", "Linger"], capture_output=True, text=True).stdout
+        command("service", "off")
+        all_gone()
+        prove("comes back", f"a service, {lingers.strip()}")
 
     attempt("comes back", comes_back)
 
