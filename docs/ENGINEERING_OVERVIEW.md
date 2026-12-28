@@ -1083,10 +1083,10 @@ same tunnel: 106 s down, every table with the same row count. What the move need
   `http://localhost:3000`, which breaks file links and sign-in cookies.
 - `DO_EMBEDDINGS_URL=http://127.0.0.1:11434/v1`: the name `ollama` exists only in Docker.
 - Add-ons copied by hand: a Docker backup does not hold them.
-- **The dump made without `pgcrypto`** (`pg_dump --exclude-extension=pgcrypto`). The
-  old managed database had it, nothing uses it, and our PostgreSQL does not ship it,
-  so `syntext restore` of an ordinary Docker backup failed. Still to fix in
-  `Database.put_back`, for anyone else who moves.
+- **The dump made without `pgcrypto`** (`pg_dump --exclude-extension=pgcrypto`). Every
+  install from before 2026-12-24 has that unused extension, the version without Docker
+  does not, and `syntext restore` failed on it. Migration `20261227_drop_pgcrypto`
+  removes it, so for anyone else: update the Docker version, back up, then move.
 - Both tunnels on during the preparation, safely, because both led to port 3000.
 
 It answers 127.0.0.1 only; the Docker version also answered the home network. Docker
