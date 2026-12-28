@@ -991,6 +991,11 @@ other server version.
   thrown away. Measured with the real code and a stand-in model, 200 passages needing
   200 s: four at once gave up after 963 s, one at a time finished in 232 s. It is also
   why a PDF took a slow GitHub machine 25 minutes. The Docker version still sends four.
+- **A search model on the same computer is loaded as Syntext starts** (`keep_search_ready`
+  in `api/desktop.py`; 2026-12-28). After a full restart of the home server the first
+  search waited its 8 seconds (`EMBED_WAIT`) while Ollama read the model from a cold
+  disk, then went by exact words alone, saying so only in `app.log`. Asked again every
+  12 hours, because Ollama puts an idle model away (after 24 hours on that server).
 - **Order of a release:** the line downloads what the `publish` job puts in the
   registry, about an hour after a `master` push.
 

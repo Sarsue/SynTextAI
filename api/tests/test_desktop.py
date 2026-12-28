@@ -2,12 +2,15 @@
 database. The whole of it is proven on real machines by desktop/check.py.
 """
 import io
+import json
 import os
 import socket
 import subprocess
 import sys
 import tarfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
@@ -59,6 +62,37 @@ def test_a_model_on_this_computer_gets_one_batch_at_a_time(tmp_path, monkeypatch
     assert batches("DO_EMBEDDINGS_URL=http://localhost:11434/v1\n") == "1"
     assert batches("DO_EMBEDDINGS_URL=http://localhost:11434/v1\nEMBED_CONCURRENCY=3\n") == "3"
     assert batches("") is None          # a service elsewhere keeps the usual four
+
+
+def test_the_search_model_is_loaded_before_anyone_searches():
+    """Asked again until it answers: after a restart Ollama may start later than Syntext."""
+    asks, waits = [], []
+
+    class Model(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            asks.append((self.path, body["model"], self.headers["Authorization"]))
+            self.send_response(503 if len(asks) == 1 else 200)
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    class Asked:        # Syntext is closed after the third wait
+        def wait(self, seconds):
+            waits.append(seconds)
+            return len(waits) == 3
+
+    server = HTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        desktop.keep_search_ready({"DO_EMBEDDINGS_URL": f"http://127.0.0.1:{server.server_port}/v1/",
+                                   "MODEL_EMBEDDING_ID": "small", "EMBEDDING_API_KEY": "k"}, Asked())
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert asks == [("/v1/embeddings", "small", "Bearer k")] * 2
+    assert waits == [0, 15, 12 * 3600]
 
 
 def test_the_owners_database_settings_are_kept_and_the_address_is_ours(tmp_path, monkeypatch):

@@ -298,6 +298,10 @@ def chosen(folder: Path) -> Dict[str, str]:
     return {k: v or "" for k, v in dotenv_values(folder / ".env", encoding="utf-8-sig", interpolate=False).items()}
 
 
+def embeds_here(env: Dict[str, str]) -> bool:
+    return urlparse(env["DO_EMBEDDINGS_URL"]).hostname in ("localhost", "127.0.0.1", "::1")
+
+
 def environment(folder: Path, port: int, database_port: int, settings: Settings,
                 speech_port: Optional[int] = None, memory_url: str = "") -> Dict[str, str]:
     env = {**os.environ, **DEFAULTS}
@@ -323,7 +327,7 @@ def environment(folder: Path, port: int, database_port: int, settings: Settings,
     )
     # A model on this computer shares its time between the batches it is given, so four at once all
     # pass the three minute limit together and a long document starts over again and again.
-    if urlparse(env["DO_EMBEDDINGS_URL"]).hostname in ("localhost", "127.0.0.1", "::1"):
+    if embeds_here(env):
         env.setdefault("EMBED_CONCURRENCY", "1")
     env.setdefault("APP_URL", f"http://localhost:{port}")
     env.setdefault("CORS_ORIGINS", env["APP_URL"])
@@ -358,6 +362,25 @@ def tell_of_card(port: int, asked: threading.Event) -> None:
             if card["why"] != "no NVIDIA card":
                 say(f"Recordings use the processor. The graphics card could not be used: {card['why']}")
             return
+
+
+def keep_search_ready(env: Dict[str, str], asked: threading.Event) -> None:
+    """Have a search model on this computer loaded before anyone searches. From a cold disk that took
+    longer than the 8 seconds a search waits (EMBED_WAIT in api/query/retrieval.py), so the first one
+    went by exact words alone. Asked again twice a day, because Ollama puts away a model nobody uses."""
+    ask = urllib.request.Request(
+        env["DO_EMBEDDINGS_URL"].rstrip("/") + "/embeddings",
+        json.dumps({"model": env["MODEL_EMBEDDING_ID"], "input": "ready"}).encode(),
+        {"Content-Type": "application/json",
+         "Authorization": f"Bearer {env.get('EMBEDDING_API_KEY') or env.get('MODEL_ACCESS_KEY') or 'none'}"})
+    wait = 0.0
+    while not asked.wait(wait):
+        try:
+            with urllib.request.urlopen(ask, timeout=180) as reply:
+                reply.read()
+            wait = 12 * 3600
+        except (OSError, ValueError):       # it may still be starting, or have no model yet
+            wait = 15
 
 
 class Part:
@@ -790,6 +813,8 @@ def start() -> int:
         speech_port = free_port(54429) if hears else None
         memory = memory_store(folder, settings)
         env = environment(folder, port, database_port, settings, speech_port, memory["url"] if memory else "")
+        if embeds_here(env):        # beside the rest, so it is done by the time the app answers
+            threading.Thread(target=keep_search_ready, args=(env, asked), daemon=True).start()
         with open(logs / "database.log", "ab") as log:
             if subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=CODE / "api", env=env,
                               stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True).returncode:
