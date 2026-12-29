@@ -24,7 +24,7 @@ import secrets
 from datetime import timedelta
 from typing import Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -102,10 +102,11 @@ async def registration_status(store: RepositoryManager = Depends(get_store)):
 
     Unauthenticated and tenant-free: the sign-in page reads it so a fresh install
     whose .env has no owner yet explains what to add, instead of showing a
-    sign-in form nobody can use. Reveals nothing else.
+    sign-in form nobody can use. can_email is for "Forgot password?", which says who
+    to ask when this install sends no mail. Reveals nothing else.
     """
     settings = await store.org_repo.get_instance_settings()
-    return {"needs_setup": not settings["setup_complete"]}
+    return {"needs_setup": not settings["setup_complete"], "can_email": email_service.can_send()}
 
 
 def _validate_credentials(email: str, password: str) -> None:
@@ -338,17 +339,30 @@ async def change_password(
     return _user_payload(user_id, account["email"], account["username"], False)
 
 
+def _mail_reset(user_id: int, email: str, raw: str) -> None:
+    try:
+        email_service.send_password_reset(email, raw)
+    except email_service.EmailNotConfigured:
+        # Nothing to send with. An admin makes a link by hand (organizations.py).
+        logger.info("Reset requested for %s but SMTP is not configured", user_id)
+    except Exception:
+        logger.exception("Failed to send reset email")
+
+
 @auth_router.post("/password/reset-request")
 @limiter.limit(AUTH_RATE_LIMIT)
 async def reset_request(
     request: Request,
     body: ResetRequestBody,
+    after: BackgroundTasks,
     store: RepositoryManager = Depends(get_store),
 ):
     """Start a password reset. Always answers the same way.
 
     Whether the email exists, and whether mail is even configured, the response
-    is identical, so this cannot be used to discover who has an account.
+    is identical, so this cannot be used to discover who has an account. The mail
+    goes after the answer: a mail server takes a second or more, and only a real
+    account's request would have waited for it.
     """
     email = _normalize_email(body.email)
     user_id = await store.user_repo.get_user_id_from_email(email)
@@ -357,14 +371,7 @@ async def reset_request(
         await store.auth_repo.create_reset_token(
             user_id, sessions_mod.hash_token(raw), PASSWORD_RESET_TTL
         )
-        try:
-            email_service.send_password_reset(email, raw)
-        except email_service.EmailNotConfigured:
-            # No mail server: nothing to send, and the response must not reveal
-            # that. An operator without SMTP resets a password out of band.
-            logger.info("Reset requested for %s but SMTP is not configured", user_id)
-        except Exception:
-            logger.exception("Failed to send reset email")
+        after.add_task(_mail_reset, user_id, email, raw)
 
     return {
         "message": "If an account exists for that email, a reset link has been sent."

@@ -833,5 +833,13 @@
   "The video is ready": "O vídeo está pronto",
   "With the lines and voices as they are here": "Com as linhas e vozes como estão aqui",
   "Sign in with your new password. The old one no longer works.": "Entre com sua nova senha. A antiga não funciona mais.",
-  "This reset link is invalid or has expired.": "Este link de redefinição é inválido ou expirou."
+  "This reset link is invalid or has expired.": "Este link de redefinição é inválido ou expirou.",
+  "Forgot password?": "Esqueceu a senha?",
+  "Forgot your password?": "Esqueceu a senha?",
+  "We will send you a link to choose a new one.": "Enviaremos um link para você escolher uma nova.",
+  "Send the link": "Enviar o link",
+  "Back to sign in": "Voltar para entrar",
+  "Could not send the link. Try again in a minute.": "Não foi possível enviar o link. Tente de novo em um minuto.",
+  "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Se {email} tiver uma conta, o link está a caminho. Ele funciona uma vez, por uma hora. Veja também na pasta de spam.",
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Este Syntext não envia e-mails. Peça um link de redefinição a um proprietário ou administrador da sua empresa: ele cria o link em Equipe, e com ele você escolhe uma nova senha."
 }

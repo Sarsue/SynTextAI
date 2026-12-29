@@ -755,5 +755,13 @@
   "The video is ready": "동영상이 준비되었습니다",
   "With the lines and voices as they are here": "여기 있는 대사와 음성 그대로",
   "Sign in with your new password. The old one no longer works.": "새 비밀번호로 로그인하세요. 이전 비밀번호는 더 이상 사용할 수 없습니다.",
-  "This reset link is invalid or has expired.": "이 재설정 링크는 유효하지 않거나 만료되었습니다."
+  "This reset link is invalid or has expired.": "이 재설정 링크는 유효하지 않거나 만료되었습니다.",
+  "Forgot password?": "비밀번호를 잊으셨나요?",
+  "Forgot your password?": "비밀번호를 잊으셨나요?",
+  "We will send you a link to choose a new one.": "새 비밀번호를 정할 수 있는 링크를 보내 드립니다.",
+  "Send the link": "링크 보내기",
+  "Back to sign in": "로그인으로 돌아가기",
+  "Could not send the link. Try again in a minute.": "링크를 보내지 못했습니다. 잠시 후 다시 시도하세요.",
+  "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "{email} 계정이 있다면 링크를 보냈습니다. 한 시간 동안 한 번만 사용할 수 있습니다. 스팸함도 확인하세요.",
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "이 Syntext는 이메일을 보내지 않습니다. 회사의 소유자나 관리자에게 재설정 링크를 요청하세요. 팀 메뉴에서 만들 수 있으며, 그 링크로 새 비밀번호를 정할 수 있습니다."
 }

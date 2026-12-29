@@ -5,7 +5,7 @@ import './Home.css';
 import { useUserContext } from './UserContext';
 import { usePostHog } from './components/AnalyticsProvider';
 import { Button } from '@/components/ui/button';
-import { installNeedsSetup } from './api';
+import { installState } from './api';
 import HomeDemo from './components/HomeDemo';
 import { LANGUAGES, N_, setInterfaceLanguage, useT } from './i18n';
 
@@ -75,7 +75,7 @@ const Home: React.FC = () => {
     // A fresh install with no owner yet goes to the sign-in page, which says
     // what to add to .env.
     useEffect(() => {
-        installNeedsSetup().then((needed) => {
+        installState().then(({ needsSetup: needed }) => {
             if (needed) navigate('/login', { replace: true });
         });
     }, [navigate]);

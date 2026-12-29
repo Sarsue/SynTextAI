@@ -833,5 +833,13 @@
   "The video is ready": "De video is klaar",
   "With the lines and voices as they are here": "Met de regels en stemmen zoals ze hier staan",
   "Sign in with your new password. The old one no longer works.": "Log in met uw nieuwe wachtwoord. Het oude werkt niet meer.",
-  "This reset link is invalid or has expired.": "Deze herstellink is ongeldig of verlopen."
+  "This reset link is invalid or has expired.": "Deze herstellink is ongeldig of verlopen.",
+  "Forgot password?": "Wachtwoord vergeten?",
+  "Forgot your password?": "Wachtwoord vergeten?",
+  "We will send you a link to choose a new one.": "We sturen u een link om een nieuw wachtwoord te kiezen.",
+  "Send the link": "Link versturen",
+  "Back to sign in": "Terug naar inloggen",
+  "Could not send the link. Try again in a minute.": "De link kon niet worden verstuurd. Probeer het over een minuut opnieuw.",
+  "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Als {email} een account heeft, is er een link onderweg. Die werkt één keer, een uur lang. Kijk ook in uw spammap.",
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Deze Syntext verstuurt geen e-mail. Vraag een eigenaar of beheerder van uw bedrijf om een herstellink: die maakt de link onder Team, en daarmee kiest u een nieuw wachtwoord."
 }

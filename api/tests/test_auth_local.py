@@ -6,6 +6,7 @@ let the session cookie do its job. The two things that matter most for safety
 are pinned here: a failed login looks the same whoever you are (no way to learn
 which emails exist), and a session actually ends on logout.
 """
+import re
 import uuid
 
 import httpx
@@ -166,6 +167,31 @@ async def test_reset_request_answers_the_same_for_known_and_unknown(auth_client,
     )
     assert known.status_code == 200 and unknown.status_code == 200
     assert known.json() == unknown.json()
+
+
+async def test_a_forgotten_password_is_mailed_a_link_that_works(auth_client, invite, monkeypatch):
+    from api.services import email_service
+
+    sent = []
+    monkeypatch.setattr(email_service, "_send", lambda to, subject, html, text: sent.append((to, text)))
+    monkeypatch.setenv("SMTP_HOST", "mail.test")
+    monkeypatch.setenv("SMTP_FROM", "syntext@mail.test")
+    assert (await auth_client.get("/api/v1/auth/registration")).json()["can_email"] is True
+    email = _email()
+    await invite(email)
+    await auth_client.post("/api/v1/auth/register", json={"email": email, "password": GOOD_PASSWORD})
+    for asked in (email, _email()):
+        assert (await auth_client.post("/api/v1/auth/password/reset-request", json={"email": asked})).status_code == 200
+    assert [to for to, _ in sent] == [email]            # nobody else is written to
+    token = re.search(r"/#/reset-password/([\w-]+)", sent[0][1])[1]
+    assert (await auth_client.post("/api/v1/auth/password/reset", json={"token": token, "password": "another good one 7"})).status_code == 200
+    assert (await auth_client.post("/api/v1/auth/login", json={"email": email, "password": GOOD_PASSWORD})).status_code == 401
+    assert (await auth_client.post("/api/v1/auth/login", json={"email": email, "password": "another good one 7"})).status_code == 200
+
+
+async def test_an_install_without_email_says_so(auth_client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    assert (await auth_client.get("/api/v1/auth/registration")).json()["can_email"] is False
 
 
 async def test_a_valid_reset_sets_a_new_password_and_ends_every_session(auth_client, store, invite):

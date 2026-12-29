@@ -77,7 +77,7 @@ async def fresh_install(store):
 
 
 async def test_first_start_creates_the_owner_from_env_once(auth_client, store, fresh_install):
-    assert (await auth_client.get("/api/v1/auth/registration")).json() == {"needs_setup": True}
+    assert (await auth_client.get("/api/v1/auth/registration")).json()["needs_setup"] is True
 
     # Nobody can register into a company that does not exist yet.
     early = await auth_client.post(
@@ -96,7 +96,7 @@ async def test_first_start_creates_the_owner_from_env_once(auth_client, store, f
     settings = await store.org_repo.get_instance_settings()
     assert settings["setup_complete"]
     assert settings["home_organization_id"] == memberships[0]["organization_id"]
-    assert (await auth_client.get("/api/v1/auth/registration")).json() == {"needs_setup": False}
+    assert (await auth_client.get("/api/v1/auth/registration")).json()["needs_setup"] is False
 
     # They sign in with exactly what was in .env, and are told to replace it.
     signed_in = await auth_client.post(

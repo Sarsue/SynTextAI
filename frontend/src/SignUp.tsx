@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useUserContext } from './UserContext';
 import { useToast } from './contexts/ToastContext';
 import { Button } from '@/components/ui/button';
-import { installNeedsSetup } from './api';
+import { installState } from './api';
 import { useT } from './i18n';
 
 /**
@@ -27,7 +27,7 @@ const SignUp: React.FC = () => {
     // A fresh install has nobody to be invited by yet; the sign-in page says
     // how to set it up.
     useEffect(() => {
-        installNeedsSetup().then((needed) => {
+        installState().then(({ needsSetup: needed }) => {
             if (needed) navigate('/login', { replace: true });
         });
     }, [navigate]);

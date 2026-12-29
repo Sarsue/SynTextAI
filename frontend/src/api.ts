@@ -100,12 +100,13 @@ export async function logout(): Promise<void> {
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-    // Always resolves: the endpoint answers the same whether or not the email
-    // exists, so there is nothing for the caller to branch on.
-    await apiFetch('/api/v1/auth/password/reset-request', {
+    // The answer is the same whether or not the email exists. An error means the
+    // request itself did not get through, such as too many tries.
+    const res = await apiFetch('/api/v1/auth/password/reset-request', {
         method: 'POST',
         body: JSON.stringify({ email }),
     });
+    if (!res.ok) throw new Error(t('Could not send the link. Try again in a minute.'));
 }
 
 // Change your own password. Needs the current one. Every other session ends;
@@ -127,16 +128,16 @@ export async function resetPassword(token: string, password: string): Promise<vo
     if (!res.ok) throw new Error(await detail(res, t('Could not reset your password.')));
 }
 
-// Whether this install has no owner yet (OWNER_EMAIL and friends missing from
-// .env). The sign-in page explains what to add. False on any error, so a hiccup
-// never hides the sign-in form.
-export async function installNeedsSetup(): Promise<boolean> {
+// What the sign-in page needs to know about this install: whether it has no owner
+// yet (OWNER_EMAIL and friends missing from .env), and whether it can send email.
+// Both false on any error, so a hiccup never hides the sign-in form.
+export async function installState(): Promise<{ needsSetup: boolean; canEmail: boolean }> {
     try {
         const res = await apiFetch('/api/v1/auth/registration');
-        if (!res.ok) return false;
-        return Boolean((await res.json()).needs_setup);
+        const body = res.ok ? await res.json() : {};
+        return { needsSetup: Boolean(body.needs_setup), canEmail: Boolean(body.can_email) };
     } catch {
-        return false;
+        return { needsSetup: false, canEmail: false };
     }
 }
 

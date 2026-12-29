@@ -755,5 +755,13 @@
   "The video is ready": "Video đã sẵn sàng",
   "With the lines and voices as they are here": "Với các dòng và giọng nói như ở đây",
   "Sign in with your new password. The old one no longer works.": "Hãy đăng nhập bằng mật khẩu mới. Mật khẩu cũ không còn dùng được.",
-  "This reset link is invalid or has expired.": "Liên kết đặt lại này không hợp lệ hoặc đã hết hạn."
+  "This reset link is invalid or has expired.": "Liên kết đặt lại này không hợp lệ hoặc đã hết hạn.",
+  "Forgot password?": "Quên mật khẩu?",
+  "Forgot your password?": "Quên mật khẩu?",
+  "We will send you a link to choose a new one.": "Chúng tôi sẽ gửi cho bạn liên kết để chọn mật khẩu mới.",
+  "Send the link": "Gửi liên kết",
+  "Back to sign in": "Quay lại đăng nhập",
+  "Could not send the link. Try again in a minute.": "Không gửi được liên kết. Hãy thử lại sau một phút.",
+  "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Nếu {email} có tài khoản, liên kết đang được gửi đến. Liên kết dùng được một lần, trong một giờ. Hãy xem cả thư mục thư rác.",
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Syntext này không gửi email. Hãy nhờ chủ sở hữu hoặc quản trị viên của công ty tạo liên kết đặt lại trong mục Nhóm, rồi dùng liên kết đó để chọn mật khẩu mới."
 }

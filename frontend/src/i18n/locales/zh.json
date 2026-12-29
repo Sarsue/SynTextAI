@@ -755,5 +755,13 @@
   "The video is ready": "视频已完成",
   "With the lines and voices as they are here": "使用此处的台词和声音",
   "Sign in with your new password. The old one no longer works.": "请使用新密码登录。旧密码已失效。",
-  "This reset link is invalid or has expired.": "此重置链接无效或已过期。"
+  "This reset link is invalid or has expired.": "此重置链接无效或已过期。",
+  "Forgot password?": "忘记密码？",
+  "Forgot your password?": "忘记密码？",
+  "We will send you a link to choose a new one.": "我们会向您发送链接，用于设置新密码。",
+  "Send the link": "发送链接",
+  "Back to sign in": "返回登录",
+  "Could not send the link. Try again in a minute.": "无法发送链接。请稍后再试。",
+  "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "如果 {email} 有账户，链接已在发送途中。链接只能使用一次，一小时内有效。请同时查看垃圾邮件文件夹。",
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "此 Syntext 不发送电子邮件。请向贵公司的所有者或管理员索取重置链接：他们可在“团队”中创建，您可用它设置新密码。"
 }

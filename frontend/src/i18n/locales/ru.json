@@ -885,5 +885,13 @@
   "The video is ready": "Видео готово",
   "With the lines and voices as they are here": "Со строками и голосами, как здесь",
   "Sign in with your new password. The old one no longer works.": "Войдите с новым паролем. Старый больше не работает.",
-  "This reset link is invalid or has expired.": "Эта ссылка для сброса недействительна или устарела."
+  "This reset link is invalid or has expired.": "Эта ссылка для сброса недействительна или устарела.",
+  "Forgot password?": "Забыли пароль?",
+  "Forgot your password?": "Забыли пароль?",
+  "We will send you a link to choose a new one.": "Мы отправим вам ссылку, чтобы выбрать новый.",
+  "Send the link": "Отправить ссылку",
+  "Back to sign in": "Назад ко входу",
+  "Could not send the link. Try again in a minute.": "Не удалось отправить ссылку. Повторите через минуту.",
+  "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Если у {email} есть учётная запись, ссылка уже в пути. Она действует один раз в течение часа. Проверьте и папку «Спам».",
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Этот Syntext не отправляет письма. Попросите ссылку для сброса у владельца или администратора вашей компании: они создают её в разделе «Команда», и по ней вы выберете новый пароль."
 }

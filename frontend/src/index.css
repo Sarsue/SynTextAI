@@ -269,7 +269,8 @@ header, footer {
 }
 
 /* Inline "Sign up" / "Sign in" toggle inside the hint line. */
-.auth-link {
+/* As specific as it is so the plain-button style above does not win and draw a big button. */
+button.auth-link:not([data-slot]) {
     background: none;
     border: none;
     padding: 0;
@@ -279,7 +280,8 @@ header, footer {
     cursor: pointer;
 }
 
-.auth-link:hover {
+button.auth-link:not([data-slot]):hover {
+    background: none;
     opacity: 0.75;
 }
 

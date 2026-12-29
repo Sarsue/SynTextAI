@@ -11,7 +11,8 @@ import { useToast } from './contexts/ToastContext';
 import { useUserContext } from './UserContext';
 import { useAnalytics } from './hooks/useAnalytics';
 import { Button } from '@/components/ui/button';
-import { installNeedsSetup } from './api';
+import { installState } from './api';
+import ForgotPassword from './components/ForgotPassword';
 import { useT } from './i18n';
 
 export interface AuthRef {
@@ -38,8 +39,10 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
   // A fresh install has no account to sign in to yet: point to the setup link
   // (Setup.tsx) instead of showing a form nobody can use.
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [canEmail, setCanEmail] = useState(false);
+  const [forgot, setForgot] = useState(false);
   useEffect(() => {
-    installNeedsSetup().then(setNeedsSetup);
+    installState().then(state => { setNeedsSetup(state.needsSetup); setCanEmail(state.canEmail); });
   }, []);
 
   useEffect(() => {
@@ -128,7 +131,9 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
 
   return (
     <div className="auth-page">
-      {!user ? (
+      {!user && forgot ? (
+        <ForgotPassword email={email} canEmail={canEmail} onBack={() => setForgot(false)} />
+      ) : !user ? (
         <div className="auth-card">
           <h1 className="auth-title">Syntext</h1>
           <p className="auth-sub">
@@ -159,6 +164,9 @@ const Auth = forwardRef<AuthRef, AuthProps>((props, ref) => {
               {isSigningIn ? t('Signing in...') : t('Sign in')}
             </Button>
           </form>
+          <p className="auth-hint">
+            <button type="button" className="auth-link" onClick={() => setForgot(true)}>{t('Forgot password?')}</button>
+          </p>
           {/* Accounts are by invitation, so this is how an invited person who
               has never signed in gets one. It used to hide exactly when they
               arrived from an invite link, which left them no way in. */}

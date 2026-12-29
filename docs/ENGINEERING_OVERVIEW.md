@@ -1410,6 +1410,12 @@ comes back unchanged its words are named in the draft.
 admin's and the emailed one, pointed at `/#/reset-password/<token>`, which the interface
 never had: it opened the home page and the old password stayed. `frontend/src/ResetPassword.tsx`
 is that page. A test now compares every link the server makes with the interface's pages.
+
+The sign-in page has "Forgot password?" since the same day. `/auth/registration` says in
+`can_email` whether the install has a mail server (`SMTP_*`); without one the page says to ask an
+owner or admin, since a message that never comes is worse than none. The mail is sent after
+the answer: before, only a real account's request waited for the mail server, which told a
+stranger which addresses have accounts.
 - In the app, pages 1 to 100 of Goodman GSZC7 (93 have words) took 3 min 44 s. Every
   number was kept; three pages kept some table headings in English, and are listed.
 - Final: 36 manual pages and 18 GDPR articles in 138 s for $0.07, nothing flagged.

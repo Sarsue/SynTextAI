@@ -46,6 +46,12 @@ class EmailNotConfigured(RuntimeError):
     """Raised when a send is attempted without the settings to make it."""
 
 
+def can_send() -> bool:
+    """Whether this install has a mail server, for a page that must not promise one."""
+    cfg = _config()
+    return bool(cfg["host"] and cfg["from_email"])
+
+
 def _send(to_email: str, subject: str, html: str, text: str) -> None:
     cfg = _config()
     missing = [name for name, value in (
