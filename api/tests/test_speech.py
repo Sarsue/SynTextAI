@@ -104,3 +104,14 @@ def test_a_library_that_is_not_the_one_expected_is_refused(monkeypatch, tmp_path
     monkeypatch.setattr(speech, "LIBRARIES_DIR", str(tmp_path / "nvidia"))
     with pytest.raises(RuntimeError, match="not the file expected"):
         speech._fetch_libraries()
+
+
+def test_words_heard_after_the_sound_ended_are_not_kept():
+    """From a real lecture, cut at 600 s (2026-12-29): the last three were never said."""
+    from types import SimpleNamespace as Piece
+
+    heard = [Piece(start=581.0, end=590.0, text=" So we check each student."), Piece(start=590.0, end=605.5, text=" match, interviewing."),
+             *[Piece(start=at, end=at + 2, text=" you") for at in (605.5, 607.5, 609.5)]]
+    assert speech.inside(heard, 600.0) == [(581.0, 590.0, " So we check each student."), (590.0, 600.0, " match, interviewing.")]
+    assert speech.inside([Piece(start=599.7, end=600.2, word=" yes"), Piece(start=599.97, end=599.97, word=" you."),
+                          Piece(start=600.0, end=600.4, word=" you")], 600.0) == [(599.7, 600.0, " yes")]

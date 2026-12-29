@@ -47,7 +47,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -320,8 +320,18 @@ def probe(req: Probe) -> Dict[str, Any]:
     return {"duration": round(len(audio) / SAMPLE_RATE, 2)}
 
 
+def inside(pieces, seconds: float) -> List[Tuple[float, float, str]]:
+    """(start, end, text) of what was heard while there was sound.
+
+    At the end of a stretch the model sometimes goes on past it: in a lecture cut at 20:00 it
+    heard "You", "you" and "you" at 20:05, 20:07 and 20:09 (2026-12-29). There is nothing there
+    to hear, so nothing real is lost. Nor in a word of no length in the last tenth. Silence, hiss, hum and music gave no words at all."""
+    return [(p.start, min(p.end, seconds), getattr(p, "text", None) or getattr(p, "word", ""))
+            for p in pieces if p.start < seconds - 0.1 or min(p.end, seconds) - p.start > 0.05]
+
+
 def _heard(req: Window, words: bool):
-    """(what the model heard, the language), for one stretch of a recording."""
+    """(what the model heard, the language, its seconds), for one stretch of a recording."""
     global _last_used
     path = _resolve(req.path)
     with _lock:
@@ -343,23 +353,23 @@ def _heard(req: Window, words: bool):
         _last_used = time.time()
         log.info("%s %.0f-%.0fs: %d segments in %.1fs (%s)", path.name, req.start,
                  req.start + len(window) / SAMPLE_RATE, len(pieces), time.time() - started, language)
-    return pieces, language
+    return pieces, language, len(window) / SAMPLE_RATE
 
 
 @app.post("/transcribe")
 def transcribe(req: Window) -> Dict[str, Any]:
-    pieces, language = _heard(req, False)
+    pieces, language, seconds = _heard(req, False)
     return {"language": language, "segments": [
-        {"start": round(req.start + s.start, 2), "end": round(req.start + s.end, 2), "text": s.text.strip()}
-        for s in pieces if s.text.strip()]}
+        {"start": round(req.start + start, 2), "end": round(req.start + end, 2), "text": text.strip()}
+        for start, end, text in inside(pieces, seconds) if text.strip()]}
 
 
 @app.post("/listen")
 def listen(req: Window) -> Dict[str, Any]:
-    pieces, language = _heard(req, True)
+    pieces, language, seconds = _heard(req, True)
     return {"language": language, "words": [
-        {"start": round(req.start + w.start, 2), "end": round(req.start + w.end, 2), "text": w.word}
-        for s in pieces for w in s.words or [] if w.word.strip()]}
+        {"start": round(req.start + start, 2), "end": round(req.start + end, 2), "text": word}
+        for start, end, word in inside([w for s in pieces for w in s.words or []], seconds) if word.strip()]}
 
 
 class Stretch(BaseModel):

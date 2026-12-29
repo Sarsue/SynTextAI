@@ -1416,6 +1416,13 @@ The sign-in page has "Forgot password?" since the same day. `/auth/registration`
 owner or admin, since a message that never comes is worse than none. The mail is sent after
 the answer: before, only a real account's request waited for the mail server, which told a
 stranger which addresses have accounts.
+
+**Words nobody said** (2026-12-29). A lecture had a passage "You you you", first in results for
+questions the recordings do not answer. Recordings are heard ten minutes at a time, and at the end of a
+stretch Whisper went on past the sound: "You" at 20:05 of a stretch that ends at 20:00. `inside`
+in `speech/app.py` drops what starts after the sound has ended. On that lecture it dropped those three
+of 218 lines and nothing else. Whisper's own scores could not have told: its "no speech" score was 0.
+Recordings read before this keep the line until they are added again.
 - In the app, pages 1 to 100 of Goodman GSZC7 (93 have words) took 3 min 44 s. Every
   number was kept; three pages kept some table headings in English, and are listed.
 - Final: 36 manual pages and 18 GDPR articles in 138 s for $0.07, nothing flagged.
