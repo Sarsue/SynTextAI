@@ -831,5 +831,7 @@
   "Make the video again": "Criar o vídeo de novo",
   "Making the video {share}%": "Criando o vídeo {share}%",
   "The video is ready": "O vídeo está pronto",
-  "With the lines and voices as they are here": "Com as linhas e vozes como estão aqui"
+  "With the lines and voices as they are here": "Com as linhas e vozes como estão aqui",
+  "Sign in with your new password. The old one no longer works.": "Entre com sua nova senha. A antiga não funciona mais.",
+  "This reset link is invalid or has expired.": "Este link de redefinição é inválido ou expirou."
 }

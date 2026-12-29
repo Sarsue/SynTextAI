@@ -831,5 +831,7 @@
   "Make the video again": "Video opnieuw maken",
   "Making the video {share}%": "Video wordt gemaakt {share}%",
   "The video is ready": "De video is klaar",
-  "With the lines and voices as they are here": "Met de regels en stemmen zoals ze hier staan"
+  "With the lines and voices as they are here": "Met de regels en stemmen zoals ze hier staan",
+  "Sign in with your new password. The old one no longer works.": "Log in met uw nieuwe wachtwoord. Het oude werkt niet meer.",
+  "This reset link is invalid or has expired.": "Deze herstellink is ongeldig of verlopen."
 }

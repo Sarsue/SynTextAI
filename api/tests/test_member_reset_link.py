@@ -47,3 +47,30 @@ async def test_staff_cannot_issue_links(store, tenant, client):
 async def test_a_stranger_is_not_found(store, tenant, client):
     outsider = await tenant.new_user("outsider")
     assert (await client.as_(tenant.owner).post(_url(tenant.org, outsider))).status_code == 404
+
+
+async def test_the_link_changes_the_password_and_the_old_one_stops(store, tenant, client):
+    from api.core.passwords import hash_password, verify_password
+    staff = await tenant.member("staff")
+    await store.auth_repo.set_chosen_password(staff, hash_password("the old password 1"))
+    raw = (await client.as_(tenant.owner).post(_url(tenant.org, staff))).json()["url"].rsplit("/", 1)[1]
+    send = lambda password: client.as_(staff).post("/api/v1/auth/password/reset", json={"token": raw, "password": password})
+    assert (await send("short")).status_code == 400                 # refused, and the link still works
+    assert (await send("a new password 2")).status_code == 200
+    kept = (await store.auth_repo.get_auth_by_email(await store.user_repo.get_email_from_user_id(staff)))["password_hash"]
+    assert verify_password("a new password 2", kept)[0] and not verify_password("the old password 1", kept)[0]
+    assert (await send("another password 3")).status_code == 400    # once
+
+
+async def test_every_link_the_server_makes_has_a_page():
+    """Reset links were sent for weeks to a page that did not exist (2026-12-29)."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    app = root / "frontend" / "src" / "App.tsx"
+    if not app.exists():
+        pytest.skip("the interface's source is not here")
+    pages = {p.strip("/").split("/")[0] for p in re.findall(r'path="([^"]+)"', app.read_text("utf-8"))}
+    links = {m for f in (root / "api").rglob("*.py") if "tests" not in f.parts
+             for m in re.findall(r"/#/([a-z-]+)", f.read_text("utf-8"))}
+    assert "reset-password" in links and links <= pages, links - pages

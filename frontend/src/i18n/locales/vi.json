@@ -753,5 +753,7 @@
   "Make the video again": "Tạo lại video",
   "Making the video {share}%": "Đang tạo video {share}%",
   "The video is ready": "Video đã sẵn sàng",
-  "With the lines and voices as they are here": "Với các dòng và giọng nói như ở đây"
+  "With the lines and voices as they are here": "Với các dòng và giọng nói như ở đây",
+  "Sign in with your new password. The old one no longer works.": "Hãy đăng nhập bằng mật khẩu mới. Mật khẩu cũ không còn dùng được.",
+  "This reset link is invalid or has expired.": "Liên kết đặt lại này không hợp lệ hoặc đã hết hạn."
 }

@@ -883,5 +883,7 @@
   "Make the video again": "Создать видео заново",
   "Making the video {share}%": "Создание видео {share} %",
   "The video is ready": "Видео готово",
-  "With the lines and voices as they are here": "Со строками и голосами, как здесь"
+  "With the lines and voices as they are here": "Со строками и голосами, как здесь",
+  "Sign in with your new password. The old one no longer works.": "Войдите с новым паролем. Старый больше не работает.",
+  "This reset link is invalid or has expired.": "Эта ссылка для сброса недействительна или устарела."
 }

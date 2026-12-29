@@ -7,6 +7,7 @@ import Auth, { AuthRef } from './Auth';
 import Setup from './Setup';
 import SignUp from './SignUp';
 import ChangePassword from './ChangePassword';
+import ResetPassword from './ResetPassword';
 import Welcome from './Welcome';
 import ChatApp from './components/ChatApp';
 import SettingsPage from './components/SettingsPage';
@@ -24,7 +25,7 @@ import { useT } from './i18n';
 const ForcePasswordChange: React.FC = () => {
     const { user } = useUserContext();
     const location = useLocation();
-    if (user?.must_change_password && location.pathname !== '/change-password') {
+    if (user?.must_change_password && location.pathname !== '/change-password' && !location.pathname.startsWith('/reset-password/')) {
         return <Navigate to="/change-password" replace />;
     }
     return null;
@@ -103,6 +104,8 @@ const App: React.FC = () => {
                             already-signed-in person saw only a sign out button
                             and could not reach sign up at all. */}
                         <Route path="/signup" element={<SignUp />} />
+                        {/* Open to anyone holding the link: they cannot sign in yet. */}
+                        <Route path="/reset-password/:token" element={<ResetPassword />} />
                         <Route path="/change-password" element={requireUser(<ChangePassword />)} />
                         {/* Which tenant am I in? Auto-resolves and skips itself
                             when the user belongs to exactly one organization. */}

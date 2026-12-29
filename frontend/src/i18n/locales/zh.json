@@ -753,5 +753,7 @@
   "Make the video again": "重新制作视频",
   "Making the video {share}%": "正在制作视频 {share}%",
   "The video is ready": "视频已完成",
-  "With the lines and voices as they are here": "使用此处的台词和声音"
+  "With the lines and voices as they are here": "使用此处的台词和声音",
+  "Sign in with your new password. The old one no longer works.": "请使用新密码登录。旧密码已失效。",
+  "This reset link is invalid or has expired.": "此重置链接无效或已过期。"
 }

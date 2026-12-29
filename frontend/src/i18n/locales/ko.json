@@ -753,5 +753,7 @@
   "Make the video again": "동영상 다시 만들기",
   "Making the video {share}%": "동영상 만드는 중 {share}%",
   "The video is ready": "동영상이 준비되었습니다",
-  "With the lines and voices as they are here": "여기 있는 대사와 음성 그대로"
+  "With the lines and voices as they are here": "여기 있는 대사와 음성 그대로",
+  "Sign in with your new password. The old one no longer works.": "새 비밀번호로 로그인하세요. 이전 비밀번호는 더 이상 사용할 수 없습니다.",
+  "This reset link is invalid or has expired.": "이 재설정 링크는 유효하지 않거나 만료되었습니다."
 }
