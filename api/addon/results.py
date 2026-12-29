@@ -5,6 +5,7 @@ a file that is read, searched and cited like an upload. Never a side store.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -16,6 +17,7 @@ from api.addon.context import UPLOAD, Context
 from api.core.limits import assert_can_create_doc
 from api.core.utils import add_document_bytes
 from api.ingestion import SUPPORTED_EXTENSIONS, place_label
+from api.services import draft_pictures
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +26,8 @@ MAX_FILE_BYTES = 100 * 1024 * 1024  # the upload limit for documents (routes/fil
 
 
 async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: str, made_by: str,
-                     request: Optional[str] = None, sources: Optional[List[Dict[str, Any]]] = None) -> int:
+                     request: Optional[str] = None, sources: Optional[List[Dict[str, Any]]] = None,
+                     pictures: Optional[Dict[str, bytes]] = None) -> int:
     """Save Markdown as a draft in the workspace, and return its id.
 
     made_by    the add-on or tool, so people can see where a draft came from
@@ -32,6 +35,8 @@ async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: st
                "Made by <made_by>"
     sources    the passages it was written from, as addon.search returns
                them, so a reader can check it
+    pictures   PNGs by name (small letters, digits and dashes), shown where the
+               text has ![What it is](picture:name) on a line of its own
 
     A draft is not searched until a person approves it, as with Write. Everyone
     looking at the workspace sees it appear.
@@ -51,6 +56,8 @@ async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: st
     )
     if not draft:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not save the draft")
+    if pictures:
+        await asyncio.to_thread(draft_pictures.save, int(workspace_id), int(draft["id"]), pictures)
     await _record(ctx, "draft", int(draft["id"]))
     await _announce_draft(ctx, int(workspace_id), int(draft["id"]))
     return int(draft["id"])

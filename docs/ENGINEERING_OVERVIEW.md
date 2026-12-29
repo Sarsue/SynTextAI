@@ -1333,6 +1333,35 @@ What was measured, into French on Goodman, Carrier and Trane pages:
 - Docling pads tables with hundreds of dashes; gpt-oss-20b copied them until it had
   written half a million characters. `compact` strips the padding.
 - Parts of 5,000 characters timed out on tables; 2,200, twelve at once, did not.
+
+**The translator is shared, and does pictures** (2026-12-28; Osas: "our tools from what
+we are building should be reused by others"). The translating and its checks moved to
+`api/addon/translation.py` (`addon.translation.Translator`, one per run: `.text()`,
+`.picture()`), so a document, a picture and, next, a recording use the same words and
+checks. `addon.documents.pictures` cuts a PDF's diagrams out where Docling marked them
+(kept readings, so PDFs added since 2026-12-23). A draft holds pictures by name
+(`api/services/draft_pictures.py`), on screen and in the Word and PDF copies; what a
+picture says is its description, which is what search gets once the draft is approved.
+
+`api/addon/picture_words.py` finds the words with the OCR documents are read with, takes
+out only the letters, and writes the new ones on empty paper, as big as they were or down
+to 62%. No image AI: it could move a wire. Rules in code, each from a real page:
+- **Codes stay**: capitals alone up to four letters (HPS, RED). A first version made HPS
+  into PSHP while the legend still said HPS, and RED, which is the colour of the wire, ROJO.
+- **A wiring diagram keeps its picture**, with a list of its words underneath: a fifth or
+  more of its labels are written up the page. On Goodman GSZC7 p108 legend rows ran
+  together and moved up a line, putting names beside the wrong codes. So does any
+  picture where under 80% of the labels could be done.
+- A line with a code, a number or dashes before it is a row, never the rest of the line above.
+- A number in a label must be read with 0.93 certainty (other words 0.8), or it stays.
+- Not over photos: covering the words would show.
+
+Measured on six pages held back while it was built (Goodman, Trane, Carrier; French and
+Spanish): 391 labels done, 10 left and listed. Read back by OCR, one long note was not
+recognised and 8 numbers were read differently, among them page footers nobody touched. Not
+measured: whether each trade word is right; "Plug Compressor" became a hermetic compressor
+in one run. Seven pictures and six pages took about 3 minutes and 2.8 GB on the dev Mac.
+A stray mark can stay where a letter touched a line. Word and PowerPoint pictures are not done.
 - In the app, pages 1 to 100 of Goodman GSZC7 (93 have words) took 3 min 44 s. Every
   number was kept; three pages kept some table headings in English, and are listed.
 - Final: 36 manual pages and 18 GDPR articles in 138 s for $0.07, nothing flagged.

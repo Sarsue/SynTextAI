@@ -25,10 +25,14 @@ is written into the file itself, above the content, in both.
 import json
 import os
 import re
+import tempfile
 import unicodedata
 from dataclasses import dataclass, field
 from io import BytesIO
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+from api.services import draft_pictures
 
 # Markdown that means something here. Everything else is a paragraph.
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -48,8 +52,8 @@ PROVENANCE = (
 
 @dataclass
 class Block:
-    kind: str                                   # heading | list | table | paragraph
-    text: str = ""
+    kind: str                                   # heading | list | table | paragraph | picture
+    text: str = ""                              # a picture's: its name (draft_pictures.py)
     level: int = 0                              # heading only
     # (depth, ordered, text). Ordered is per ITEM, not per list, because an SOP
     # is normally a numbered procedure with unordered notes hanging off its
@@ -130,6 +134,13 @@ def parse_markdown(content: str) -> List[Block]:
             # A rule usually precedes the provenance footer the app appends to
             # an approved copy, and that note is already at the top of the file.
             flush_list()
+            i += 1
+            continue
+
+        picture = draft_pictures.LINE.match(stripped)
+        if picture:
+            flush_list()
+            blocks.append(Block(kind="picture", text=picture[2]))
             i += 1
             continue
 
@@ -226,10 +237,11 @@ def markdown_to_docx(
     *,
     title: str = "",
     sources: Optional[List[Dict[str, Any]]] = None,
+    pictures: Optional[Dict[str, bytes]] = None,
 ) -> bytes:
     """One draft as .docx bytes."""
     from docx import Document
-    from docx.shared import Pt, RGBColor
+    from docx.shared import Inches, Pt, RGBColor
 
     document = Document()
 
@@ -275,6 +287,12 @@ def markdown_to_docx(
                     if r == 0:
                         for run in paragraph.runs:
                             run.bold = True
+        elif block.kind == "picture":
+            png = (pictures or {}).get(block.text)
+            if png:
+                shape = document.add_picture(BytesIO(png))
+                fit = min(Inches(6) / shape.width, Inches(7.5) / shape.height, 1.0)
+                shape.width, shape.height = int(shape.width * fit), int(shape.height * fit)
         else:
             _add_runs(document.add_paragraph(), block.text)
 
@@ -359,6 +377,7 @@ _PDF_PAGE = r"""
     table(columns: b.columns, stroke: 0.5pt + rgb("#999999"), inset: 5pt, align: start,
       ..b.cells.map(c => if c.ltr { text(dir: ltr, runs(c.runs)) } else { runs(c.runs) }))
   }
+  else if b.kind == "picture" { block(image(b.file, width: 100%, height: 7.5in, fit: "contain")) }
   else { par(runs(b.runs)) }
 }
 """
@@ -369,6 +388,7 @@ def markdown_to_pdf(
     *,
     title: str = "",
     sources: Optional[List[Dict[str, Any]]] = None,
+    pictures: Optional[Dict[str, bytes]] = None,
 ) -> bytes:
     """One draft as PDF bytes: US Letter, one inch margins, numbered pages."""
     import typst
@@ -388,6 +408,9 @@ def markdown_to_pdf(
             if width:
                 blocks.append({"kind": "table", "columns": width, "cells": [
                     _cell(row[i] if i < len(row) else "") for row in block.rows for i in range(width)]})
+        elif block.kind == "picture":
+            if block.text in (pictures or {}):
+                blocks.append({"kind": "picture", "file": f"/{block.text}.png"})
         else:
             blocks.append({"kind": "paragraph", "runs": _runs(block.text)})
     doc = {
@@ -397,8 +420,11 @@ def markdown_to_pdf(
         "notes": [PROVENANCE] + ([f"Drawn from: {', '.join(names)}."] if names else []),
     }
     fonts = os.getenv("SYNTEXT_FONTS")      # api/desktop.py, where they come with Syntext
-    return typst.compile(_PDF_PAGE.encode("utf-8"), sys_inputs={"doc": json.dumps(doc, ensure_ascii=False)},
-                         font_paths=[fonts] if fonts else [])
+    with tempfile.TemporaryDirectory() as folder:       # the only place the page may read from
+        for name, png in (pictures or {}).items():
+            Path(folder, f"{name}.png").write_bytes(png)
+        return typst.compile(_PDF_PAGE.encode("utf-8"), root=folder, font_paths=[fonts] if fonts else [],
+                             sys_inputs={"doc": json.dumps(doc, ensure_ascii=False)})
 
 
 def safe_filename(title: str, extension: str = "docx") -> str:

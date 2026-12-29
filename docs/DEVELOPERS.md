@@ -288,10 +288,11 @@ number.
 | `addon.router(name)` | Your own web addresses, under `/addons/<name>/api`, for signed-in people only. |
 | `addon.signed_in`, `addon.Context` | The person calling a route: `user_id`, `language`, `device`, and `can(needs, workspace)` / `require(needs, workspace)`. |
 | `addon.static` | Serve your scripts, styles and pictures at `/addons/<name>/static`. |
-| `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds), `original` (the file as uploaded) and `table` (a spreadsheet's sheets as headers and rows). |
+| `addon.documents` | `in_workspace`, `get`, `pages`, `transcript` (with timings, in seconds), `original` (the file as uploaded), `pictures` (a PDF's diagrams and photos, as PNG) and `table` (a spreadsheet's sheets as headers and rows). |
 | `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
 | `addon.answers.ask` | Ask the documents a question the way Chat does: the answer and its sources. |
 | `addon.models.ask` | Ask the install's own AI model. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. `task="translation"` uses the model the install translates with. |
+| `addon.translation.Translator` | `into = Translator(job, "Français", words=[])`. `await into.text(text)` translates words or Markdown and says in `lost` which numbers, codes or units went missing. `await into.picture(png)` does it to the words in a picture and leaves the drawing alone. |
 | `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. |
 | `addon.results` | `save_text`, `save_draft`, `save_file`, `save_table`. Drafts and files count against the plan's document limit. |
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets: read keys from the server's environment. |

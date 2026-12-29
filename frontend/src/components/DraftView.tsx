@@ -16,7 +16,7 @@
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../api';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Sparkles, Save, Library, Trash2, X, Loader2, FileText, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,8 @@ interface Draft {
     sources: DraftSource[];
     status: 'draft' | 'ingested';
     ingested_file_id: number | null;
+    /** Addresses of the draft's own pictures, by the name its text gives them (api/services/draft_pictures.py). */
+    pictures?: Record<string, string>;
     created_at: string | null;
 }
 
@@ -402,7 +404,11 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                     />
                 ) : (
                     <article className="draft-rendered">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+                        <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            urlTransform={url => url.startsWith('picture:')
+                                ? draft.pictures?.[url.slice(8)] ?? '' : defaultUrlTransform(url)}
+                        >{content}</ReactMarkdown>
                     </article>
                 )}
             </div>

@@ -129,7 +129,8 @@ languages.
   need and applies your own rules, such as "Amount below 0 means remove".
   Translate a document turns up to 100 pages into any of the 11 languages, as a
   draft to check, and says which pages lost a number. It keeps headings, lists
-  and tables, not the page's design. Save a filled-in tool as a recipe and run it
+  and tables, and a PDF's diagrams with their words translated, not the page's
+  design. Save a filled-in tool as a recipe and run it
   again next month. Plug-ins add their own tools to the same list.
 - **Privacy filter.** Before text goes to an AI service outside your install,
   card, bank and ID numbers, emails, phone numbers and your own words are

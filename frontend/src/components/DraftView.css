@@ -146,6 +146,8 @@
 .draft-rendered h3 { font-size: 15px; margin: 18px 0 6px; }
 .draft-rendered p, .draft-rendered li { margin: 0 0 10px; }
 .draft-rendered ul, .draft-rendered ol { padding-left: 22px; }
+/* A translated diagram: white paper whatever the theme. */
+.draft-rendered img { display: block; max-width: 100%; height: auto; background: #fff; border-radius: 6px; margin: 4px 0; }
 .draft-rendered table { border-collapse: collapse; width: 100%; margin: 12px 0; }
 .draft-rendered th, .draft-rendered td {
     border: 1px solid var(--border-color, #e8e8e8);
