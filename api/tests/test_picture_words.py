@@ -20,7 +20,7 @@ def _sheet(*texts, size=(900, 400), size_of_letters=24, lines=()):
     draw = ImageDraw.Draw(page)
     for line in lines:
         draw.line(line, fill="black", width=3)
-    font, found = w._font("x", size_of_letters), []
+    font, found = w._font("x", size_of_letters).main, []
     for x, y, text in texts:
         draw.text((x, y), text, font=font, fill="black")
         a, b, c, d = draw.textbbox((x, y), text, font=font)
@@ -139,3 +139,17 @@ async def test_a_wiring_diagram_keeps_its_picture_and_gets_a_list(reader):
     made = await reader([w.Label([line]) for line in lines], "0. Moteur ventilateur\n1. Résistance de carter").picture(png)
     assert made.png == png and made.done == []
     assert made.left == [("Fan motor", "Moteur ventilateur"), ("Crankcase heater", "Résistance de carter")]
+
+
+@pytest.mark.parametrize("text", ["高达450伏的电压", "• 等待5分钟", "PT-201 压力 3.5 bar"])
+def test_chinese_with_numbers_and_letters_has_no_empty_boxes(text):
+    font = w._font(text, 40)
+    for each, run in font._runs(text):
+        for letter in run.replace(" ", ""):
+            drawn = lambda c: each.getmask(c).getbbox() and bytes(each.getmask(c))
+            assert drawn(letter) != drawn("\U000f1234"), letter       # what a font draws for a letter it lacks
+    page = Image.new("L", (600, 80))
+    font.write(ImageDraw.Draw(page), (300, 40), text, 255, "mm")
+    l, t, r, b = page.getbbox()
+    L, T, R, B = font.getbbox(text, anchor="mm")
+    assert abs(l - 300 - L) < 5 and abs(r - 300 - R) < 5 and abs(t - 40 - T) < 3 and abs(b - 40 - B) < 3

@@ -342,8 +342,8 @@ def _covers(text: str, bold: bool) -> float:
 
     font = _font(text, 40, bold)
     l, t, r, b = font.getbbox(text)
-    sheet = Image.new("L", (max(1, r - l), max(1, b - t)), 0)
-    ImageDraw.Draw(sheet).text((-l, -t), text, font=font, fill=255)
+    sheet = Image.new("L", (max(1, round(r - l)), max(1, round(b - t))), 0)
+    font.write(ImageDraw.Draw(sheet), (-l, -t), text, 255)
     return float((np.asarray(sheet) > 127).mean())
 
 
@@ -449,8 +449,9 @@ def _draw(area: np.ndarray, place: _Place, ink: np.ndarray) -> np.ndarray:
     sheet, taken = Image.fromarray(area), np.zeros(area.shape[:2], bool)
     draw = ImageDraw.Draw(sheet)
     for at, base, row in place.rows:
-        draw.text((at, base), row, font=place.font, fill=tuple(int(v) for v in ink), anchor="ls")
-        l, t, r, b = draw.textbbox((at, base), row, font=place.font, anchor="ls")
+        place.font.write(draw, (at, base), row, tuple(int(v) for v in ink), "ls")
+        l, t, r, b = place.font.getbbox(row, anchor="ls")
+        l, t, r, b = at + l, base + t, at + r, base + b
         taken[max(0, int(t)):int(b) + 1, max(0, int(l)):int(r) + 1] = True
     area[:] = np.asarray(sheet)
     return taken
@@ -480,9 +481,59 @@ def _sized(name: str, size: int):
     return ImageFont.truetype(_font_file(name), size)
 
 
-def _font(text: str, size: int, bold: bool = False):
+_WIDE = r"\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef"
+
+
+class Letters:
+    """A font, with another for the letters it does not have.
+
+    The Chinese one has no numbers, no Latin letters and no bullet: "450" came out as three
+    empty boxes (2026-12-28). Measured and written run by run; one font alone is left to Pillow."""
+
+    def __init__(self, name: str, size: int, spare: str = ""):
+        self.main, self.spare = _sized(name, size), _sized(spare, size) if spare else None
+
+    def _runs(self, text: str):
+        for run in re.findall(f"[{_WIDE}]+|[^{_WIDE}]+", text):
+            yield (self.main if re.match(f"[{_WIDE}]", run) else self.spare), run
+
+    def getlength(self, text: str) -> float:
+        return sum(font.getlength(run) for font, run in self._runs(text)) if self.spare else self.main.getlength(text)
+
+    def _rise(self, anchor: str) -> float:
+        """From where the anchor is down to the line the letters stand on."""
+        up, down = self.main.getmetrics()
+        return {"a": up, "s": 0, "m": (up - down) / 2}[anchor[1]]
+
+    def getbbox(self, text: str, anchor: str = "la"):
+        if not self.spare:
+            return self.main.getbbox(text, anchor=anchor)
+        at, boxes = -self.getlength(text) / 2 if anchor[0] == "m" else 0.0, []
+        for font, run in self._runs(text):
+            l, t, r, b = font.getbbox(run, anchor="ls")
+            boxes.append((at + l, t, at + r, b))
+            at += font.getlength(run)
+        rise = self._rise(anchor)
+        return (min(b[0] for b in boxes), min(b[1] for b in boxes) + rise, max(b[2] for b in boxes), max(b[3] for b in boxes) + rise) if boxes else (0, 0, 0, 0)
+
+    def write(self, draw, place, text: str, fill, anchor: str = "la") -> None:
+        if not self.spare:
+            draw.text(place, text, font=self.main, fill=fill, anchor=anchor)
+            return
+        at = place[0] - (self.getlength(text) / 2 if anchor[0] == "m" else 0)
+        for font, run in self._runs(text):
+            draw.text((at, place[1] + self._rise(anchor)), run, font=font, fill=fill, anchor="ls")
+            at += font.getlength(run)
+
+
+@lru_cache(maxsize=512)
+def _type(name: str, size: int, spare: str = "") -> Letters:
+    return Letters(name, size, spare)
+
+
+def _font(text: str, size: int, bold: bool = False) -> Letters:
     if re.search(r"[\uac00-\ud7a3]", text):
-        return _sized("NanumGothicBold.ttf" if bold else "NanumGothic.ttf", size)
+        return _type("NanumGothicBold.ttf" if bold else "NanumGothic.ttf", size)
     if re.search(r"[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]", text):
-        return _sized("DroidSansFallbackFull.ttf", size)
-    return _sized("NotoSans-Bold.ttf" if bold else "NotoSans-Regular.ttf", size)
+        return _type("DroidSansFallbackFull.ttf", size, "NotoSans-Bold.ttf" if bold else "NotoSans-Regular.ttf")
+    return _type("NotoSans-Bold.ttf" if bold else "NotoSans-Regular.ttf", size)
