@@ -212,7 +212,7 @@ async def test_a_picture_is_in_the_draft_in_word_and_pdf_and_goes_with_it(store,
     from PIL import Image
 
     from api.routes.drafts import _markdown_with_provenance
-    from api.services import draft_pictures
+    from api.services import draft_files
     from api.services.document_export import markdown_to_docx, markdown_to_pdf
 
     out = io.BytesIO()
@@ -236,15 +236,15 @@ async def test_a_picture_is_in_the_draft_in_word_and_pdf_and_goes_with_it(store,
     assert text.index("*Page 2*") < text.index("![Page 2: Ventilateur](picture:p2-1)") < text.index("- Heater: Résistance\n- Vlave") < text.index("Étape 2")
     assert "- Page 2: mots laissés tels quels dans une image" in text.split("*Page 1*")[0]
 
-    kept = draft_pictures.read(draft)
-    assert kept == {"p2-1": png} and "p2-1" in draft_pictures.links(draft)
+    kept = draft_files.pictures(draft)
+    assert kept == {"p2-1": png} and "picture:p2-1" in draft_files.links(draft)
     for build in (markdown_to_pdf, markdown_to_docx):
         assert len(build(text, title="T", pictures=kept)) > len(build(text, title="T")) + 100
     # Approved, it is words: a picture cannot be searched, and its name means nothing there.
     assert "picture:" not in _markdown_with_provenance(draft) and "Page 2: Ventilateur" in _markdown_with_provenance(draft)
     assert "Résistance" in _markdown_with_provenance(draft)
-    draft_pictures.delete(ws, draft["id"])
-    assert draft_pictures.read(draft) == {}
+    draft_files.delete(ws, draft["id"])
+    assert draft_files.pictures(draft) == {}
 
 
 def test_a_diagrams_loose_words_go_when_the_diagram_is_shown():

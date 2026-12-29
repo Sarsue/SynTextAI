@@ -749,5 +749,9 @@
   "Everyone opens that address on Mac, Windows, iPhone or Android, and can pin it like an app.": "所有人都可以在 Mac、Windows、iPhone 或 Android 上打开这个网址，并像应用一样固定它。",
   "Syntext is free. You pay only for the server and the AI service you choose.": "Syntext 免费。您只需支付服务器和所选 AI 服务的费用。",
   "Read the full guide": "阅读完整指南",
-  "Just want to try it first? Run it on your own computer with Docker Desktop:": "想先试一试？用 Docker Desktop 在自己的电脑上运行："
+  "Just want to try it first? Run it on your own computer with Docker Desktop:": "想先试一试？用 Docker Desktop 在自己的电脑上运行：",
+  "Make the video again": "重新制作视频",
+  "Making the video {share}%": "正在制作视频 {share}%",
+  "The video is ready": "视频已完成",
+  "With the lines and voices as they are here": "使用此处的台词和声音"
 }

@@ -827,5 +827,9 @@
   "Everyone opens that address on Mac, Windows, iPhone or Android, and can pin it like an app.": "Tutti aprono quell’indirizzo su Mac, Windows, iPhone o Android e possono aggiungerlo come un’app.",
   "Syntext is free. You pay only for the server and the AI service you choose.": "Syntext è gratuito. Paga solo il server e il servizio di IA che sceglie.",
   "Read the full guide": "Leggi la guida completa",
-  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Vuole prima provarlo? Lo avvii sul suo computer con Docker Desktop:"
+  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Vuole prima provarlo? Lo avvii sul suo computer con Docker Desktop:",
+  "Make the video again": "Crea di nuovo il video",
+  "Making the video {share}%": "Creazione del video {share}%",
+  "The video is ready": "Il video è pronto",
+  "With the lines and voices as they are here": "Con le righe e le voci come sono qui"
 }

@@ -28,7 +28,7 @@ from ..core.rate_limit import limiter, UPLOAD_RATE_LIMIT
 from ..core.utils import add_document_bytes
 from ..core.websocket_manager import websocket_manager
 from ..repositories.repository_manager import RepositoryManager
-from ..services import draft_pictures
+from ..services import draft_files
 from ..services.document_export import markdown_to_docx, markdown_to_pdf, safe_filename
 
 logger = logging.getLogger(__name__)
@@ -116,7 +116,7 @@ async def get_draft(
     store: RepositoryManager = Depends(get_store),
 ):
     draft = await _authorized_draft(draft_id, user_data["user_id"], store, Capability.READ)
-    return {**draft, "pictures": await asyncio.to_thread(draft_pictures.links, draft)}
+    return {**draft, "files": await asyncio.to_thread(draft_files.links, draft)}
 
 
 @drafts_router.patch("/{draft_id}")
@@ -198,7 +198,7 @@ async def export_draft(
             draft["content"],
             title=draft["title"],
             sources=draft.get("sources"),
-            pictures=await asyncio.to_thread(draft_pictures.read, draft),
+            pictures=await asyncio.to_thread(draft_files.pictures, draft),
         )
     except Exception as e:
         logger.error(f"Could not build {chosen} for draft {draft_id}: {e}", exc_info=True)
@@ -297,7 +297,7 @@ async def delete_draft(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not delete the document",
         )
-    await asyncio.to_thread(draft_pictures.delete, workspace_id, draft_id)
+    await asyncio.to_thread(draft_files.delete, workspace_id, draft_id)
     await _announce(store, workspace_id, "deleted", draft_id)
     return {"draft_id": draft_id, "deleted": True}
 
@@ -312,7 +312,7 @@ def _markdown_with_provenance(draft: Dict[str, Any]) -> str:
     who were not in the room when it was generated, and the one thing they need
     to know is that a person approved a machine's draft rather than writing it.
     """
-    lines = [draft_pictures.without(draft["content"]).rstrip(), "", "---", ""]
+    lines = [draft_files.without(draft["content"]).rstrip(), "", "---", ""]
     lines.append(
         "*Written by SyntextAI from this workspace's documents, and approved by "
         "a person before being added to the knowledge base.*"

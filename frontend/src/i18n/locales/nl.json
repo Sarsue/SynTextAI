@@ -827,5 +827,9 @@
   "Everyone opens that address on Mac, Windows, iPhone or Android, and can pin it like an app.": "Iedereen opent dat adres op Mac, Windows, iPhone of Android en kan het vastzetten als een app.",
   "Syntext is free. You pay only for the server and the AI service you choose.": "Syntext is gratis. U betaalt alleen de server en de AI-dienst die u kiest.",
   "Read the full guide": "Lees de volledige handleiding",
-  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Eerst alleen proberen? Start het op uw eigen computer met Docker Desktop:"
+  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Eerst alleen proberen? Start het op uw eigen computer met Docker Desktop:",
+  "Make the video again": "Video opnieuw maken",
+  "Making the video {share}%": "Video wordt gemaakt {share}%",
+  "The video is ready": "De video is klaar",
+  "With the lines and voices as they are here": "Met de regels en stemmen zoals ze hier staan"
 }

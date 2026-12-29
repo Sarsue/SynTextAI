@@ -288,7 +288,7 @@ async def translate(job: addon.Job, inputs: Dict) -> None:
         job, job.workspace_id, title=f"{name} ({language})", made_by="Translate",
         request=f"Translate {document['name']} into {addon.translation.LANGUAGES[language]}",
         content=draft(language, chosen, made, shown, sorted({p["page"] for p in over})),
-        pictures={name: picture.png for name, (_, picture) in shown.items()},
+        files={f"{name}.png": picture.png for name, (_, picture) in shown.items()},
         sources=[{"file_id": document["id"], "file_name": document["name"], "page": p["page"]} for p in chosen])
 
 

@@ -32,7 +32,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from api.services import draft_pictures
+from api.services import draft_files
 
 # Markdown that means something here. Everything else is a paragraph.
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -53,7 +53,7 @@ PROVENANCE = (
 @dataclass
 class Block:
     kind: str                                   # heading | list | table | paragraph | picture
-    text: str = ""                              # a picture's: its name (draft_pictures.py)
+    text: str = ""                              # a picture's: its name (draft_files.py)
     level: int = 0                              # heading only
     # (depth, ordered, text). Ordered is per ITEM, not per list, because an SOP
     # is normally a numbered procedure with unordered notes hanging off its
@@ -137,10 +137,11 @@ def parse_markdown(content: str) -> List[Block]:
             i += 1
             continue
 
-        picture = draft_pictures.LINE.match(stripped)
-        if picture:
+        shown = draft_files.LINE.match(stripped)
+        if shown:                       # a video or a download has no place on paper
             flush_list()
-            blocks.append(Block(kind="picture", text=picture[2]))
+            if shown[2] == "picture":
+                blocks.append(Block(kind="picture", text=shown[3]))
             i += 1
             continue
 

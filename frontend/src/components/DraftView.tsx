@@ -16,9 +16,10 @@
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../api';
+import { ADDON_JOB_EVENT } from './ToolsPanel';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Sparkles, Save, Library, Trash2, X, Loader2, FileText, Download } from 'lucide-react';
+import { Sparkles, Save, Library, Trash2, X, Loader2, FileText, Download, Clapperboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useUserContext } from '../UserContext';
 import { useToast } from '../contexts/ToastContext';
@@ -54,8 +55,8 @@ interface Draft {
     sources: DraftSource[];
     status: 'draft' | 'ingested';
     ingested_file_id: number | null;
-    /** Addresses of the draft's own pictures, by the name its text gives them (api/services/draft_pictures.py). */
-    pictures?: Record<string, string>;
+    /** Addresses of the draft's own pictures, videos and downloads, by "kind:name" (api/services/draft_files.py). */
+    files?: Record<string, string>;
     created_at: string | null;
 }
 
@@ -87,6 +88,8 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
     // how the Save button knows whether there is anything to save, so an
     // untouched draft cannot be "saved" into an identical revision.
     const [saved, setSaved] = useState({ title: '', content: '' });
+    // A draft made by Translate a video can be made again from its corrected lines.
+    const [remaking, setRemaking] = useState<{ id: string; share: number } | null>(null);
     const dirty = title !== saved.title || content !== saved.content;
 
     // Escape closes the document. The X is in the corner and a toast can sit on
@@ -164,6 +167,67 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
             setSaving(false);
         }
     };
+
+    const remakes = Boolean(draft?.files?.['file:subtitles.srt']);
+
+    const handleRemake = async () => {
+        if (!draft) return;
+        setRemaking({ id: '', share: 0 });
+        try {
+            if (dirty) {
+                const saveRes = await authFetch(`/api/v1/drafts/${draftId}`, {
+                    method: 'PATCH', body: JSON.stringify({ title, content }),
+                });
+                if (!saveRes.ok) throw new Error(t('Could not save'));
+                setSaved({ title, content });
+            }
+            const res = await authFetch(`/api/v1/workspaces/${draft.workspace_id}/tools/syntext/translate_video_again/runs`, {
+                method: 'POST', body: JSON.stringify({ draft: draft.id }),
+            });
+            const body = await res.json();
+            if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : t('Could not start the tool.'));
+            setRemaking({ id: body.job_id, share: 0 });
+        } catch (e) {
+            setRemaking(null);
+            addToast((e as Error).message || t('Could not start the tool.'), 'error');
+        }
+    };
+
+    // Told as it goes, and asked for now and then in case a message was missed.
+    const remakingId = remaking?.id;
+    useEffect(() => {
+        if (!remakingId) return;
+        let over = false;
+        const look = async () => {
+            const res = await authFetch(`/api/v1/addon-jobs/${remakingId}`).catch(() => null);
+            if (!res?.ok || over) return;
+            const run = await res.json();
+            if (over) return;
+            if (run.status === 'waiting' || run.status === 'running') {
+                setRemaking({ id: remakingId, share: run.progress?.done ?? 0 });
+                return;
+            }
+            over = true;
+            setRemaking(null);
+            if (run.status !== 'done') {
+                addToast(run.error || t('Stopped'), 'error');
+                return;
+            }
+            const fresh = await authFetch(`/api/v1/drafts/${draftId}`).catch(() => null);
+            if (!fresh?.ok) return;
+            const data: Draft = await fresh.json();
+            setDraft(data);
+            setContent(data.content);
+            setSaved(s => ({ ...s, content: data.content }));
+            setMode('preview');
+            addToast(t('The video is ready'), 'success');
+        };
+        const told = (e: Event) => { if ((e as CustomEvent).detail?.job_id === remakingId) void look(); };
+        window.addEventListener(ADDON_JOB_EVENT, told);
+        const timer = setInterval(look, 5000);
+        return () => { over = true; clearInterval(timer); window.removeEventListener(ADDON_JOB_EVENT, told); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [remakingId, draftId]);
 
     const handleExport = async (format: 'docx' | 'pdf') => {
         setExporting(format);
@@ -381,6 +445,13 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                             : <Download className="size-3.5" />}
                         PDF
                     </Button>
+                    {remakes && (
+                        <Button variant="ghost" size="sm" onClick={handleRemake} disabled={remaking !== null}
+                            title={t('With the lines and voices as they are here')}>
+                            {remaking ? <Loader2 className="size-3.5 animate-spin" /> : <Clapperboard className="size-3.5" />}
+                            {remaking ? t('Making the video {share}%', { share: remaking.share }) : t('Make the video again')}
+                        </Button>
+                    )}
                     {!inKnowledgeBase && (
                         <Button size="sm" onClick={() => setConfirmIngest(true)} disabled={ingesting}>
                             {ingesting ? <Loader2 className="size-3.5 animate-spin" /> : <Library className="size-3.5" />}
@@ -400,14 +471,26 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                         value={content}
                         onChange={e => setContent(e.target.value)}
                         spellCheck
+                        disabled={remaking !== null}
                         aria-label={t('Document text')}
                     />
                 ) : (
                     <article className="draft-rendered">
                         <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
-                            urlTransform={url => url.startsWith('picture:')
-                                ? draft.pictures?.[url.slice(8)] ?? '' : defaultUrlTransform(url)}
+                            urlTransform={url => /^(picture|video|audio|file):/.test(url) ? url : defaultUrlTransform(url)}
+                            components={{
+                                img: ({ src = '', alt }) => {
+                                    const at = draft.files?.[src as string];
+                                    if (!at) return <img src={/^(picture|video|audio):/.test(src as string) ? undefined : src} alt={alt} />;
+                                    if ((src as string).startsWith('video:')) return <video src={at} controls playsInline preload="metadata" aria-label={alt} />;
+                                    if ((src as string).startsWith('audio:')) return <audio src={at} controls preload="metadata" aria-label={alt} />;
+                                    return <img src={at} alt={alt} />;
+                                },
+                                a: ({ href = '', children }) => href.startsWith('file:')
+                                    ? <a className="draft-file" href={draft.files?.[href]} download><Download className="size-3.5" />{children}</a>
+                                    : <a href={href}>{children}</a>,
+                            }}
                         >{content}</ReactMarkdown>
                     </article>
                 )}

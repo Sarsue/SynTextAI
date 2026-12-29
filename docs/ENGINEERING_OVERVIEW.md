@@ -1340,7 +1340,7 @@ we are building should be reused by others"). The translating and its checks mov
 `.picture()`), so a document, a picture and, next, a recording use the same words and
 checks. `addon.documents.pictures` cuts a PDF's diagrams out where Docling marked them
 (kept readings, so PDFs added since 2026-12-23). A draft holds pictures by name
-(`api/services/draft_pictures.py`), on screen and in the Word and PDF copies; what a
+(`api/services/draft_files.py`), on screen and in the Word and PDF copies; what a
 picture says is its description, which is what search gets once the draft is approved.
 
 `api/addon/picture_words.py` finds the words with the OCR documents are read with, takes
@@ -1362,6 +1362,44 @@ recognised and 8 numbers were read differently, among them page footers nobody t
 measured: whether each trade word is right; "Plug Compressor" became a hermetic compressor
 in one run. Seven pictures and six pages took about 3 minutes and 2.8 GB on the dev Mac.
 A stray mark can stay where a letter touched a line. Word and PowerPoint pictures are not done.
+
+Found the same day, after release: the Chinese font has no numbers or Latin letters, so
+"450" was drawn as three empty boxes. `picture_words.Letters` now writes such text with two
+fonts, and a test compares every letter with what a font draws for one it lacks.
+Tables inside a PDF's text were checked too: nine pages of the same manuals into French,
+Spanish and German, 1,037 cells, all in their place, every number the same.
+
+**Translate a video** (2026-12-28; `api/builtin/translate_video.py`). Osas: be exhaustive,
+the PDF translator shipped without its pictures and tables. So the list of what a video
+holds came first: what is said, who says it, music, words on screen, and what could not be
+done, which the draft names. The parts are the toolbox's, for other tools too:
+`addon.media` (hear, tell speakers apart, speak, look, make), `addon.subtitles`,
+`Translator.spoken`. `speech/` gained `/listen` (words with times), `/speakers`, `/voices`
+and `/say`. Video is read and written by `api/addon/film.py`, a process of its own, one
+frame at a time, so an hour of video never sits in the worker's memory.
+
+- **The voice is Supertonic 3**, in place of Kokoro, which Osas had picked from what was on
+  the table: Kokoro has no man in French and no German, Russian, Korean, Dutch or
+  Vietnamese. On the home server's processor it speaks five times faster than it is heard,
+  in 0.65 GB. Whisper heard the numbers right in all ten languages, man and woman. No Chinese.
+- **Who speaks is followed word by word** (CAM++ fingerprints of 1.6 s, grouped). Doing it by
+  sentence merged two men in one real conversation, because a sentence can hold a change of
+  speaker. On 16 made-up talks between LibriSpeech readers not used for tuning: about 1 word in 100 wrong
+  and the right number of people in all 16.
+- **Man or woman is the height of the voice**, cut at 170 Hz: on 980 single clips in 14
+  languages 94% of women and 89% of men right. Between 150 and 190 the draft asks a person.
+  Tried and dropped: a classifier on the fingerprint, worse on every language it had not
+  been trained on. Quiet recordings had no pitch at all until the sound was evened out,
+  which made every woman in them a man.
+- **Time**: a line is translated knowing about how many letters fit, said faster (up to 1.35), then said
+  in fewer words, and only then late, which is named. The first version gave a hard limit,
+  and the model clipped words ("la formation sécu").
+- **Words on screen** are translated once per slide and laid over it as pieces. A piece
+  shows only while what it replaces is still underneath, so a hand passing over the slide
+  passes over the new words.
+- **Not done**: lips, singing, words that move, burned-in captions that change faster than
+  twice a second. A number said as a word ("five") is not checked by code, only digits are.
+  Only made-up videos have been translated so far, not a customer's.
 - In the app, pages 1 to 100 of Goodman GSZC7 (93 have words) took 3 min 44 s. Every
   number was kept; three pages kept some table headings in English, and are listed.
 - Final: 36 manual pages and 18 GDPR articles in 138 s for $0.07, nothing flagged.

@@ -1,4 +1,4 @@
-"""Syntext's speech service: turns recordings into text with timestamps.
+"""Syntext's speech service: turns recordings into text with timestamps, and text into speech.
 
 The worker's media reader (api/ingestion/media.py) calls it. It is its own
 container so the main image stays small and CPU-only: only this one carries
@@ -9,6 +9,10 @@ Docker, api/desktop.py runs it as one more program.
     POST /probe      {"path"}          {"duration": seconds}
     POST /transcribe {"path", "start", "end", "language"?}
          -> {"language", "segments": [{"start", "end", "text"}]}
+    POST /listen     the same, word by word: {"language", "words": [{"start", "end", "text"}]}
+    POST /speakers   {"path", "words": [{"start", "end"}], "most"?}          who says each (speakers.py)
+    GET  /voices     which languages can be spoken, and by which voices (voices.py)
+    POST /say        {"text", "language", "voice", "speed"}                 a WAV, 48,000 samples a second
 
 `path` is an object path under STORAGE_DIR, the same document volume the app
 and worker use, mounted read-only here. A recording is never sent over HTTP,
@@ -45,8 +49,14 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field
+
+try:                            # beside this file in the container, in speech/ without Docker
+    from speech import speakers, voices
+except ImportError:
+    import speakers
+    import voices
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("speech")
@@ -65,6 +75,7 @@ _lock = threading.Lock()          # one transcription at a time
 _model = None
 _device = None
 _last_used = 0.0
+_last_said = 0.0
 _audio_cache: Dict[str, Any] = {}  # {"key": (path, mtime), "audio": ndarray}
 
 
@@ -206,11 +217,11 @@ def _load():
     return _model
 
 
-def _hear(window, language: Optional[str]):
+def _hear(window, language: Optional[str], words: bool = False):
     """(segments, language), on the processor when the card gives up."""
     for last in (False, True):
         try:
-            pieces, info = _load().transcribe(window, language=language, vad_filter=True, beam_size=5)
+            pieces, info = _load().transcribe(window, language=language, vad_filter=True, beam_size=5, word_timestamps=words)
             return list(pieces), info.language
         except Exception as e:
             if last or _device != "cuda":
@@ -267,6 +278,8 @@ def _unload_when_idle() -> None:
     global _model, _last_used
     while True:
         time.sleep(60)
+        if voices.loaded() and time.time() - _last_said > IDLE_UNLOAD_S:
+            voices.unload()
         with _lock:
             if _model is not None and _last_used and time.time() - _last_used > IDLE_UNLOAD_S:
                 _model = None
@@ -307,8 +320,8 @@ def probe(req: Probe) -> Dict[str, Any]:
     return {"duration": round(len(audio) / SAMPLE_RATE, 2)}
 
 
-@app.post("/transcribe")
-def transcribe(req: Window) -> Dict[str, Any]:
+def _heard(req: Window, words: bool):
+    """(what the model heard, the language), for one stretch of a recording."""
     global _last_used
     path = _resolve(req.path)
     with _lock:
@@ -326,19 +339,79 @@ def transcribe(req: Window) -> Dict[str, Any]:
         last = len(audio) if req.end is None else min(len(audio), int(req.end * SAMPLE_RATE))
         window = audio[first:last]
         started = time.time()
-        segments: List[Dict[str, Any]] = []
-        language = req.language
-        if len(window) >= SAMPLE_RATE // 2:
-            pieces, language = _hear(window, req.language)
-            for s in pieces:
-                text = s.text.strip()
-                if text:
-                    segments.append({"start": round(req.start + s.start, 2),
-                                     "end": round(req.start + s.end, 2), "text": text})
+        pieces, language = _hear(window, req.language, words) if len(window) >= SAMPLE_RATE // 2 else ([], req.language)
         _last_used = time.time()
         log.info("%s %.0f-%.0fs: %d segments in %.1fs (%s)", path.name, req.start,
-                 req.start + len(window) / SAMPLE_RATE, len(segments), time.time() - started, language)
-    return {"language": language, "segments": segments}
+                 req.start + len(window) / SAMPLE_RATE, len(pieces), time.time() - started, language)
+    return pieces, language
+
+
+@app.post("/transcribe")
+def transcribe(req: Window) -> Dict[str, Any]:
+    pieces, language = _heard(req, False)
+    return {"language": language, "segments": [
+        {"start": round(req.start + s.start, 2), "end": round(req.start + s.end, 2), "text": s.text.strip()}
+        for s in pieces if s.text.strip()]}
+
+
+@app.post("/listen")
+def listen(req: Window) -> Dict[str, Any]:
+    pieces, language = _heard(req, True)
+    return {"language": language, "words": [
+        {"start": round(req.start + w.start, 2), "end": round(req.start + w.end, 2), "text": w.word}
+        for s in pieces for w in s.words or [] if w.word.strip()]}
+
+
+class Stretch(BaseModel):
+    start: float
+    end: float
+
+
+class Words(BaseModel):
+    path: str
+    words: List[Stretch] = Field(max_length=100_000)
+    most: Optional[int] = Field(None, ge=1, le=20)
+
+
+@app.post("/speakers")
+def who_speaks(req: Words) -> Dict[str, Any]:
+    path = _resolve(req.path)
+    with _lock:
+        try:
+            audio = _audio(path)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"could not read the recording: {e}")
+    try:
+        return speakers.tell_apart(audio, [w.model_dump() for w in req.words], req.most)
+    except Exception as e:
+        log.exception("speakers could not be told apart")
+        raise HTTPException(status_code=503, detail=f"speakers could not be told apart: {e}")
+
+
+@app.get("/voices")
+def which_voices() -> Dict[str, Any]:
+    return {"languages": list(voices.LANGUAGES), **voices.VOICES, "slowest": voices.SLOWEST, "fastest": voices.FASTEST}
+
+
+class Line(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    language: str
+    voice: str
+    speed: float = voices.USUAL
+
+
+@app.post("/say")
+def say(req: Line) -> Response:
+    global _last_said
+    _last_said = time.time()
+    try:
+        samples, rate = voices.say(req.text, req.language, req.voice, req.speed)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        log.exception("the voice could not speak")
+        raise HTTPException(status_code=503, detail=f"no voice: {e}")
+    return Response(voices.wav(samples, rate), media_type="audio/wav")
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["try"]:

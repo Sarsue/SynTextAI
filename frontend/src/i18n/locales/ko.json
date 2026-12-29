@@ -749,5 +749,9 @@
   "Everyone opens that address on Mac, Windows, iPhone or Android, and can pin it like an app.": "누구나 Mac, Windows, iPhone, Android에서 그 주소를 열고 앱처럼 고정할 수 있습니다.",
   "Syntext is free. You pay only for the server and the AI service you choose.": "Syntext는 무료입니다. 선택한 서버와 AI 서비스 비용만 내면 됩니다.",
   "Read the full guide": "전체 안내 읽기",
-  "Just want to try it first? Run it on your own computer with Docker Desktop:": "먼저 써 보고 싶으신가요? Docker Desktop으로 내 컴퓨터에서 실행해 보세요:"
+  "Just want to try it first? Run it on your own computer with Docker Desktop:": "먼저 써 보고 싶으신가요? Docker Desktop으로 내 컴퓨터에서 실행해 보세요:",
+  "Make the video again": "동영상 다시 만들기",
+  "Making the video {share}%": "동영상 만드는 중 {share}%",
+  "The video is ready": "동영상이 준비되었습니다",
+  "With the lines and voices as they are here": "여기 있는 대사와 음성 그대로"
 }

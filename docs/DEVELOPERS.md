@@ -190,7 +190,8 @@ the run id. Follow it with `addon.jobs.get(ctx, id)` and stop it with
 `addon.jobs.stop(ctx, id)`.
 
 The worker shares memory with document reading. Text work fits well; heavy video
-work does not belong there.
+work does not belong there. `addon.media.look` and `addon.media.make` read and write
+video in a program of their own.
 
 ### Built-in tools to copy
 
@@ -292,9 +293,11 @@ number.
 | `addon.search.search` | Search a workspace. Passages come back with their source and place: "page 3", "sheet 2", "at 12:00". |
 | `addon.answers.ask` | Ask the documents a question the way Chat does: the answer and its sources. |
 | `addon.models.ask` | Ask the install's own AI model. `max_tokens` up to 8000 for long writing; `effort` for how much a reasoning model thinks first. `task="translation"` uses the model the install translates with. |
-| `addon.translation.Translator` | `into = Translator(job, "Français", words=[])`. `await into.text(text)` translates words or Markdown and says in `lost` which numbers, codes or units went missing. `await into.picture(png)` does it to the words in a picture and leaves the drawing alone. |
+| `addon.translation.Translator` | `into = Translator(job, "Français", words=[])`. `await into.text(text)` translates words or Markdown and says in `lost` which numbers, codes or units went missing. `await into.picture(png)` does it to the words in a picture and leaves the drawing alone. `await into.spoken([Spoken(text, speaker, voice, room)])` translates what people say, each line with the ones before it in mind and about as long as there is time for. |
+| `addon.media` | `listen` (who says what, and when), `say` (a voice, for the languages in `voices()`), `write_voice`, `look` (the pictures of a video that hold still long enough to read), `translate_screen` (the words on them) and `make` (a new video from one: pictures laid over it, a new voice). A voice must be announced as a machine's: `NOTE` has the words. |
+| `addon.subtitles` | `cut` sentences into subtitles people can read in time, `srt` and `vtt` for files, `picture` to lay one over a video. |
 | `addon.conversations.recent` | The last messages of a chat in the workspace, oldest first. |
-| `addon.results` | `save_text`, `save_draft`, `save_file`, `save_table`. Drafts and files count against the plan's document limit. |
+| `addon.results` | `save_text`, `save_draft`, `save_file`, `save_table`, `read_draft`, `change_draft`. A draft can hold pictures, a video, sound and downloads (`files=`). Drafts and files count against the plan's document limit. |
 | `addon.settings` | `get` and `put`, per install or per workspace. JSON values, up to 64 KB. Not for secrets: read keys from the server's environment. |
 | `addon.CONTRACT` | The contract this toolbox keeps: `2`. |
 

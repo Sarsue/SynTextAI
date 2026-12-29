@@ -132,6 +132,10 @@ languages.
   and tables, and a PDF's diagrams with their words translated, not the page's
   design. Save a filled-in tool as a recipe and run it
   again next month. Plug-ins add their own tools to the same list.
+- **Translate a video.** Subtitles, a man's or a woman's voice for each speaker,
+  and the words on slides and tables, in any of the 11 languages (Chinese has no
+  voice yet, so it gets subtitles). You correct a line in the draft and make the
+  video again. It runs on your own machine except the translating.
 - **Privacy filter.** Before text goes to an AI service outside your install,
   card, bank and ID numbers, emails, phone numbers and your own words are
   hidden, then put back in the answer. Admins tune it in Settings > Privacy,
@@ -398,6 +402,12 @@ the Whisper model (`large-v3-turbo`, about 1.6 GB) on first use. On a GPU it
 takes about 1.5 GB of the card's memory. A recording can be up to 2 GB
 (`MAX_MEDIA_SIZE_MB`). Behind Cloudflare's free plan, no upload over 100 MB gets
 through.
+
+The same service speaks for Translate a video, on the processor, with the
+[Supertonic 3](https://huggingface.co/Supertone/supertonic-3) voices (about 400 MB
+on first use). Their licence allows work use, asks you to say that a machine made
+the voice, and forbids passing it off as a real person. Syntext shows that note at
+the start of each video.
 
 ### A watched folder
 

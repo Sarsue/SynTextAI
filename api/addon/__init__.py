@@ -28,7 +28,9 @@ What it offers:
     addon.answers                 ask a question of a workspace, with citations
     addon.conversations           read a chat in the workspace
     addon.models                  ask the install's own AI model
-    addon.translation             translate words and pictures, with every number checked
+    addon.translation             translate words, pictures and speech, with every number checked
+    addon.media                   hear a recording, tell its speakers apart, speak, make a new video
+    addon.subtitles               cut sentences into subtitles, as a file or on the picture
     addon.results                 save a draft or a file into a workspace
     addon.settings                the add-on's own settings, per install or workspace
 
@@ -50,7 +52,7 @@ app's full reach (core/addons.py). The toolbox makes add-ons steady to write
 and keeps them working across releases; it is not a sandbox.
 """
 from api.addon.context import Context, Device, router, signed_in, static
-from api.addon import answers, conversations, documents, jobs, models, pages, results, search, settings, tools, translation
+from api.addon import answers, conversations, documents, jobs, media, models, pages, results, search, settings, subtitles, tools, translation
 from api.addon.jobs import Job, Stopped
 from api.addon.pages import page
 from api.addon.tools import tool
@@ -59,6 +61,6 @@ CONTRACT = 2
 
 __all__ = [
     "CONTRACT", "Context", "Device", "Job", "Stopped",
-    "answers", "conversations", "documents", "jobs", "models", "page", "pages",
-    "results", "router", "search", "settings", "signed_in", "static", "tool", "tools", "translation",
+    "answers", "conversations", "documents", "jobs", "media", "models", "page", "pages",
+    "results", "router", "search", "settings", "signed_in", "static", "subtitles", "tool", "tools", "translation",
 ]

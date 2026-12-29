@@ -96,6 +96,7 @@ _CSP_POLICY = "; ".join([
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data:" + _storage_src,
+    "media-src 'self'" + _storage_src,
     "connect-src 'self' wss:" + _storage_src,
     # 'self' IS NOT OPTIONAL in frame-src: an explicit frame-src replaces
     # default-src entirely, so omitting it blocks our own origin. Cited documents

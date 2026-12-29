@@ -62,10 +62,10 @@
     font: inherit;
     font-size: 0.8125rem;
     padding: 6px 8px;
-    border: 1px solid var(--border, #e5e5e5);
+    border: 1px solid var(--border-color, #e8e8e8);
     border-radius: 8px;
-    background: var(--background, #fff);
-    color: inherit;
+    background: var(--background-color, #fff);
+    color: var(--text-color, #111);
     resize: vertical;
 }
 .tools-recipe-row {

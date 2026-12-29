@@ -21,7 +21,7 @@ RUN printf '#!/bin/sh\nLD_LIBRARY_PATH="$(ls -d /usr/local/lib/python3.11/site-p
     && chmod +x /entry.sh
 
 WORKDIR /srv
-COPY app.py .
+COPY app.py voices.py speakers.py ./
 
 # Models download on first use into HF_HOME, a volume, so they survive rebuilds.
 ENV HF_HOME=/models PYTHONUNBUFFERED=1

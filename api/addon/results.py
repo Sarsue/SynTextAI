@@ -9,15 +9,16 @@ import asyncio
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from fastapi import HTTPException, status
 
-from api.addon.context import UPLOAD, Context
+from api.addon.context import READ, UPLOAD, Context
 from api.core.limits import assert_can_create_doc
 from api.core.utils import add_document_bytes
 from api.ingestion import SUPPORTED_EXTENSIONS, place_label
-from api.services import draft_pictures
+from api.services import draft_files
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ MAX_FILE_BYTES = 100 * 1024 * 1024  # the upload limit for documents (routes/fil
 
 async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: str, made_by: str,
                      request: Optional[str] = None, sources: Optional[List[Dict[str, Any]]] = None,
-                     pictures: Optional[Dict[str, bytes]] = None) -> int:
+                     files: Optional[Dict[str, Union[bytes, Path]]] = None) -> int:
     """Save Markdown as a draft in the workspace, and return its id.
 
     made_by    the add-on or tool, so people can see where a draft came from
@@ -35,8 +36,9 @@ async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: st
                "Made by <made_by>"
     sources    the passages it was written from, as addon.search returns
                them, so a reader can check it
-    pictures   PNGs by name (small letters, digits and dashes), shown where the
-               text has ![What it is](picture:name) on a line of its own
+    files      bytes, or a Path to them, by name with its ending ("p7-1.png"). The
+               text shows one on a line of its own: ![What it is](picture:p7-1), or
+               video: (.mp4), audio: (.m4a), or [Subtitles](file:subtitles.srt)
 
     A draft is not searched until a person approves it, as with Write. Everyone
     looking at the workspace sees it appear.
@@ -56,11 +58,33 @@ async def save_draft(ctx: Context, workspace_id: int, *, title: str, content: st
     )
     if not draft:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not save the draft")
-    if pictures:
-        await asyncio.to_thread(draft_pictures.save, int(workspace_id), int(draft["id"]), pictures)
+    if files:
+        await asyncio.to_thread(draft_files.save, int(workspace_id), int(draft["id"]), files)
     await _record(ctx, "draft", int(draft["id"]))
     await _announce_draft(ctx, int(workspace_id), int(draft["id"]))
     return int(draft["id"])
+
+
+async def read_draft(ctx: Context, draft_id: int, name: Optional[str] = None) -> Any:
+    """A draft: {"id", "title", "content", "workspace_id"}. With name, that file of it, or None."""
+    draft = await ctx.store.draft_repo.get(int(draft_id))
+    if not draft or not await ctx.can(READ, draft["workspace_id"]):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Draft not found")
+    if name:
+        return await asyncio.to_thread(draft_files.read, draft, name)
+    return {key: draft[key] for key in ("id", "title", "content", "workspace_id")}
+
+
+async def change_draft(ctx: Context, draft_id: int, *, content: str,
+                       files: Optional[Dict[str, Union[bytes, Path]]] = None) -> None:
+    """Put new text, and new files of the same names, in a draft that is there."""
+    draft = await read_draft(ctx, draft_id)
+    await ctx.require(UPLOAD, draft["workspace_id"])
+    if files:
+        await asyncio.to_thread(draft_files.save, draft["workspace_id"], draft["id"], files)
+    if not await ctx.store.draft_repo.update(draft["id"], title=None, content=content):
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not change the draft")
+    await _announce_draft(ctx, draft["workspace_id"], draft["id"])
 
 
 async def _announce_draft(ctx: Context, workspace_id: int, draft_id: int) -> None:

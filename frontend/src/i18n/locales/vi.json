@@ -749,5 +749,9 @@
   "Everyone opens that address on Mac, Windows, iPhone or Android, and can pin it like an app.": "Mọi người mở địa chỉ đó trên Mac, Windows, iPhone hoặc Android và có thể ghim như một ứng dụng.",
   "Syntext is free. You pay only for the server and the AI service you choose.": "Syntext miễn phí. Bạn chỉ trả tiền cho máy chủ và dịch vụ AI mà bạn chọn.",
   "Read the full guide": "Đọc hướng dẫn đầy đủ",
-  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Chỉ muốn dùng thử trước? Chạy trên máy tính của bạn bằng Docker Desktop:"
+  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Chỉ muốn dùng thử trước? Chạy trên máy tính của bạn bằng Docker Desktop:",
+  "Make the video again": "Tạo lại video",
+  "Making the video {share}%": "Đang tạo video {share}%",
+  "The video is ready": "Video đã sẵn sàng",
+  "With the lines and voices as they are here": "Với các dòng và giọng nói như ở đây"
 }

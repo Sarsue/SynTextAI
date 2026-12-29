@@ -879,5 +879,9 @@
   "Everyone opens that address on Mac, Windows, iPhone or Android, and can pin it like an app.": "Все открывают этот адрес на Mac, Windows, iPhone или Android и могут закрепить его как приложение.",
   "Syntext is free. You pay only for the server and the AI service you choose.": "Syntext бесплатен. Вы платите только за сервер и выбранный сервис ИИ.",
   "Read the full guide": "Читать полное руководство",
-  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Хотите сначала попробовать? Запустите на своём компьютере с Docker Desktop:"
+  "Just want to try it first? Run it on your own computer with Docker Desktop:": "Хотите сначала попробовать? Запустите на своём компьютере с Docker Desktop:",
+  "Make the video again": "Создать видео заново",
+  "Making the video {share}%": "Создание видео {share} %",
+  "The video is ready": "Видео готово",
+  "With the lines and voices as they are here": "Со строками и голосами, как здесь"
 }
