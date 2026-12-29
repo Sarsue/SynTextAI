@@ -1400,6 +1400,16 @@ frame at a time, so an hour of video never sits in the worker's memory.
 - **Not done**: lips, singing, words that move, burned-in captions that change faster than
   twice a second. A number said as a word ("five") is not checked by code, only digits are.
   Only made-up videos have been translated so far, not a customer's.
+
+Found on the live server the next day: into Chinese, the model sent a whole table's labels back in
+English, and an unchanged label counted as settled, so nothing was translated and nothing
+said so. Unchanged labels are now asked for once more, and when most of a picture still
+comes back unchanged its words are named in the draft.
+
+**Password reset links had no page** (2026-12-29, found by Osas). Both kinds of link, an
+admin's and the emailed one, pointed at `/#/reset-password/<token>`, which the interface
+never had: it opened the home page and the old password stayed. `frontend/src/ResetPassword.tsx`
+is that page. A test now compares every link the server makes with the interface's pages.
 - In the app, pages 1 to 100 of Goodman GSZC7 (93 have words) took 3 min 44 s. Every
   number was kept; three pages kept some table headings in English, and are listed.
 - Final: 36 manual pages and 18 GDPR articles in 138 s for $0.07, nothing flagged.

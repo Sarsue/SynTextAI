@@ -102,7 +102,7 @@ async def test_a_label_that_lost_its_number_is_asked_for_again_and_then_left():
 
     made = await t.translate_labels(ask, {1: "Wait 3 min", 2: "Replace the board"}, "French")
     assert made == {2: "Remplacer la carte"}
-    assert len(asked) == 2 and "1 must still have: 3" in asked[1] and "Replace the board" not in asked[1]
+    assert len(asked) == 3 and "1 must still have: 3" in asked[1] and "Replace the board" not in asked[1]
 
 
 class _Job:
@@ -153,3 +153,16 @@ def test_chinese_with_numbers_and_letters_has_no_empty_boxes(text):
     l, t, r, b = page.getbbox()
     L, T, R, B = font.getbbox(text, anchor="mm")
     assert abs(l - 300 - L) < 5 and abs(r - 300 - R) < 5 and abs(t - 40 - T) < 3 and abs(b - 40 - B) < 3
+
+
+@pytest.mark.parametrize("second, settled", [("1. 零件\n2. 工具\n3. 螺丝刀\n4. Carrier", [1, 2, 3, 4]), ("1. Part\n2. Tool\n3. Screwdriver\n4. Carrier", [])])
+async def test_labels_sent_back_in_english_are_asked_again_and_never_pass_as_done(second, settled):
+    asked = []
+
+    async def ask(prompt):
+        asked.append(prompt)
+        return "1. Part\n2. Tool\n3. Screwdriver\n4. Carrier" if len(asked) == 1 else second
+
+    made = await t.translate_labels(ask, {1: "Part", 2: "Tool", 3: "Screwdriver", 4: "Carrier"}, "Simplified Chinese")
+    assert sorted(made) == settled and "came back unchanged, not in Simplified Chinese: 1, 2, 3, 4" in asked[1]
+

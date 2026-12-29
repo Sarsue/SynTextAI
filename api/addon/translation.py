@@ -329,9 +329,12 @@ def says_something(label: str) -> bool:
     return bool(_WORD.search(_UNITS.sub(" ", _CODE.sub(" ", label)))) and not _SHORT.match(label)
 
 
-def labels_prompt(labels: Dict[int, str], language: str, words: Sequence[str], lost: Dict[int, List[str]]) -> str:
+def labels_prompt(labels: Dict[int, str], language: str, words: Sequence[str], lost: Dict[int, List[str]], same: Sequence[int] = ()) -> str:
     asked = "\n".join(f"{n}. {text}" for n, text in labels.items())
     again = "".join(f"\n{n} must still have: {', '.join(gone)}" for n, gone in lost.items() if gone)
+    if same:
+        again += (f"\nThese came back unchanged, not in {language}: {', '.join(map(str, same))}. Translate them now. "
+                  "Repeat one only if it is a brand or a name, or is written the same in that language.")
     fixed = ("\nALWAYS TRANSLATE THESE WORDS THIS WAY (a word with no '=' stays as it is):\n"
              + "\n".join(words) + "\n") if words else ""
     return (
@@ -359,18 +362,27 @@ def read_labels(reply: str, asked: Dict[int, str]) -> Dict[int, str]:
 
 
 async def translate_labels(ask, labels: Dict[int, str], language: str, words: Sequence[str] = ()) -> Dict[int, str]:
-    """The labels that came back whole. One that lost a number twice is not among them."""
+    """The labels that came back whole. One that lost a number twice is not among them.
+
+    Nor are labels sent back as they were, when most of them were. Once the model repeated a
+    whole table in English, and that passed for "nothing to change" (2026-12-29)."""
     good: Dict[int, str] = {}
     lost: Dict[int, List[str]] = {}
-    for _ in range(2):
+    same: Dict[int, str] = {}
+    for _ in range(3):
         todo = {n: text for n, text in labels.items() if n not in good}
         if not todo:
             break
-        made = read_labels(await ask(labels_prompt(todo, language, words, lost)), todo)
+        made = read_labels(await ask(labels_prompt(todo, language, words, {n: lost[n] for n in lost if n in todo}, [n for n in same if n in todo])), todo)
         for n, text in made.items():
             lost[n] = missing(labels[n], text)
-            if not lost[n]:
+            if text.casefold() == labels[n].casefold() and n not in same:
+                same[n] = text                      # a brand, or not translated: ask once more
+            elif not lost[n]:
                 good[n] = text
+    kept = [n for n, text in good.items() if text.casefold() == labels[n].casefold()]
+    if len(kept) >= 3 and len(kept) > len(labels) / 2:
+        return {n: text for n, text in good.items() if n not in kept}
     return good
 
 
