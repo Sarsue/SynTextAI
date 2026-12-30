@@ -413,6 +413,8 @@ async def retrieve_files(
         db_files = paginated_result.get('items', [])
         total_files = paginated_result.get('total', 0)
 
+        why = await store.agent_run_repo.why_failed([f["id"] for f in db_files if f.get("processing_status") == "failed"])
+
         # Construct the response to match the frontend's expectation
         response_items = [
             {
@@ -427,6 +429,7 @@ async def retrieve_files(
                 # without this the row looks healthy and is silently never
                 # cited, which is the confusion this feature exists to remove.
                 "superseded_by_id": f.get("superseded_by_id"),
+                "problem": why.get(f["id"]),
             }
             for f in db_files
         ]

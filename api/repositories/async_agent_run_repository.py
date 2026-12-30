@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import uuid
 
 import logging
@@ -19,6 +19,18 @@ logger = logging.getLogger(__name__)
 
 class AsyncAgentRunRepository(AsyncBaseRepository):
     """Async repository for durable agent run enqueuing."""
+
+    async def why_failed(self, file_ids: List[int]) -> Dict[int, str]:
+        """What to tell a person about files that could not be read, where there is something
+        plain to say. A technical error stays in the log."""
+        if not file_ids:
+            return {}
+        async with self.get_async_session() as session:
+            rows = await session.execute(
+                select(AgentRunORM.file_id, AgentRunORM.result).distinct(AgentRunORM.file_id)
+                .where(AgentRunORM.file_id.in_(file_ids), AgentRunORM.run_type == "ingest_file")
+                .order_by(AgentRunORM.file_id, AgentRunORM.created_at.desc()))
+            return {fid: result["plain"] for fid, result in rows if isinstance(result, dict) and result.get("plain")}
 
     async def retry_ingest(self, file_id: int) -> bool:
         """Queue a failed document to be read again. False when it has not failed.

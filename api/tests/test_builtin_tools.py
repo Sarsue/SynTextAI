@@ -69,7 +69,7 @@ async def test_listed_tools_speak_every_interface_language():
     """Their titles sit in the same list as Chat and Find, which are translated."""
     # The files in frontend/src/i18n/locales, which the API image does not carry.
     locales = ("de", "es", "fr", "it", "ko", "nl", "pt", "ru", "vi", "zh")
-    for key in ("syntext.summarize", "syntext.tidy"):
+    for key in ("syntext.summarize", "syntext.tidy", "syntext.fill_template"):
         spec = tools._tools[key]
         fields = set(spec.form["properties"]) | set((spec.settings or {}).get("properties", {}))
         for language in locales:

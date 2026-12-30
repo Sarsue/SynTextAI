@@ -278,3 +278,7 @@
     background: transparent;
     white-space: nowrap;
 }
+
+/* Why a file could not be read, under its name. */
+.file-link { flex-wrap: wrap; }
+.file-problem { flex-basis: 100%; font-size: 12px; white-space: normal; color: var(--text-muted, #666); }

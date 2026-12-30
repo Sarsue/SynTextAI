@@ -31,6 +31,8 @@ export interface UploadedFile {
     // answering questions, so the list has to say so: otherwise it sits there
     // looking healthy and is never cited, with nothing explaining why.
     superseded_by_id?: number | null;
+    /** Why it could not be read, when there is something plain to say. */
+    problem?: string | null;
 }
 
 export interface KeyConcept {

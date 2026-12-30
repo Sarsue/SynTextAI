@@ -350,10 +350,11 @@ async def test_tidy_is_in_the_tools_menu_on_desktop_but_not_on_phones(store, ten
     ws = await tenant.workspace("Tidy menu")
     listed = [t for t in await addon.tools.available(_ctx(store, tenant.owner), ws) if t["addon"] == "syntext"]
     desktop = [t["name"] for t in listed]
-    # Each starts from one file. The two Translates share a name, so no file type may show both.
-    assert {t["group"] for t in listed} == {"change"}
+    # Each starts from one file, but a filled-in template is something new. The two Translates
+    # share a name, so no file type may show both.
+    assert {t["name"] for t in listed if t["group"] != "change"} == {"fill_template"}
     first, second = (set(t["form"]["properties"]["document"]["accept"]) for t in listed if t["title"] == "Translate")
     assert not first & second
     phone_ctx = addon.Context(user_id=tenant.owner, language=None, device=addon.Device(kind="phone"), store=store)
     phone = [t["name"] for t in await addon.tools.available(phone_ctx, ws) if t["addon"] == "syntext"]
-    assert desktop == ["summarize", "tidy", "translate", "translate_video"] and phone == ["summarize", "translate", "translate_video"]
+    assert desktop == ["fill_template", "summarize", "tidy", "translate", "translate_video"] and phone == ["fill_template", "summarize", "translate", "translate_video"]

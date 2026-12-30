@@ -774,5 +774,7 @@
   "Pick a file first.": "请先选择文件。",
   "There are no files here yet. Add one first.": "这里还没有文件。请先添加一个。",
   "What to do with it": "要做什么",
-  "Nothing here works on that type of file.": "这里没有适用于该类型文件的功能。"
+  "Nothing here works on that type of file.": "这里没有适用于该类型文件的功能。",
+  "Your template, filled in as this page reads": "您的模板，按本页内容填写",
+  "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube 拒绝发送此视频。请几分钟后重试，或直接添加视频文件。"
 }

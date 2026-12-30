@@ -852,5 +852,7 @@
   "Pick a file first.": "Kies eerst een bestand.",
   "There are no files here yet. Add one first.": "Er zijn hier nog geen bestanden. Voeg er eerst een toe.",
   "What to do with it": "Wat u ermee wilt doen",
-  "Nothing here works on that type of file.": "Hier werkt niets met dat type bestand."
+  "Nothing here works on that type of file.": "Hier werkt niets met dat type bestand.",
+  "Your template, filled in as this page reads": "Uw sjabloon, ingevuld zoals op deze pagina",
+  "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube weigerde deze video te sturen. Probeer het over een paar minuten opnieuw of voeg het videobestand zelf toe."
 }

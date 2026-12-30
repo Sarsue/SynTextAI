@@ -554,6 +554,12 @@ async def process_agent_run(run_id: uuid.UUID) -> None:
                                        finished_at=datetime.utcnow())
                 return
             except Exception as e:
+                from api.ingestion.links import LinkRefused
+                if isinstance(e, LinkRefused):              # its message is for the person: the file list shows it
+                    await update_file_status(int(file_id), "failed", error=str(e))
+                    await update_agent_run(run_id, status="failed", last_error=str(e)[:2000], result={"plain": str(e)},
+                                           finished_at=datetime.utcnow())
+                    return
                 try:
                     await update_file_status(int(file_id), "failed", error=str(e))
                 except Exception:

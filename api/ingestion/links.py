@@ -34,6 +34,7 @@ import os
 import re
 import socket
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Dict, Tuple
 from urllib.parse import urljoin, urlparse
@@ -190,6 +191,13 @@ def youtube_info(url: str) -> Dict[str, Any]:
     }
 
 
+# YouTube turns away a request now and then ("403", 2026-12-30: the same video came a minute
+# later). Waited for and asked again, twice. When it asks whether this is a person, it is
+# not, so nothing here tries again or gets around that.
+YOUTUBE_WAITS = (10, 40)
+YOUTUBE_REFUSED = "YouTube refused to send this video. Try again in a few minutes, or add the video file itself."
+
+
 def fetch_youtube_audio(url: str, object_path: str) -> int:
     """Download the video's audio track and store it at object_path.
 
@@ -202,8 +210,16 @@ def fetch_youtube_audio(url: str, object_path: str) -> int:
         opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "noprogress": True,
                 "format": "bestaudio[ext=m4a]",
                 "outtmpl": str(Path(tmp) / "audio.%(ext)s")}
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([url])
+        for wait in (*YOUTUBE_WAITS, None):
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    ydl.download([url])
+                break
+            except yt_dlp.utils.DownloadError as e:
+                logger.warning(f"YouTube refused {url}: {e}")
+                if wait is None or "403" not in str(e):
+                    raise LinkRefused(YOUTUBE_REFUSED) from e
+            time.sleep(wait)
         files = list(Path(tmp).glob("audio.*"))
         if not files:
             raise RuntimeError("yt-dlp produced no audio file")

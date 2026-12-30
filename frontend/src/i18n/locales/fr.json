@@ -852,5 +852,7 @@
   "Pick a file first.": "Choisissez d’abord un fichier.",
   "There are no files here yet. Add one first.": "Il n’y a pas encore de fichier ici. Ajoutez-en un d’abord.",
   "What to do with it": "Que faire avec",
-  "Nothing here works on that type of file.": "Rien ici ne fonctionne avec ce type de fichier."
+  "Nothing here works on that type of file.": "Rien ici ne fonctionne avec ce type de fichier.",
+  "Your template, filled in as this page reads": "Votre modèle, rempli comme sur cette page",
+  "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube a refusé d’envoyer cette vidéo. Réessayez dans quelques minutes, ou ajoutez le fichier vidéo lui-même."
 }

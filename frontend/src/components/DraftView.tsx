@@ -57,6 +57,8 @@ interface Draft {
     ingested_file_id: number | null;
     /** Addresses of the draft's own pictures, videos and downloads, by "kind:name" (api/services/draft_files.py). */
     files?: Record<string, string>;
+    /** Made from the person's own Word template: Word downloads that, filled in. */
+    template?: boolean;
     created_at: string | null;
 }
 
@@ -426,14 +428,14 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                         size="sm"
                         onClick={() => handleExport('docx')}
                         disabled={exporting !== null}
-                        title={t('Download as a Word document')}
+                        title={draft.template ? t('Your template, filled in as this page reads') : t('Download as a Word document')}
                     >
                         {exporting === 'docx'
                             ? <Loader2 className="size-3.5 animate-spin" />
                             : <Download className="size-3.5" />}
                         Word
                     </Button>
-                    <Button
+                    {!draft.template && <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleExport('pdf')}
@@ -444,7 +446,7 @@ const DraftView: React.FC<DraftViewProps> = ({ draftId, onClose, onIngested, onD
                             ? <Loader2 className="size-3.5 animate-spin" />
                             : <Download className="size-3.5" />}
                         PDF
-                    </Button>
+                    </Button>}
                     {remakes && (
                         <Button variant="ghost" size="sm" onClick={handleRemake} disabled={remaking !== null}
                             title={t('With the lines and voices as they are here')}>

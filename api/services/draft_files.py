@@ -63,6 +63,11 @@ def read(draft: Dict, name: str) -> Optional[bytes]:
     return get_backend().read(_path(draft["workspace_id"], draft["id"], name))
 
 
+def has(draft: Dict, name: str) -> bool:
+    path = _path(draft["workspace_id"], draft["id"], name)
+    return path in set(get_backend().list_prefix(path))
+
+
 def pictures(draft: Dict) -> Dict[str, bytes]:
     """The PNGs a draft shows, by name, for its Word and PDF copies."""
     found = {name: read(draft, f"{name}.png") for kind, name in named(draft["content"]) if kind == "picture"}

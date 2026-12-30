@@ -904,5 +904,7 @@
   "Pick a file first.": "Сначала выберите файл.",
   "There are no files here yet. Add one first.": "Здесь пока нет файлов. Сначала добавьте файл.",
   "What to do with it": "Что с ним сделать",
-  "Nothing here works on that type of file.": "Для файлов этого типа здесь ничего нет."
+  "Nothing here works on that type of file.": "Для файлов этого типа здесь ничего нет.",
+  "Your template, filled in as this page reads": "Ваш шаблон, заполненный как на этой странице",
+  "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube отказался отдать это видео. Повторите через несколько минут или добавьте сам видеофайл."
 }

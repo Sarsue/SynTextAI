@@ -353,6 +353,9 @@ const KnowledgeBaseComponent: React.FC<KnowledgeBaseComponentProps> = ({ onFileC
                                                     return <>{icon} {label}</>;
                                                 })()}
                                             </span>
+                                            {currentFile.status === 'failed' && currentFile.problem && (
+                                                <span className="file-problem">{t(currentFile.problem)}</span>
+                                            )}
                                             {/* Say why this document is never
                                                 cited. Without it the row looks
                                                 healthy and silently answers

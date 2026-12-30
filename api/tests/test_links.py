@@ -94,3 +94,42 @@ async def test_a_web_page_becomes_a_document_and_is_queued(store, tenant, client
     again = await client.as_(tenant.owner).post(f"/api/v1/files/link?workspace_id={ws}",
                                                 json={"url": "https://example.com/leave"})
     assert again.status_code == 409
+
+
+async def test_a_refusal_by_youtube_is_waited_for_and_then_said_plainly(monkeypatch, tmp_path, store, tenant, client):
+    import yt_dlp
+    said = []
+
+    class Refuses:
+        def __init__(self, opts): self.opts = opts
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def download(self, urls):
+            message = said.pop(0)
+            if message:
+                raise yt_dlp.utils.DownloadError(message)
+            open(self.opts["outtmpl"].replace("%(ext)s", "m4a"), "wb").write(b"sound")
+    waited = []
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", Refuses)
+    monkeypatch.setattr(links.time, "sleep", waited.append)
+    monkeypatch.setenv("STORAGE_BACKEND", "local")
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
+    said[:] = ["HTTP Error 403: Forbidden", None]
+    assert links.fetch_youtube_audio("https://youtu.be/x", "workspaces/1/1-a.m4a") == 5 and waited == [10]
+    # Asked whether it is a person, it does not try again.
+    said[:] = ["Sign in to confirm you're not a bot"]
+    with pytest.raises(links.LinkRefused, match="refused to send this video"):
+        links.fetch_youtube_audio("https://youtu.be/x", "workspaces/1/1-b.m4a")
+    assert waited == [10]
+
+    ws = await tenant.workspace("Why")
+    file_id = await store.file_repo.add_file(user_id=tenant.owner, file_name="talk.m4a", file_url="", workspace_id=ws)
+    async with store.agent_run_repo.get_async_session() as session:
+        from sqlalchemy import text
+        await session.execute(text("UPDATE files SET processing_status = 'failed' WHERE id = :f"), {"f": file_id})
+        await session.execute(text("INSERT INTO agent_runs (run_type, agent_name, agent_version, status, payload, result, user_id, workspace_id, file_id, priority, attempts, max_attempts) "
+                                   "VALUES ('ingest_file', 'ingestion', '1', 'failed', '{}', CAST(:r AS jsonb), :u, :w, :f, 100, 0, 1)"),
+                              {"r": '{"plain": "' + links.YOUTUBE_REFUSED + '"}', "u": tenant.owner, "w": ws, "f": file_id})
+        await session.commit()
+    listed = (await client.as_(tenant.owner).get(f"/api/v1/files?workspace_id={ws}")).json()["items"]
+    assert listed[0]["problem"] == links.YOUTUBE_REFUSED

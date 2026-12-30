@@ -135,6 +135,11 @@ languages.
   and tables, and a PDF's diagrams with their words translated, not the page's
   design. Save a filled-in tool as a recipe and run it
   again next month. Plug-ins add their own tools to the same list.
+- **Fill in a template.** Give it your own Word template and say what it is for.
+  It finds the blanks, fills them from your documents, and shows the words each
+  answer came from. What your documents do not say stays empty and highlighted,
+  and nobody's signature is filled in. You correct it on the page, then download
+  your own template, with its layout kept.
 - **Translate a video.** Subtitles, a man's or a woman's voice for each speaker,
   and the words on slides and tables, in any of the 11 languages (Chinese has no
   voice yet, so it gets subtitles). You correct a line in the draft and make the

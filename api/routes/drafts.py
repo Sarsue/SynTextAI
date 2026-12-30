@@ -28,7 +28,7 @@ from ..core.rate_limit import limiter, UPLOAD_RATE_LIMIT
 from ..core.utils import add_document_bytes
 from ..core.websocket_manager import websocket_manager
 from ..repositories.repository_manager import RepositoryManager
-from ..services import draft_files
+from ..services import draft_files, word_template
 from ..services.document_export import markdown_to_docx, markdown_to_pdf, safe_filename
 
 logger = logging.getLogger(__name__)
@@ -116,7 +116,9 @@ async def get_draft(
     store: RepositoryManager = Depends(get_store),
 ):
     draft = await _authorized_draft(draft_id, user_data["user_id"], store, Capability.READ)
-    return {**draft, "files": await asyncio.to_thread(draft_files.links, draft)}
+    return {**draft, "files": await asyncio.to_thread(draft_files.links, draft),
+            # Word is then the person's own template, filled in, and there is no PDF of it.
+            "template": await asyncio.to_thread(draft_files.has, draft, word_template.KEPT)}
 
 
 @drafts_router.patch("/{draft_id}")
@@ -188,12 +190,16 @@ async def export_draft(
     build, media_type, human_name = _EXPORT_FORMATS[chosen]
 
     draft = await _authorized_draft(draft_id, user_data["user_id"], store, Capability.READ)
+    template = await asyncio.to_thread(draft_files.read, draft, word_template.KEPT)
+    if template and chosen == "pdf":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="This is your own Word template. Download it as Word, then save it as a PDF there.")
 
     try:
         # Both writers are synchronous and a long document is real work, so this
         # goes to a thread rather than stalling the event loop for every other
         # request on the process.
-        payload = await asyncio.to_thread(
+        payload = await asyncio.to_thread(word_template.from_draft, template, draft["content"]) if template else await asyncio.to_thread(
             build,
             draft["content"],
             title=draft["title"],
@@ -251,14 +257,17 @@ async def ingest_draft(
     workspace_id = draft["workspace_id"]
     await assert_can_create_doc(store, user_id, workspace_id=workspace_id)
 
-    filename = f"{draft['title']}.md"
+    # A filled-in template goes in as the Word document itself, not as the list it was checked in.
+    template = await asyncio.to_thread(draft_files.read, draft, word_template.KEPT)
+    filename = safe_filename(draft["title"], "docx") if template else f"{draft['title']}.md"
     if await store.file_repo.file_name_exists_in_workspace(workspace_id, filename):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A document with that name is already in this workspace. Rename it first.",
         )
 
-    payload = _markdown_with_provenance(draft).encode("utf-8")
+    payload = (await asyncio.to_thread(word_template.from_draft, template, draft["content"]) if template
+               else _markdown_with_provenance(draft).encode("utf-8"))
     file_id = await add_document_bytes(
         store, user_id=user_id, workspace_id=workspace_id,
         filename=filename, data=payload, language="English",

@@ -15,7 +15,7 @@ MAX_PROMPT_CHARS = 200_000
 
 
 EFFORTS = ("none", "low", "medium", "high")
-TASKS = ("writing", "translation")
+TASKS = ("writing", "translation", "facts")
 
 
 async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str | None = None,
@@ -28,8 +28,10 @@ async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str |
     long writing wants "low". Ignored by models that do not reason.
 
     task is what the model is for. "translation" goes to the model the install
-    translates with, which knows more languages; anything else to the one that
-    answers questions.
+    translates with, which knows more languages. "facts", taking exact values out of
+    passages and checking them, goes there too: filling in templates on 2026-12-30 it kept
+    another product's figures out where the smaller model did not. Anything else goes to
+    the one that answers questions.
     """
     if getattr(ctx, "uses_model", True) is False:
         raise ValueError("This tool is declared uses_model=False, so it may not ask the AI model")
@@ -44,7 +46,7 @@ async def ask(ctx: Context, prompt: str, *, max_tokens: int = 800, effort: str |
     if task not in TASKS:
         raise ValueError(f"task must be one of {TASKS}")
     options = {"reasoning_effort": effort}
-    if task == "translation" and llm_service.TRANSLATION_MODEL != llm_service.CHAT_MODEL:
+    if task in ("translation", "facts") and llm_service.TRANSLATION_MODEL != llm_service.CHAT_MODEL:
         # Without the effort setting, which some models refuse.
         options = {"model": llm_service.TRANSLATION_MODEL}
     reply = await llm_service.gradient_chat(prompt, max_tokens=max(16, min(int(max_tokens), 8000)), **options)

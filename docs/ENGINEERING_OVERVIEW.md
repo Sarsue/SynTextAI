@@ -224,6 +224,10 @@ pinning. Measured: the MIT 6.006 lecture's 42 MB audio stored in 8.7 s;
 Wikipedia, MIT OCW and BBC pages read cleanly (Wikipedia refuses a generic
 user agent, so the reader names itself). Not yet: playlists, X, Reddit, pages
 that need a sign-in or JavaScript.
+  YouTube refuses a download now and then (403; on 2026-12-30 the same video came a minute later), so
+  the worker waits 10 and 40 seconds and asks again. If it still says no, or asks whether this is a
+  person, the file list says so in plain words (`why_failed`); nothing tries to get around it. yt-dlp's
+  optional JavaScript helper (deno, 44 MB) was tried and made no difference, so it is not installed.
 
 **Audio and video** (`api/ingestion/media.py`, `speech/`, 2026-12-10): .mp3,
 .m4a, .wav, .mp4, .mov, .webm. The speech service is its own container
@@ -1384,6 +1388,35 @@ Found the same day, after release: the Chinese font has no numbers or Latin lett
 fonts, and a test compares every letter with what a font draws for one it lacks.
 Tables inside a PDF's text were checked too: nine pages of the same manuals into French,
 Spanish and German, 1,037 cells, all in their place, every number the same.
+
+**Fill in a template** (2026-12-30; `api/builtin/fill_template.py`, `api/services/word_template.py`,
+`addon.template`). Osas asked for documents from a template. The person's own .docx comes back
+filled in, not a new document that looks like it: only what goes in a blank is written, so fonts,
+logo, tables and headers stay. What a blank is, is code: bracketed and braced names, lines, XXXX,
+highlighted words, Word's content controls, old form fields, merge fields, tick boxes, empty cells
+and rows, "Label:" with nothing after it, a heading with nothing under it; in the page, headers,
+footers and text boxes. `test_word_template.py` builds each as Word writes it. A signature, and the
+date beside it, is found and never filled.
+
+- **The draft is the form.** Each blank is an entry with its source quoted under it; the ones left
+  empty come first. Nothing filled is stored: Word is built from the draft's text when it is
+  downloaded, so it always matches the page. Approving puts that .docx in the knowledge base. There
+  is no PDF of it, because nothing here turns Word into PDF faithfully.
+- **How an answer is trusted.** The quote must be in the passage, every number and every name in the
+  answer must be in what was read, a choice must be on the list. Then a second question to the model asks
+  only whether each quote proves its answer for this template. One more search for what failed, then
+  it is left empty.
+- **Measured** on five templates over real documents (service manuals, tax and safety guides, clinic
+  policies; one template in French over English documents), 65 blanks with known answers, 21 of them
+  not in the documents: 60 right, 4 left empty, 1 true but vague, none made up. One run each, about
+  one to two minutes a template. gpt-oss-20b gave 9 wrong, among them "Customer: Goodman" and Carrier's
+  ratings in a Goodman report, and could not judge its own proof; gpt-oss-120b was no better and slower.
+  So it uses the model that translates (`task="facts"`).
+- An example with a blank number in it ("blank": 3) made the model answer about blank 3 whichever was
+  asked. The prompts now carry the real numbers, and an answer nobody checked is dropped.
+- More than three searches at once and the reranker times out.
+- **Not done:** footnotes, pictures to put in, .dotx files, plain-word instructions nothing marks as
+  such, templates with program code. A template in the workspace is itself searched by Chat.
 
 **Translate a video** (2026-12-28; `api/builtin/translate_video.py`). Osas: be exhaustive,
 the PDF translator shipped without its pictures and tables. So the list of what a video
