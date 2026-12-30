@@ -11,8 +11,14 @@
  * Every other tool's form and results are drawn in the main area (`stage`, through
  * a portal, so the tool keeps its state while its name stays in this list). On a
  * phone the list is in the Knowledge tab and picking a tool opens the main tab.
- * An add-on's own pages are in the list too (2026-12-13), each in a frame that
- * knows the workspace and the language.
+ * An add-on's own pages are here too (2026-12-13), each in a frame that knows the
+ * workspace and the language.
+ *
+ * Three groups (Osas, 2026-12-29): the list grew with every tool, so the menu is
+ * now what a person wants to do, and stays three long. Ask: Chat and Find. Change:
+ * pick a file, then see only what works on that type. Create: Write and Make a video.
+ * Each tool says its group (api/addon/tools.py). Ask and Create show their tools as
+ * buttons over the main area (`bar`); Change shows its own under the file.
  * Live progress arrives on the same socket as upload progress (UserContext,
  * 'addon_job'); the list also reloads on focus.
  *
@@ -22,7 +28,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AppWindow, Wrench, Square, FileText, Loader2, MessageSquare, Search, PenLine } from 'lucide-react';
+import { Wrench, Square, FileText, Loader2, MessageSquare, PenLine } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useT } from '../i18n';
 import { useUserContext } from '../UserContext';
@@ -36,7 +42,10 @@ type Field = SchemaField;
 type FieldWords = { title?: string; description?: string };
 type Words = { title?: string; description?: string; fields?: Record<string, FieldWords> };
 
+type Group = 'ask' | 'change' | 'create';
+
 interface Tool {
+    group: Group;
     addon: string;
     name: string;
     title: string;
@@ -49,6 +58,7 @@ interface Tool {
 
 /** An add-on's own page (api/addon/pages.py), shown in a frame. */
 interface Page {
+    group: Group;
     addon: string;
     name: string;
     title: string;
@@ -84,13 +94,18 @@ interface ToolsPanelProps {
     onOpenFile: (fileId: number) => void;
     /** A run finished and made something: reload that list. */
     onResults: (kinds: ('draft' | 'file')[]) => void;
-    /** The open tool: 'chat', 'find', 'write' or '<addon>.<name>'. */
+    /** The open tool: 'chat', 'find', 'write' or '<addon>.<name>'. 'change' is
+     *  Change before anything was picked in it. */
     active: string;
     onActivate: (key: string, title: string) => void;
     /** Writing a document needs the same permission as an upload. */
     canWrite: boolean;
     /** Where the open tool's form and results are drawn. */
     stage: HTMLElement | null;
+    /** The workspace's files. When they change, a new one can be picked at once. */
+    files: unknown;
+    /** Where the buttons of the open group are drawn, over the main area. */
+    bar: HTMLElement | null;
     /** A run opened from History: shown first, above the recent runs. */
     openedRun?: string | null;
     /** Goes up when someone presses New: the form starts again, empty. */
@@ -104,7 +119,7 @@ const keyOf = (tool: { addon: string; name: string }) => `${tool.addon}.${tool.n
 const FINAL = new Set(['done', 'failed', 'stopped']);
 
 const ToolsPanel: React.FC<ToolsPanelProps> = ({
-    workspaceId, onOpenDraft, onOpenFile, onResults, active, onActivate, canWrite, stage, openedRun = null, fresh = 0, onStarted,
+    workspaceId, onOpenDraft, onOpenFile, onResults, active, onActivate, canWrite, stage, bar, files, openedRun = null, fresh = 0, onStarted,
 }) => {
     const { user } = useUserContext();
     const { t, language } = useT();
@@ -116,6 +131,8 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     const [picked, setPicked] = useState<Tool | null>(null);
     const [values, setValues] = useState<Record<string, unknown>>({});
     const [docs, setDocs] = useState<Doc[]>([]);
+    // Change: the file picked first. It fills the open tool's document field.
+    const [file, setFile] = useState<number | undefined>();
     const [problem, setProblem] = useState<string | null>(null);
     const [opened, setOpened] = useState<Run | null>(null);
     const openedRow = useRef<HTMLLIElement | null>(null);
@@ -151,11 +168,11 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
         }
     }, [user, workspaceId]);
 
-    useEffect(() => { setPicked(null); load(); }, [load]);
+    useEffect(() => { setPicked(null); setFile(undefined); load(); }, [load]);
 
     // The open tool follows `active`. One this workspace does not offer gives way to Chat.
     useEffect(() => {
-        if (['chat', 'find', 'write'].includes(active)) { setPicked(null); return; }
+        if (['chat', 'find', 'write', 'change'].includes(active)) { setPicked(null); return; }
         if (pages.some(x => keyOf(x) === active)) { setPicked(null); return; }
         const tool = tools.find(x => keyOf(x) === active);
         if (!tool) { if (tools.length) onActivate('chat', t('Chat')); return; }
@@ -202,6 +219,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     useEffect(() => {
         setOpened(null);
         if (!openedRun) return;
+        setFile(undefined);
         let left = false;
         apiFetch(`/api/v1/addon-jobs/${openedRun}`)
             .then(res => res.ok ? res.json() : Promise.reject(res))
@@ -216,6 +234,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     }, [opened]);
 
     useEffect(() => {
+        if (fresh) setFile(undefined);
         if (fresh && picked) void choose(picked);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fresh]);
@@ -224,13 +243,19 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
         ? Object.entries(picked.form.properties).filter(([, f]) => f.format === 'document')
         : [], [picked]);
 
+    const changing = active === 'change' || picked?.group === 'change';
+    // The field the picked file fills. Any other document field is asked for in the form.
+    const fileKey = changing ? documentFields[0]?.[0] : undefined;
+    const filled = fileKey ? { ...values, [fileKey]: file } : values;
+
+    const needsDocs = changing || documentFields.length > 0;
     useEffect(() => {
-        if (!documentFields.length || workspaceId === null) { setDocs([]); return; }
+        if (!needsDocs || workspaceId === null) { setDocs([]); return; }
         apiFetch(`/api/v1/files?workspace_id=${workspaceId}&page=1&page_size=100`)
             .then(res => res.ok ? res.json() : { items: [] })
             .then(data => setDocs(data.items || []))
             .catch(() => setDocs([]));
-    }, [documentFields, workspaceId]);
+    }, [needsDocs, workspaceId, files]);
 
     const toolPath = (tool: Tool) => `/api/v1/workspaces/${workspaceId}/tools/${tool.addon}/${tool.name}`;
 
@@ -316,12 +341,13 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
 
     const run = async () => {
         if (!picked || workspaceId === null) return;
-        const missing = (picked.form.required || []).find(k => values[k] === undefined || values[k] === '');
+        if (fileKey && file === undefined && picked.form.required?.includes(fileKey)) { setProblem(t('Pick a file first.')); return; }
+        const missing = (picked.form.required || []).find(k => filled[k] === undefined || filled[k] === '');
         if (missing) { setProblem(t('Fill in {field}.', { field: fieldTitle(picked, missing) })); return; }
         setStarting(true);
         setProblem(null);
         // Lists go without their blank lines.
-        const sent = cleanValues(values);
+        const sent = cleanValues(filled);
         try {
             const res = await apiFetch(`${toolPath(picked)}/runs`, {
                 method: 'POST',
@@ -350,7 +376,13 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
     };
 
     const live = (key: string) => runs.some(r => `${r.addon}.${r.job}` === key && !FINAL.has(r.status));
-    const isActive = (r: Run) => `${r.addon}.${r.job}` === active;
+    const toolOf = (r: Run) => tools.find(x => keyOf(x) === `${r.addon}.${r.job}`);
+    // Translate is two tools with one title, for a document and for a video: one list of runs.
+    const isActive = (r: Run) => {
+        const tool = toolOf(r);
+        if (!tool) return false;
+        return picked ? tool.addon === picked.addon && tool.title === picked.title : changing && tool.group === 'change';
+    };
     // The live copy of the opened run when it is also a recent one.
     const first = opened && isActive(opened) ? runs.find(r => r.id === opened.id) || opened : null;
     const openRuns = [...(first ? [first] : []), ...runs.filter(r => isActive(r) && r.id !== first?.id)];
@@ -371,11 +403,53 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
         event.preventDefault();
         openPage(to, link.search);
     };
-    const ownScreens = [
-        { key: 'chat', title: t('Chat'), icon: MessageSquare },
-        { key: 'find', title: t('Find'), icon: Search },
-        ...(canWrite ? [{ key: 'write', title: t('Write'), icon: PenLine }] : []),
+    const choices: { key: string; title: string; group: Group; open: () => void }[] = [
+        ...[
+            { key: 'chat', title: t('Chat'), group: 'ask' as const },
+            { key: 'find', title: t('Find'), group: 'ask' as const },
+            ...(canWrite ? [{ key: 'write', title: t('Write a document'), group: 'create' as const }] : []),
+        ].map(x => ({ ...x, open: () => onActivate(x.key, x.title) })),
+        ...tools.map(x => ({ key: keyOf(x), title: titleOf(x), group: x.group, open: () => onActivate(keyOf(x), titleOf(x)) })),
+        ...pages.map(x => ({ key: keyOf(x), title: pageTitle(x), group: x.group, open: () => openPage(x) })),
     ];
+    const group: Group = changing ? 'change' : choices.find(x => x.key === active)?.group || 'ask';
+    const openChange = () => onActivate('change', t('Change'));
+    const groups = [
+        { key: 'ask' as const, title: t('Ask'), icon: MessageSquare },
+        { key: 'change' as const, title: t('Change'), icon: Wrench },
+        { key: 'create' as const, title: t('Create'), icon: PenLine },
+    ].map(g => ({ ...g, choices: choices.filter(x => x.group === g.key) })).filter(g => g.choices.length);
+
+    // What Change can do with a file: the tools whose first document field takes that type.
+    const takes = (tool: Tool, id: number | undefined) => {
+        const field = Object.values(tool.form.properties).find(f => f.format === 'document');
+        if (!field) return true;
+        const name = docs.find(d => d.id === id)?.file_name.toLowerCase();
+        return name !== undefined && (!field.accept?.length || field.accept.some(a => name.endsWith(a.toLowerCase())));
+    };
+    const offered = choices.filter(x => {
+        const tool = tools.find(y => keyOf(y) === x.key);
+        return x.group === 'change' && (!tool || x.key === active || takes(tool, file));
+    });
+    const pickFile = (id: number | undefined) => {
+        setFile(id);
+        setProblem(null);
+        if (!picked || id === undefined || takes(picked, id)) return;
+        // From a document to a video, Translate stays Translate.
+        const same = tools.find(x => x.addon === picked.addon && x.title === picked.title && takes(x, id));
+        if (same) onActivate(keyOf(same), titleOf(same)); else openChange();
+    };
+    const buttons = (list: typeof choices, label: string) => (
+        <div className="tools-choices" role="group" aria-label={label}>
+            {list.map(x => (
+                <button key={x.key} type="button" aria-pressed={active === x.key} onClick={x.open}>
+                    {x.title}
+                    {live(x.key) && <Loader2 className="size-3.5 tools-spin" aria-label={t('Running')} />}
+                </button>
+            ))}
+        </div>
+    );
+    const shown = groups.find(g => g.key === group);
     const statusWord: Record<Run['status'], string> = {
         waiting: t('Waiting'), running: t('Running'), done: t('Done'), failed: t('Failed'), stopped: t('Stopped'),
     };
@@ -391,41 +465,46 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
         <nav className="tools-panel" aria-label={t('Tools')}>
             <h4 className="tools-heading">{t('Tools')}</h4>
             <ul className="drafts-list tools-list">
-                {ownScreens.map(({ key, title, icon: Icon }) => (
+                {groups.map(({ key, title, icon: Icon, choices: list }) => (
                     <li key={key}>
-                        <button type="button" aria-current={active === key} onClick={() => onActivate(key, title)}>
+                        <button type="button" aria-current={group === key} onClick={key === 'change' ? openChange : list[0].open}>
                             <Icon className="size-3.5" />
                             <span className="drafts-list-title">{title}</span>
-                        </button>
-                    </li>
-                ))}
-                {tools.map(tool => (
-                    <li key={keyOf(tool)}>
-                        <button type="button" aria-current={active === keyOf(tool)} onClick={() => onActivate(keyOf(tool), titleOf(tool))}>
-                            <Wrench className="size-3.5" />
-                            <span className="drafts-list-title">{titleOf(tool)}</span>
-                            {live(keyOf(tool)) && <Loader2 className="size-3.5 tools-spin" aria-label={t('Running')} />}
-                        </button>
-                    </li>
-                ))}
-                {pages.map(x => (
-                    <li key={keyOf(x)}>
-                        <button type="button" aria-current={active === keyOf(x)} onClick={() => openPage(x)}>
-                            <AppWindow className="size-3.5" />
-                            <span className="drafts-list-title">{pageTitle(x)}</span>
+                            {list.some(x => live(x.key)) && <Loader2 className="size-3.5 tools-spin" aria-label={t('Running')} />}
                         </button>
                     </li>
                 ))}
             </ul>
 
+            {bar && shown && group !== 'change' && shown.choices.length > 1 && createPortal(buttons(shown.choices, shown.title), bar)}
+
             {page && stage && createPortal(
                 // The key starts the page again when New is pressed.
                 <iframe key={`${pageAddress} ${fresh}`} className="tools-page" src={pageAddress} title={pageTitle(page)} />, stage)}
 
-            {picked && stage && createPortal(
+            {(picked || changing) && stage && createPortal(
                 <div className="tools-stage">
-                    <form className="tools-form" onSubmit={e => { e.preventDefault(); run(); }}>
-                        <h2>{titleOf(picked)}</h2>
+                    {changing && (
+                        <div className="tools-change">
+                            <h2>{t('Change a file')}</h2>
+                            <p className="tools-note">{t('Your file stays as it is. What you make from it is new.')}</p>
+                            <div className="tools-field">
+                                <label htmlFor="tools-file">{t('File')}</label>
+                                {docs.length ? (
+                                    <select id="tools-file" value={file ?? ''}
+                                        onChange={e => pickFile(e.target.value ? Number(e.target.value) : undefined)}>
+                                        <option value="">{t('Pick a file')}</option>
+                                        {docs.map(d => <option key={d.id} value={d.id}>{d.file_name}</option>)}
+                                    </select>
+                                ) : <p className="tools-note">{t('There are no files here yet. Add one first.')}</p>}
+                            </div>
+                            {offered.length > 0 && buttons(offered, t('What to do with it'))}
+                            {file !== undefined && docs.length > 0 && !offered.length &&
+                                <p className="tools-note">{t('Nothing here works on that type of file.')}</p>}
+                        </div>
+                    )}
+                    {picked && <form className="tools-form" onSubmit={e => { e.preventDefault(); run(); }}>
+                        {!changing && <h2>{titleOf(picked)}</h2>}
                         {(words(picked).description || picked.description) &&
                             <p className="tools-note">{words(picked).description || picked.description}</p>}
                         {recipes.length > 0 && (
@@ -442,7 +521,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                                 </div>
                             </div>
                         )}
-                        {Object.entries(picked.form.properties).map(([key, f]) => (
+                        {Object.entries(picked.form.properties).filter(([key]) => key !== fileKey).map(([key, f]) => (
                             <div key={key} className={`tools-field${f.type === 'boolean' ? ' tools-field--check' : ''}`}>
                                 <label htmlFor={`tool-field-${key}`}>{fieldTitle(picked, key)}</label>
                                 {input(key, f)}
@@ -498,7 +577,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                                 )}
                             </div>
                         )}
-                    </form>
+                    </form>}
                     {openRuns.length > 0 && (
                         <ul className="tools-runs" aria-label={t('Recent runs')}>
                             {openRuns.map((r, i) => {
@@ -507,7 +586,7 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({
                                     <li key={r.id} ref={r.id === first?.id ? openedRow : undefined}
                                         className={`tools-run-row is-${r.status}`}>
                                         <div className="tools-run-head">
-                                            <span className="tools-run-title">{r.text?.title || titleOf(picked)}</span>
+                                            <span className="tools-run-title">{r.text?.title || titleOf(toolOf(r)!)}</span>
                                             <span className="tools-run-status">
                                                 {r.stopping && live ? t('Stopping') : statusWord[r.status]}
                                             </span>

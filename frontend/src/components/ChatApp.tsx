@@ -133,6 +133,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
     // its form and results into the stage.
     const [tool, setTool] = useState<{ key: string; title: string }>({ key: 'chat', title: '' });
     const [stage, setStage] = useState<HTMLDivElement | null>(null);
+    const [bar, setBar] = useState<HTMLDivElement | null>(null);
     // History (HistoryView.tsx): the item on screen, a run to show in its tool,
     // and what the question box starts with. `n` gives the box a clean start.
     const [openedItem, setOpenedItem] = useState<HistoryItem | null>(null);
@@ -1143,6 +1144,8 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                             onActivate={openTool}
                             canWrite={orgContext?.can_manage_documents ?? false}
                             stage={stage}
+                            bar={bar}
+                            files={userFiles}
                             onOpenDraft={(id) => { setOpenDraftId(id); setActiveTab('chat'); }}
                             onOpenFile={openToolFile}
                             onResults={onToolResults}
@@ -1211,6 +1214,7 @@ const ChatApp: React.FC<ChatAppProps> = ({ user: initialUser, onLogout }) => {
                 </aside>
 
                 <main className={`main-content-area chat-column ${activeTab === 'chat' ? 'active' : ''}`}>
+                    <div ref={setBar} className="tool-bar" hidden={openDraftId !== null} />
                     {openDraftId !== null ? (
                         <DraftView
                             draftId={openDraftId}

@@ -39,6 +39,7 @@ class PageSpec:
     needs: Capability
     devices: tuple
     translations: Dict[str, Any]
+    group: str
     served: bool = False  # addon.static has the file
 
     @property
@@ -50,7 +51,8 @@ _pages: Dict[str, PageSpec] = {}
 
 
 def page(addon: str, name: str, *, title: str, file: str, needs: str = "read",
-         devices: Sequence[str] = DEVICE_KINDS, translations: Optional[Dict[str, Any]] = None) -> None:
+         devices: Sequence[str] = DEVICE_KINDS, translations: Optional[Dict[str, Any]] = None,
+         group: str = "create") -> None:
     """List one of the add-on's own pages beside the tools, shown inside the app."""
     from api.addon import tools
 
@@ -63,10 +65,12 @@ def page(addon: str, name: str, *, title: str, file: str, needs: str = "read",
         raise ValueError(f"{where}: file is an .html file in the static folder, like \"page.html\"")
     if not devices or set(devices) - set(DEVICE_KINDS):
         raise ValueError(f"{where}: devices must be from {DEVICE_KINDS}")
+    if group not in tools.GROUPS:
+        raise ValueError(f"{where}: group must be one of {tools.GROUPS}")
     key = f"{addon}.{name}"
     if key in tools.declared():
         raise ValueError(f"{where}: a tool already has this name")
-    _pages[key] = PageSpec(addon, name, title, file, need(needs), tuple(devices), translations or {})
+    _pages[key] = PageSpec(addon, name, title, file, need(needs), tuple(devices), translations or {}, group)
 
 
 def declared() -> List[str]:
@@ -104,7 +108,7 @@ async def available(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
         shows = ctx.device.kind not in DEVICE_KINDS or ctx.device.kind in spec.devices
         if spec.served and shows and await ctx.can(spec.needs, workspace_id):
             out.append({"addon": spec.addon, "name": spec.name, "title": spec.title, "url": spec.url,
-                        "translations": spec.translations})
+                        "translations": spec.translations, "group": spec.group})
     return out
 
 

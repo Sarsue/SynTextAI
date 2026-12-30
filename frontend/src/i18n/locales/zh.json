@@ -763,5 +763,16 @@
   "Back to sign in": "返回登录",
   "Could not send the link. Try again in a minute.": "无法发送链接。请稍后再试。",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "如果 {email} 有账户，链接已在发送途中。链接只能使用一次，一小时内有效。请同时查看垃圾邮件文件夹。",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "此 Syntext 不发送电子邮件。请向贵公司的所有者或管理员索取重置链接：他们可在“团队”中创建，您可用它设置新密码。"
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "此 Syntext 不发送电子邮件。请向贵公司的所有者或管理员索取重置链接：他们可在“团队”中创建，您可用它设置新密码。",
+  "Ask": "提问",
+  "Change": "修改",
+  "Create": "创建",
+  "Change a file": "修改文件",
+  "Your file stays as it is. What you make from it is new.": "您的文件保持原样，生成的内容是新的。",
+  "File": "文件",
+  "Pick a file": "选择文件",
+  "Pick a file first.": "请先选择文件。",
+  "There are no files here yet. Add one first.": "这里还没有文件。请先添加一个。",
+  "What to do with it": "要做什么",
+  "Nothing here works on that type of file.": "这里没有适用于该类型文件的功能。"
 }

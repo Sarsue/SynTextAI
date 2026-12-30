@@ -841,5 +841,16 @@
   "Back to sign in": "Retour à la connexion",
   "Could not send the link. Try again in a minute.": "Impossible d’envoyer le lien. Réessayez dans une minute.",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Si {email} a un compte, un lien est en route. Il fonctionne une seule fois, pendant une heure. Regardez aussi dans vos courriers indésirables.",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Ce Syntext n’envoie pas d’e-mails. Demandez un lien de réinitialisation à un propriétaire ou un administrateur de votre entreprise : il le crée dans Équipe, et vous choisissez un nouveau mot de passe."
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Ce Syntext n’envoie pas d’e-mails. Demandez un lien de réinitialisation à un propriétaire ou un administrateur de votre entreprise : il le crée dans Équipe, et vous choisissez un nouveau mot de passe.",
+  "Ask": "Demander",
+  "Change": "Modifier",
+  "Create": "Créer",
+  "Change a file": "Modifier un fichier",
+  "Your file stays as it is. What you make from it is new.": "Votre fichier reste tel quel. Ce que vous en tirez est nouveau.",
+  "File": "Fichier",
+  "Pick a file": "Choisissez un fichier",
+  "Pick a file first.": "Choisissez d’abord un fichier.",
+  "There are no files here yet. Add one first.": "Il n’y a pas encore de fichier ici. Ajoutez-en un d’abord.",
+  "What to do with it": "Que faire avec",
+  "Nothing here works on that type of file.": "Rien ici ne fonctionne avec ce type de fichier."
 }

@@ -124,6 +124,9 @@ languages.
 - **Hybrid search.** Finds passages by meaning and by exact words, including
   identifiers such as error codes, part numbers and figures. A reranking model
   then reads the best 40 against the question and puts the answer first.
+- **Ask, Change, Create.** The whole menu. Ask a question or find a passage.
+  Change a file: pick it, and see what works on that type. Create a document from
+  the ones you have. Every tool, yours included, is under one of the three.
 - **Tools.** Write turns your documents into a new one, such as an SOP, as a
   draft to check. Tidy a spreadsheet keeps the columns that matter for what you
   need and applies your own rules, such as "Amount below 0 means remove".

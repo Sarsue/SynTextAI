@@ -73,6 +73,10 @@ async def test_people_see_only_the_tools_they_may_use_on_their_device(store, ten
     listed = {t["name"]: t for t in await tools.available(_ctx(store, tenant.owner), ws)}
     assert listed["sort"]["form"]["properties"]["sheet"]["accept"] == [".xlsx", ".csv"]
     assert "additionalProperties" not in listed["sort"]["form"]
+    # One that picks a document is under Change, any other under Create.
+    assert listed["sort"]["group"] == "change" and listed["editor"]["group"] == "create"
+    with pytest.raises(ValueError, match="group must be one of"):
+        addon.tool(NAME, "lost", title="Lost", group="mutate")
     assert listed["sort"]["translations"]["fr"]["title"] == "Trier les dépenses"
 
 

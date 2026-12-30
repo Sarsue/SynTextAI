@@ -1249,6 +1249,22 @@ saved, a second job stopped at step 3.
 Heavy video work (lecture clips, video translation) must not run in this
 worker: it shares about 4 GB with Docling. It gets its own container when built.
 
+**Ask, Change, Create** (2026-12-29). Osas: nine tools in one list is not abstract
+enough. The menu grew by a line with every tool, so it is now what a person wants to do,
+and stays three long. Ask holds Chat and Find; Change holds Summarize, Tidy and Translate;
+Create holds Write and Make a video. He moved Find out of a group of its own, and Summarize
+from Ask to Change, because it starts from one file. A tool or page names its `group`; left
+out, one that picks a document is Change and any other is Create, so older plug-ins need no
+edit. Change asks for the file first and shows only the tools whose first document field
+accepts that type. That is also how Translate a document and Translate a video became one
+Translate: two tools on the server, with their own forms and jobs, one title, and file types
+that never overlap (`test_tidy.py` holds that). Runs and History follow the title or the
+whole group (`tools.alike`). The code under the tools was left as it was: merging the jobs
+would have made them harder to fix and changed nothing a person sees. Driven on a throwaway
+install: a video, a text file and a spreadsheet each showed the right choices, changing the
+file from a video to a text kept Translate open with the other form, Tidy closed when the
+file was not a spreadsheet, and a run finished.
+
 **The Tools menu** (step 4, 2026-12-12, `api/addon/tools.py`,
 `frontend/src/components/ToolsPanel.tsx`). `@addon.tool` is `@addon.job` plus a
 title, a description, a form, `produces` and `devices`. The form is JSON Schema

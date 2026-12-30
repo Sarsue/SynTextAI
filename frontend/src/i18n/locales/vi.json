@@ -763,5 +763,16 @@
   "Back to sign in": "Quay lại đăng nhập",
   "Could not send the link. Try again in a minute.": "Không gửi được liên kết. Hãy thử lại sau một phút.",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Nếu {email} có tài khoản, liên kết đang được gửi đến. Liên kết dùng được một lần, trong một giờ. Hãy xem cả thư mục thư rác.",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Syntext này không gửi email. Hãy nhờ chủ sở hữu hoặc quản trị viên của công ty tạo liên kết đặt lại trong mục Nhóm, rồi dùng liên kết đó để chọn mật khẩu mới."
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Syntext này không gửi email. Hãy nhờ chủ sở hữu hoặc quản trị viên của công ty tạo liên kết đặt lại trong mục Nhóm, rồi dùng liên kết đó để chọn mật khẩu mới.",
+  "Ask": "Hỏi",
+  "Change": "Thay đổi",
+  "Create": "Tạo",
+  "Change a file": "Thay đổi tệp",
+  "Your file stays as it is. What you make from it is new.": "Tệp của bạn được giữ nguyên. Kết quả là bản mới.",
+  "File": "Tệp",
+  "Pick a file": "Chọn tệp",
+  "Pick a file first.": "Hãy chọn tệp trước.",
+  "There are no files here yet. Add one first.": "Ở đây chưa có tệp nào. Hãy thêm một tệp trước.",
+  "What to do with it": "Làm gì với tệp này",
+  "Nothing here works on that type of file.": "Không có công cụ nào cho loại tệp này."
 }

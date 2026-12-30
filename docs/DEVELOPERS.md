@@ -142,8 +142,9 @@ accepted type.
 | `produces` | What it hands back: `"text"`, `"draft"`, `"file"` or `"nothing"`. See below. |
 | `uses_model=False` | A promise it never asks the AI model, so it costs nothing to run. `addon.models` and `addon.answers` refuse if it tries. |
 | `settings=` | A second form, without documents. People who manage the workspace fill it in once; each run reads it as `job.settings`. |
+| `group=` | Where people find it: `"ask"`, `"change"` or `"create"`. Without it, a tool that picks a document is under Change, and any other is under Create. In Change a person picks the file first and sees only the tools whose first document field accepts that type. |
 | `devices=("desktop",)` | Hides it on phones and tablets. The default is every device. |
-| `listed=False` | Keeps it out of the Tools list, when only your own page starts it. |
+| `listed=False` | Keeps it out of the menu, when only your own page starts it. |
 | `time_limit=` | Seconds it may run. 600 by default, 3600 at most. |
 | `translations=` | Its title, description and field names in other languages, keyed by code: `{"fr": {"title": ...}}`. Without them they show as written. |
 
@@ -225,7 +226,7 @@ def register(app):
 ```
 
 `file` is in your `static` folder. `needs`, `devices` and `translations` work as
-they do for a tool.
+they do for a tool. It is listed under Create unless you give another `group`.
 
 ### The browser helper
 

@@ -104,7 +104,7 @@ FORM = {
 
 TRANSLATIONS = {
     "de": {
-        "title": "Ein Dokument übersetzen",
+        "title": "Übersetzen",
         "description": "Übersetzt Seite für Seite in einen Entwurf zum Prüfen und kontrolliert jede Zahl.",
         "fields": {
             "document": {"title": "Dokument"},
@@ -116,7 +116,7 @@ TRANSLATIONS = {
         },
     },
     "es": {
-        "title": "Traducir un documento",
+        "title": "Traducir",
         "description": "Lo traduce página a página en un borrador para revisar y comprueba cada número.",
         "fields": {
             "document": {"title": "Documento"},
@@ -128,7 +128,7 @@ TRANSLATIONS = {
         },
     },
     "fr": {
-        "title": "Traduire un document",
+        "title": "Traduire",
         "description": "Le traduit page par page dans un brouillon à vérifier et contrôle chaque nombre.",
         "fields": {
             "document": {"title": "Document"},
@@ -140,7 +140,7 @@ TRANSLATIONS = {
         },
     },
     "it": {
-        "title": "Tradurre un documento",
+        "title": "Tradurre",
         "description": "Lo traduce pagina per pagina in una bozza da controllare e verifica ogni numero.",
         "fields": {
             "document": {"title": "Documento"},
@@ -152,7 +152,7 @@ TRANSLATIONS = {
         },
     },
     "ko": {
-        "title": "문서 번역",
+        "title": "번역",
         "description": "페이지별로 번역해 확인할 초안을 만들고 모든 숫자를 점검합니다.",
         "fields": {
             "document": {"title": "문서"},
@@ -164,7 +164,7 @@ TRANSLATIONS = {
         },
     },
     "nl": {
-        "title": "Een document vertalen",
+        "title": "Vertalen",
         "description": "Vertaalt het pagina voor pagina naar een concept om te controleren en controleert elk getal.",
         "fields": {
             "document": {"title": "Document"},
@@ -176,7 +176,7 @@ TRANSLATIONS = {
         },
     },
     "pt": {
-        "title": "Traduzir um documento",
+        "title": "Traduzir",
         "description": "Traduz página por página em um rascunho para conferir e verifica cada número.",
         "fields": {
             "document": {"title": "Documento"},
@@ -188,7 +188,7 @@ TRANSLATIONS = {
         },
     },
     "ru": {
-        "title": "Перевести документ",
+        "title": "Перевести",
         "description": "Переводит постранично в черновик для проверки и сверяет каждое число.",
         "fields": {
             "document": {"title": "Документ"},
@@ -200,7 +200,7 @@ TRANSLATIONS = {
         },
     },
     "vi": {
-        "title": "Dịch tài liệu",
+        "title": "Dịch",
         "description": "Dịch từng trang thành bản nháp để kiểm tra và đối chiếu từng con số.",
         "fields": {
             "document": {"title": "Tài liệu"},
@@ -212,7 +212,7 @@ TRANSLATIONS = {
         },
     },
     "zh": {
-        "title": "翻译文档",
+        "title": "翻译",
         "description": "逐页翻译成供您检查的草稿，并核对每个数字。",
         "fields": {
             "document": {"title": "文档"},
@@ -225,7 +225,7 @@ TRANSLATIONS = {
     },
 }
 
-@addon.tool("syntext", "translate", title="Translate a document",
+@addon.tool("syntext", "translate", title="Translate",
             description="Translates it page by page into a draft to check, and checks every number.",
             form=FORM, needs="upload", produces="draft", time_limit=3600, translations=TRANSLATIONS)
 async def translate(job: addon.Job, inputs: Dict) -> None:

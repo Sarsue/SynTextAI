@@ -841,5 +841,16 @@
   "Back to sign in": "Torna all’accesso",
   "Could not send the link. Try again in a minute.": "Impossibile inviare il link. Riprovi tra un minuto.",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Se {email} ha un account, il link è in arrivo. Funziona una sola volta, per un’ora. Controlli anche la posta indesiderata.",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Questo Syntext non invia e-mail. Chieda un link di reimpostazione a un proprietario o amministratore della sua azienda: lo crea in Team e le permette di scegliere una nuova password."
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Questo Syntext non invia e-mail. Chieda un link di reimpostazione a un proprietario o amministratore della sua azienda: lo crea in Team e le permette di scegliere una nuova password.",
+  "Ask": "Chiedi",
+  "Change": "Modifica",
+  "Create": "Crea",
+  "Change a file": "Modifica un file",
+  "Your file stays as it is. What you make from it is new.": "Il suo file resta com’è. Ciò che ne ricava è nuovo.",
+  "File": "File",
+  "Pick a file": "Scelga un file",
+  "Pick a file first.": "Scelga prima un file.",
+  "There are no files here yet. Add one first.": "Qui non ci sono ancora file. Ne aggiunga prima uno.",
+  "What to do with it": "Cosa farne",
+  "Nothing here works on that type of file.": "Qui non c’è nulla per questo tipo di file."
 }

@@ -44,6 +44,13 @@ Who sees a tool: people allowed `needs` in the workspace, on a device listed in
 against the schema, and checks a picked document is in this workspace and of an
 accepted type. Nothing from the browser is trusted.
 
+Where people find it (Osas, 2026-12-29): under Ask (questions about the documents),
+Change (one file in, something new made from it) or Create (something new from an idea
+or from many documents). A tool that picks a document goes under Change and any other
+under Create, unless it says group= itself. In Change a person picks the file first and
+sees only what works on that type, so two tools with one title, such as Translate for a
+document and for a video, are one thing to them.
+
 Translations: `translations={"fr": {"title": ..., "description": ...,
 "fields": {"sheet": {"title": ..., "description": ...}}}}`. Without them the
 tool's own words show as written.
@@ -66,6 +73,7 @@ from api.core.permissions import Capability
 
 PRODUCES = ("text", "draft", "file", "nothing")
 DOCUMENT = "document"
+GROUPS = ("ask", "change", "create")
 MAX_FIELDS = 20
 RECENT_RUNS = 10
 
@@ -96,6 +104,7 @@ class ToolSpec:
     listed: bool = True
     settings: Optional[Dict[str, Any]] = None
     uses_model: bool = True
+    group: str = "create"
 
     @property
     def documents(self) -> Dict[str, List[str]]:
@@ -155,7 +164,8 @@ def _check_form(where: str, form: Dict[str, Any], documents: bool = True) -> Dic
 def tool(addon: str, name: str, *, title: str, description: str = "", form: Optional[Dict[str, Any]] = None,
          needs: str = "upload", produces: str = "draft", devices: Sequence[str] = DEVICE_KINDS,
          time_limit: int = jobs.DEFAULT_TIME_LIMIT, translations: Optional[Dict[str, Any]] = None,
-         listed: bool = True, settings: Optional[Dict[str, Any]] = None, uses_model: bool = True):
+         listed: bool = True, settings: Optional[Dict[str, Any]] = None, uses_model: bool = True,
+         group: Optional[str] = None):
     """Declare a tool for the Tools menu. The function is its job: (job, inputs).
 
     listed=False keeps a tool out of the menu when it has its own place in the
@@ -175,6 +185,8 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
         raise ValueError(f"{where}: produces must be one of {PRODUCES}")
     if not devices or set(devices) - set(DEVICE_KINDS):
         raise ValueError(f"{where}: devices must be from {DEVICE_KINDS}")
+    if group is not None and group not in GROUPS:
+        raise ValueError(f"{where}: group must be one of {GROUPS}")
     checked = _check_form(where, copy.deepcopy(form or {"type": "object", "properties": {}}))
     checked_settings = _check_form(f"{where} settings", copy.deepcopy(settings), documents=False) if settings else None
     needs = need(needs)
@@ -182,9 +194,10 @@ def tool(addon: str, name: str, *, title: str, description: str = "", form: Opti
 
     def register(func):
         declare_job(func)
-        _tools[f"{addon}.{name}"] = ToolSpec(addon, name, title, description[:300], checked, needs,
-                                            produces, tuple(devices), translations or {}, listed,
-                                            checked_settings, uses_model)
+        spec = ToolSpec(addon, name, title, description[:300], checked, needs, produces, tuple(devices),
+                        translations or {}, listed, checked_settings, uses_model)
+        spec.group = group or ("change" if spec.documents else "create")
+        _tools[f"{addon}.{name}"] = spec
         return func
     return register
 
@@ -201,7 +214,7 @@ def _public(spec: ToolSpec) -> Dict[str, Any]:
                 if spec.settings else None)
     return {"addon": spec.addon, "name": spec.name, "title": spec.title, "description": spec.description,
             "form": form, "settings": settings, "produces": spec.produces, "translations": spec.translations,
-            "uses_model": spec.uses_model}
+            "uses_model": spec.uses_model, "group": spec.group}
 
 
 async def available(ctx: Context, workspace_id: int) -> List[Dict[str, Any]]:
@@ -385,5 +398,12 @@ def declared() -> List[str]:
     return sorted(_tools)
 
 
-__all__ = ["available", "declared", "delete_recipe", "get_settings", "put_settings", "recent", "recipes",
+def alike(key: str) -> List[str]:
+    """The tools a person means by one name: a whole group, or an add-on's tools with one title."""
+    spec = _tools.get(key)
+    return [k for k, s in _tools.items() if s.listed and (
+        s.group == key or (spec and (s.addon, s.title) == (spec.addon, spec.title)))]
+
+
+__all__ = ["GROUPS", "alike", "available", "declared", "delete_recipe", "get_settings", "put_settings", "recent", "recipes",
            "run", "save_recipe", "settings_for", "tool"]

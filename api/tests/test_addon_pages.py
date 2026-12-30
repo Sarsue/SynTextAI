@@ -51,7 +51,7 @@ async def test_people_see_the_pages_they_may_open_on_their_device(store, tenant,
 
     listed = await addon_tools.list_tools(ws, _ctx(store, staff))
     assert listed["pages"] == [{"addon": NAME, "name": "read", "title": "Read",
-                                "url": f"/addons/{NAME}/static/read.html", "translations": {"fr": {"title": "Lire"}}}]
+                                "url": f"/addons/{NAME}/static/read.html", "translations": {"fr": {"title": "Lire"}}, "group": "create"}]
     with pytest.raises(HTTPException):
         await addon_tools.list_documents(ws, 10, _ctx(store, stranger))
 

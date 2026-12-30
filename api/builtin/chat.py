@@ -28,7 +28,7 @@ FORM = {
 
 
 @addon.tool("syntext", "chat", title="Chat", description="Answers a question from this workspace's documents, with sources.",
-            form=FORM, needs="read", produces="text", listed=False)
+            form=FORM, needs="read", produces="text", listed=False, group="ask")
 async def chat(job: addon.Job, inputs: Dict) -> None:
     await job.progress(1, 1, "Reading your documents")
     answer = await addon.answers.ask(job, job.workspace_id, inputs["question"],

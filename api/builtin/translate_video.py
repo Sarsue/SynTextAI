@@ -355,7 +355,7 @@ FORM = {
 # The form in the other languages of the app, its words as Translate a document has them.
 TRANSLATIONS = {
     "de": {
-        "title": "Ein Video übersetzen",
+        "title": "Übersetzen",
         "description": "Untertitel, eine Stimme je Person und die Wörter im Bild, als Entwurf, den Sie korrigieren können.",
         "fields": {
             "document": {"title": "Video oder Aufnahme"}, "language": {"title": "Übersetzen in"}, "make": {"title": "Erstellen"}, "voice": {"title": "Stimme"},
@@ -364,7 +364,7 @@ TRANSLATIONS = {
         },
     },
     "es": {
-        "title": "Traducir un vídeo",
+        "title": "Traducir",
         "description": "Subtítulos, una voz para cada persona y las palabras en pantalla, en un borrador que puede corregir.",
         "fields": {
             "document": {"title": "Vídeo o grabación"}, "language": {"title": "Traducir al"}, "make": {"title": "Crear"}, "voice": {"title": "Voz"},
@@ -373,7 +373,7 @@ TRANSLATIONS = {
         },
     },
     "fr": {
-        "title": "Traduire une vidéo",
+        "title": "Traduire",
         "description": "Sous-titres, une voix pour chaque personne et les mots à l’écran, dans un brouillon à corriger.",
         "fields": {
             "document": {"title": "Vidéo ou enregistrement"}, "language": {"title": "Traduire en"}, "make": {"title": "Créer"}, "voice": {"title": "Voix"},
@@ -382,7 +382,7 @@ TRANSLATIONS = {
         },
     },
     "it": {
-        "title": "Tradurre un video",
+        "title": "Tradurre",
         "description": "Sottotitoli, una voce per ogni persona e le parole sullo schermo, in una bozza da correggere.",
         "fields": {
             "document": {"title": "Video o registrazione"}, "language": {"title": "Traduci in"}, "make": {"title": "Crea"}, "voice": {"title": "Voce"},
@@ -391,7 +391,7 @@ TRANSLATIONS = {
         },
     },
     "ko": {
-        "title": "동영상 번역",
+        "title": "번역",
         "description": "자막, 말하는 사람마다의 음성, 화면 속 단어를 고칠 수 있는 초안으로 만듭니다.",
         "fields": {
             "document": {"title": "동영상 또는 녹음"}, "language": {"title": "번역할 언어"}, "make": {"title": "만들기"}, "voice": {"title": "음성"},
@@ -400,7 +400,7 @@ TRANSLATIONS = {
         },
     },
     "nl": {
-        "title": "Een video vertalen",
+        "title": "Vertalen",
         "description": "Ondertitels, een stem per persoon en de woorden in beeld, als concept dat u kunt corrigeren.",
         "fields": {
             "document": {"title": "Video of opname"}, "language": {"title": "Vertalen naar"}, "make": {"title": "Maken"}, "voice": {"title": "Stem"},
@@ -409,7 +409,7 @@ TRANSLATIONS = {
         },
     },
     "pt": {
-        "title": "Traduzir um vídeo",
+        "title": "Traduzir",
         "description": "Legendas, uma voz para cada pessoa e as palavras na tela, em um rascunho para corrigir.",
         "fields": {
             "document": {"title": "Vídeo ou gravação"}, "language": {"title": "Traduzir para"}, "make": {"title": "Criar"}, "voice": {"title": "Voz"},
@@ -418,7 +418,7 @@ TRANSLATIONS = {
         },
     },
     "ru": {
-        "title": "Перевести видео",
+        "title": "Перевести",
         "description": "Субтитры, голос для каждого человека и слова на экране в черновике, который можно исправить.",
         "fields": {
             "document": {"title": "Видео или запись"}, "language": {"title": "Перевести на"}, "make": {"title": "Создать"}, "voice": {"title": "Голос"},
@@ -427,7 +427,7 @@ TRANSLATIONS = {
         },
     },
     "vi": {
-        "title": "Dịch video",
+        "title": "Dịch",
         "description": "Phụ đề, giọng nói cho từng người và chữ trên màn hình, trong bản nháp có thể sửa.",
         "fields": {
             "document": {"title": "Video hoặc bản ghi âm"}, "language": {"title": "Dịch sang"}, "make": {"title": "Tạo"}, "voice": {"title": "Giọng nói"},
@@ -436,7 +436,7 @@ TRANSLATIONS = {
         },
     },
     "zh": {
-        "title": "翻译视频",
+        "title": "翻译",
         "description": "字幕、每位说话人的配音和屏幕文字，生成可修改的草稿。",
         "fields": {
             "document": {"title": "视频或录音"}, "language": {"title": "翻译成"}, "make": {"title": "制作"}, "voice": {"title": "声音"},
@@ -447,7 +447,7 @@ TRANSLATIONS = {
 }
 
 
-@addon.tool("syntext", "translate_video", title="Translate a video",
+@addon.tool("syntext", "translate_video", title="Translate",
             description="Subtitles, a voice for each speaker, and the words on screen, as a draft you can correct.",
             form=FORM, needs="upload", produces="draft", time_limit=3600, translations=TRANSLATIONS)
 async def translate_video(job: addon.Job, inputs: Dict[str, Any]) -> None:

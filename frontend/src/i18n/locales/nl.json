@@ -841,5 +841,16 @@
   "Back to sign in": "Terug naar inloggen",
   "Could not send the link. Try again in a minute.": "De link kon niet worden verstuurd. Probeer het over een minuut opnieuw.",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Als {email} een account heeft, is er een link onderweg. Die werkt één keer, een uur lang. Kijk ook in uw spammap.",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Deze Syntext verstuurt geen e-mail. Vraag een eigenaar of beheerder van uw bedrijf om een herstellink: die maakt de link onder Team, en daarmee kiest u een nieuw wachtwoord."
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Deze Syntext verstuurt geen e-mail. Vraag een eigenaar of beheerder van uw bedrijf om een herstellink: die maakt de link onder Team, en daarmee kiest u een nieuw wachtwoord.",
+  "Ask": "Vragen",
+  "Change": "Wijzigen",
+  "Create": "Maken",
+  "Change a file": "Een bestand wijzigen",
+  "Your file stays as it is. What you make from it is new.": "Uw bestand blijft zoals het is. Wat u ervan maakt, is nieuw.",
+  "File": "Bestand",
+  "Pick a file": "Kies een bestand",
+  "Pick a file first.": "Kies eerst een bestand.",
+  "There are no files here yet. Add one first.": "Er zijn hier nog geen bestanden. Voeg er eerst een toe.",
+  "What to do with it": "Wat u ermee wilt doen",
+  "Nothing here works on that type of file.": "Hier werkt niets met dat type bestand."
 }

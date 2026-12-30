@@ -348,7 +348,12 @@ async def test_tidy_refuses_what_it_cannot_do_well(store, tenant, monkeypatch):
 
 async def test_tidy_is_in_the_tools_menu_on_desktop_but_not_on_phones(store, tenant):
     ws = await tenant.workspace("Tidy menu")
-    desktop = [t["name"] for t in await addon.tools.available(_ctx(store, tenant.owner), ws) if t["addon"] == "syntext"]
+    listed = [t for t in await addon.tools.available(_ctx(store, tenant.owner), ws) if t["addon"] == "syntext"]
+    desktop = [t["name"] for t in listed]
+    # Each starts from one file. The two Translates share a name, so no file type may show both.
+    assert {t["group"] for t in listed} == {"change"}
+    first, second = (set(t["form"]["properties"]["document"]["accept"]) for t in listed if t["title"] == "Translate")
+    assert not first & second
     phone_ctx = addon.Context(user_id=tenant.owner, language=None, device=addon.Device(kind="phone"), store=store)
     phone = [t["name"] for t in await addon.tools.available(phone_ctx, ws) if t["addon"] == "syntext"]
     assert desktop == ["summarize", "tidy", "translate", "translate_video"] and phone == ["summarize", "translate", "translate_video"]

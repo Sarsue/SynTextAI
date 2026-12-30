@@ -113,3 +113,22 @@
 .tools-field--check { flex-wrap: wrap; }
 .tools-field--check label { max-width: calc(100% - 28px); }
 .tools-field--check .tools-note { flex-basis: 100%; }
+
+/* Three groups: the open group's tools as buttons, over the main area or under the file. */
+.tool-bar[hidden], .tool-bar:empty { display: none; }
+.tool-bar { margin-bottom: 12px; }
+.tools-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools-choices button {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 36px; padding: 6px 14px;
+    font-size: 13px; font-weight: 500;
+    border: 1px solid var(--border-color, #e8e8e8); border-radius: 999px;
+    background: transparent; color: var(--text-color, #111); cursor: pointer;
+}
+.tools-choices button[aria-pressed="true"] {
+    background: var(--button-bg, #111); color: var(--button-text-color, #fff); border-color: transparent;
+}
+.tools-choices button[aria-pressed="true"] .tools-spin { color: inherit; }
+.tools-change h2 { margin: 0 0 4px; font-size: 1.15rem; font-weight: 600; color: var(--text-color, #111); }
+.tools-change .tools-choices { margin-top: 12px; }
+.tools-change + .tools-form { margin-top: 16px; }

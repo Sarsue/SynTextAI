@@ -763,5 +763,16 @@
   "Back to sign in": "로그인으로 돌아가기",
   "Could not send the link. Try again in a minute.": "링크를 보내지 못했습니다. 잠시 후 다시 시도하세요.",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "{email} 계정이 있다면 링크를 보냈습니다. 한 시간 동안 한 번만 사용할 수 있습니다. 스팸함도 확인하세요.",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "이 Syntext는 이메일을 보내지 않습니다. 회사의 소유자나 관리자에게 재설정 링크를 요청하세요. 팀 메뉴에서 만들 수 있으며, 그 링크로 새 비밀번호를 정할 수 있습니다."
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "이 Syntext는 이메일을 보내지 않습니다. 회사의 소유자나 관리자에게 재설정 링크를 요청하세요. 팀 메뉴에서 만들 수 있으며, 그 링크로 새 비밀번호를 정할 수 있습니다.",
+  "Ask": "질문",
+  "Change": "변경",
+  "Create": "만들기",
+  "Change a file": "파일 변경",
+  "Your file stays as it is. What you make from it is new.": "원본 파일은 그대로 있습니다. 결과는 새로 만들어집니다.",
+  "File": "파일",
+  "Pick a file": "파일 선택",
+  "Pick a file first.": "먼저 파일을 선택하세요.",
+  "There are no files here yet. Add one first.": "아직 파일이 없습니다. 먼저 하나를 추가하세요.",
+  "What to do with it": "파일로 할 작업",
+  "Nothing here works on that type of file.": "이 파일 형식에 쓸 수 있는 기능이 없습니다."
 }

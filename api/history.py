@@ -75,15 +75,15 @@ def _short(words: Optional[str]) -> str:
 
 
 async def mine(ctx: Context, workspace_id: int, tool: Optional[str] = None, limit: int = 50) -> Dict[str, Any]:
-    """The caller's own history here, newest first. `tool` keeps one tool's."""
+    """The caller's own history here, newest first. `tool` keeps one tool's, or one group's."""
     await ctx.require(READ, workspace_id)
     limit = max(1, min(int(limit), MAX_ITEMS))
     params: Dict[str, Any] = {"u": ctx.user_id, "w": int(workspace_id), "n": limit + 1,
                               "job": jobs.RUN_TYPE, "search": SEARCH_RUN}
     where = ""
     if tool:
-        where = "WHERE tool IN (:tool, :full)"
-        params.update(tool=tool, full=_JOB_KEYS.get(tool, tool))
+        where = "WHERE tool = ANY(:tools)"
+        params["tools"] = [tool, _JOB_KEYS.get(tool, tool), *tools.alike(tool)]
     async with ctx.store.agent_run_repo.get_async_session() as session:
         rows = (await session.execute(
             text(f"SELECT * FROM ({_CHATS} UNION ALL {_RUNS}) h {where} ORDER BY at DESC, id LIMIT :n"),

@@ -893,5 +893,16 @@
   "Back to sign in": "Назад ко входу",
   "Could not send the link. Try again in a minute.": "Не удалось отправить ссылку. Повторите через минуту.",
   "If {email} has an account, a link is on its way. It works once, for one hour. Look in your spam folder too.": "Если у {email} есть учётная запись, ссылка уже в пути. Она действует один раз в течение часа. Проверьте и папку «Спам».",
-  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Этот Syntext не отправляет письма. Попросите ссылку для сброса у владельца или администратора вашей компании: они создают её в разделе «Команда», и по ней вы выберете новый пароль."
+  "This Syntext does not send email. Ask an owner or admin of your company for a reset link: they make one under Team, and it lets you choose a new password.": "Этот Syntext не отправляет письма. Попросите ссылку для сброса у владельца или администратора вашей компании: они создают её в разделе «Команда», и по ней вы выберете новый пароль.",
+  "Ask": "Спросить",
+  "Change": "Изменить",
+  "Create": "Создать",
+  "Change a file": "Изменить файл",
+  "Your file stays as it is. What you make from it is new.": "Ваш файл останется как есть. Результат будет новым.",
+  "File": "Файл",
+  "Pick a file": "Выберите файл",
+  "Pick a file first.": "Сначала выберите файл.",
+  "There are no files here yet. Add one first.": "Здесь пока нет файлов. Сначала добавьте файл.",
+  "What to do with it": "Что с ним сделать",
+  "Nothing here works on that type of file.": "Для файлов этого типа здесь ничего нет."
 }

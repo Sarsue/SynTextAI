@@ -78,6 +78,11 @@ async def test_one_list_newest_first_and_one_tool_when_asked(store, tenant):
     assert await _titles(store, me, ws, tool="write") == ["An onboarding checklist"]
     assert await _titles(store, me, ws, tool="chat") == ["How many vacation days?"]
     assert await _titles(store, me, ws, tool=f"{NAME}.count") == ["Handbook.pdf"]
+    # Translate is two tools to the server and one to a person. Change is all of its group.
+    await _run(store, me, ws, "syntext.translate", inputs={"document": doc}, status="failed", ago=2)
+    await _run(store, me, ws, "syntext.translate_video", inputs={"language": "Français"}, status="failed", ago=1)
+    assert await _titles(store, me, ws, tool="syntext.translate") == ["Français", "Handbook.pdf"]
+    assert await _titles(store, me, ws, tool="change") == ["Français", "Handbook.pdf", "Handbook.pdf"]
     first = await history.mine(_ctx(store, me), ws, limit=1)
     assert len(first["items"]) == 1 and first["more"] is True
 
