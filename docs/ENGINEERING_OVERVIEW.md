@@ -1389,6 +1389,22 @@ fonts, and a test compares every letter with what a font draws for one it lacks.
 Tables inside a PDF's text were checked too: nine pages of the same manuals into French,
 Spanish and German, 1,037 cells, all in their place, every number the same.
 
+**Deliver what was asked for** (2026-12-30; `api/addon/checks.py`, `models.look`). Osas, on the first
+paid film: the tool has to follow its instructions every time, not have one kind of shot repaired. So
+there is one loop, `until_right`: make it, check it, make it again told what was wrong, keep the best and
+say what is still wrong with it. What counts as wrong belongs to the tool. `models.look` asks a model that
+sees (Llama 4 Maverick on DeepInfra, $0.0002 a look; Qwen3-VL 235B found fewer of the same faults, and not
+the same ones twice; Qwen3.8 Flash takes no pictures). What was learned on 17 pictures and 16 clips with
+known faults:
+- Ask it to describe first and judge after, and ask again about each fault by itself.
+- It cannot tell a mistake from a detail when asked to. Made to name the kind of each fault, code can throw
+  out poses, camera and small details: of 13 kept pictures it flagged 3 and not 7, two of them rightly. The same sorting
+  on clips let somebody who had vanished through, so clips do without it.
+- Words said in a scene came back as "there is no speech bubble". Such faults are dropped in code, or the
+  next picture would have writing in it.
+- The next try is told what must be seen, never the mistake: name a second cake and it is drawn.
+Fill in a template has its own checks from before this and was left alone.
+
 **Fill in a template** (2026-12-30; `api/builtin/fill_template.py`, `api/services/word_template.py`,
 `addon.template`). Osas asked for documents from a template. The person's own .docx comes back
 filled in, not a new document that looks like it: only what goes in a blank is written, so fonts,
