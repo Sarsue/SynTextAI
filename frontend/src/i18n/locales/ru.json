@@ -899,8 +899,6 @@
   "Nothing here works on that type of file.": "Для файлов этого типа здесь ничего нет.",
   "Your template, filled in as this page reads": "Ваш шаблон, заполненный как на этой странице",
   "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube отказался отдать это видео. Повторите через несколько минут или добавьте сам видеофайл.",
-  "Chat with your documents. Create new ones. Change the ones you have.": "Общайтесь со своими документами. Создавайте новые. Изменяйте те, что есть.",
-  "Every answer shows the page it came from. Works in 11 languages.": "Каждый ответ показывает страницу, откуда он взят. Работает на 11 языках.",
   "Ask in your language, even when the document is in another. Every answer links to its page.": "Спрашивайте на своём языке, даже если документ на другом. Каждый ответ ведёт на свою страницу.",
   "Write a procedure, a checklist or a summary from your documents. Or fill in your own Word template.": "Напишите инструкцию, контрольный список или краткое изложение по своим документам. Или заполните собственный шаблон Word.",
   "Translate a document or a video into any of 11 languages. Summarize a long file. Tidy a spreadsheet.": "Переведите документ или видео на любой из 11 языков. Кратко изложите длинный файл. Приведите в порядок таблицу.",
@@ -933,5 +931,15 @@
   "Translating and filling in templates": "Перевод и заполнение шаблонов",
   "Reading pages and scans": "Чтение страниц и сканов",
   "Listening to recordings": "Прослушивание записей",
-  "Speaking in translated videos": "Речь в переведённых видео"
+  "Speaking in translated videos": "Речь в переведённых видео",
+  "Understand what you have. Create what you need.": "Разберитесь в том, что есть. Создайте то, что нужно.",
+  "Ask your documents and see the page each answer came from. Write new ones, and translate them into any of 11 languages.": "Задавайте вопросы своим документам и смотрите, с какой страницы взят каждый ответ. Пишите новые и переводите их на любой из 11 языков.",
+  "Add-ons available: movie maker": "Доступны дополнения: создание фильмов",
+  "Add-ons available": "Доступны дополнения",
+  "Syntext is free. Add-ons are paid extras that Osas Inc sets up for you.": "Syntext бесплатный. Дополнения платные, их устанавливает для вас Osas Inc.",
+  "Movie maker": "Создание фильмов",
+  "Turn an idea, a script or a document into an animated film. It writes the script, draws the characters, gives each one a voice and films the scenes.": "Превратите идею, сценарий или документ в анимационный фильм. Дополнение пишет сценарий, рисует персонажей, даёт каждому голос и снимает сцены.",
+  "You approve every step and set the spending limit. The AI service that draws and films charges about $3 to $4 for a minute of film, more when scenes are made again.": "Вы утверждаете каждый шаг и задаёте лимит расходов. Сервис ИИ, который рисует и снимает, берёт около 3–4 $ за минуту фильма и больше, если сцены переделываются.",
+  "It is new. Some scenes come out wrong, so you check each one before it goes into the film.": "Это новинка. Некоторые сцены получаются неудачно, поэтому вы проверяете каждую, прежде чем она войдёт в фильм.",
+  "Ask about the movie maker": "Спросить о создании фильмов"
 }

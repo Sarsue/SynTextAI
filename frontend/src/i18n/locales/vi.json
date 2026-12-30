@@ -769,8 +769,6 @@
   "Nothing here works on that type of file.": "Không có công cụ nào cho loại tệp này.",
   "Your template, filled in as this page reads": "Mẫu của bạn, điền đúng như trang này",
   "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube từ chối gửi video này. Hãy thử lại sau vài phút hoặc thêm chính tệp video.",
-  "Chat with your documents. Create new ones. Change the ones you have.": "Trò chuyện với tài liệu của bạn. Tạo tài liệu mới. Thay đổi tài liệu bạn đang có.",
-  "Every answer shows the page it came from. Works in 11 languages.": "Mỗi câu trả lời đều cho thấy trang nguồn của nó. Dùng được với 11 ngôn ngữ.",
   "Ask in your language, even when the document is in another. Every answer links to its page.": "Hỏi bằng ngôn ngữ của bạn, kể cả khi tài liệu dùng ngôn ngữ khác. Mỗi câu trả lời đều dẫn đến trang nguồn.",
   "Write a procedure, a checklist or a summary from your documents. Or fill in your own Word template.": "Viết quy trình, danh sách kiểm tra hoặc bản tóm tắt từ tài liệu của bạn. Hoặc điền vào mẫu Word của riêng bạn.",
   "Translate a document or a video into any of 11 languages. Summarize a long file. Tidy a spreadsheet.": "Dịch tài liệu hoặc video sang bất kỳ ngôn ngữ nào trong 11 ngôn ngữ. Tóm tắt tệp dài. Sắp xếp gọn bảng tính.",
@@ -803,5 +801,15 @@
   "Translating and filling in templates": "Dịch và điền mẫu",
   "Reading pages and scans": "Đọc trang và bản quét",
   "Listening to recordings": "Nghe bản ghi âm",
-  "Speaking in translated videos": "Nói trong video đã dịch"
+  "Speaking in translated videos": "Nói trong video đã dịch",
+  "Understand what you have. Create what you need.": "Hiểu những gì bạn có. Tạo những gì bạn cần.",
+  "Ask your documents and see the page each answer came from. Write new ones, and translate them into any of 11 languages.": "Hỏi tài liệu của bạn và xem mỗi câu trả lời đến từ trang nào. Viết tài liệu mới và dịch sang bất kỳ ngôn ngữ nào trong 11 ngôn ngữ.",
+  "Add-ons available: movie maker": "Có tiện ích bổ sung: làm phim",
+  "Add-ons available": "Có tiện ích bổ sung",
+  "Syntext is free. Add-ons are paid extras that Osas Inc sets up for you.": "Syntext miễn phí. Tiện ích bổ sung là phần trả phí do Osas Inc cài đặt cho bạn.",
+  "Movie maker": "Làm phim",
+  "Turn an idea, a script or a document into an animated film. It writes the script, draws the characters, gives each one a voice and films the scenes.": "Biến một ý tưởng, kịch bản hoặc tài liệu thành phim hoạt hình. Tiện ích viết kịch bản, vẽ nhân vật, cho mỗi nhân vật một giọng nói và quay các cảnh.",
+  "You approve every step and set the spending limit. The AI service that draws and films charges about $3 to $4 for a minute of film, more when scenes are made again.": "Bạn duyệt từng bước và đặt giới hạn chi tiêu. Dịch vụ AI vẽ và quay phim tính khoảng 3 đến 4 đô la cho mỗi phút phim, và nhiều hơn khi phải làm lại cảnh.",
+  "It is new. Some scenes come out wrong, so you check each one before it goes into the film.": "Tiện ích này còn mới. Một số cảnh có thể bị sai, nên bạn kiểm tra từng cảnh trước khi đưa vào phim.",
+  "Ask about the movie maker": "Hỏi về tiện ích làm phim"
 }

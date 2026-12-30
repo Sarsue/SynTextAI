@@ -20,6 +20,7 @@ const TRY_IT = [
 const INSTALL = 'curl -fsSL https://syntextai.com/install.sh | sudo bash';
 
 const CONTACT_MAIL = 'mailto:osas@osas-inc.com?subject=Syntext';
+const MOVIE_MAIL = 'mailto:osas@osas-inc.com?subject=Movie%20maker%20for%20Syntext';
 const SUPPORT_MAIL = 'mailto:osas@osas-inc.com?subject=Supporting%20Syntext';
 
 const PILOT_URL = 'https://osas-inc.com/pilot';
@@ -29,8 +30,9 @@ const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
 // GitHub (Osas, 2026-12-11): "a product isn't a code base", so the way in is
 // the install. GitHub appears once, low on the page, for people who want to
 // build on it.
-// Positioning (Osas, 2026-12-30): chat with documents, create new ones, change
-// the ones you have, the app's own three words. Then the scores and the models
+// Positioning (Osas, 2026-12-30): one place to understand what you have and
+// create what you need, then the app's own three words: chat, create, change.
+// Paid add-ons are named as that, apart from what is free. Then the scores and the models
 // behind them (publishedScores.ts), how to run it, and how to reach us.
 const Home: React.FC = () => {
     const { t, language } = useT();
@@ -105,17 +107,16 @@ const Home: React.FC = () => {
                 </div>
             </header>
 
-            {/* Only what the open source does today. The movie maker is an add-on
-                and says so itself, in #home-addons. */}
+            {/* Only what the open source does today. What costs extra is in #add-ons. */}
             <section className="home-hero">
                 <p className="home-label">{t('Free and open source')}</p>
                 <h1 className="home-headline">
                     {/* A sentence a line; the languages end theirs differently. */}
-                    {t('Chat with your documents. Create new ones. Change the ones you have.')
+                    {t('Understand what you have. Create what you need.')
                         .split(/(?<=[.。])\s*/).filter(Boolean).map(line => <span key={line}>{line} </span>)}
                 </h1>
                 <p className="home-subtext">
-                    {t('Every answer shows the page it came from. Works in 11 languages.')}
+                    {t('Ask your documents and see the page each answer came from. Write new ones, and translate them into any of 11 languages.')}
                 </p>
                 <p className="home-subtext home-where">
                     {t('Runs on your own Linux server. Opens in any browser, on a computer or a phone.')}
@@ -131,6 +132,13 @@ const Home: React.FC = () => {
                         </a>
                     </Button>
                 </div>
+                <p className="home-footnote">
+                    <a href="#add-ons" onClick={(e) => {
+                        e.preventDefault();
+                        document.getElementById('add-ons')?.scrollIntoView({ behavior: 'smooth' });
+                        posthog.capture('homepage_addons_jump');
+                    }}>{t('Add-ons available: movie maker')}</a>
+                </p>
             </section>
 
             <section className="home-shot home-shot--hero">
@@ -163,6 +171,34 @@ const Home: React.FC = () => {
                 <p className="home-footnote home-reads-line">
                     {t('Works with PDF, Word, PowerPoint, Excel, scans, photos, recordings, videos and web pages.')}
                 </p>
+            </section>
+
+            <div className="home-divider" />
+
+            {/* A paid extra, kept out of the open source (Osas, 2026-12-30). It says
+                that films have mistakes and what they cost, because they do. */}
+            <section className="home-section" id="add-ons">
+                <h2 className="home-section-heading">{t('Add-ons available')}</h2>
+                <p className="home-section-sub">
+                    {t('Syntext is free. Add-ons are paid extras that Osas Inc sets up for you.')}
+                </p>
+                <div className="home-addon">
+                    <h3 className="home-step-title">{t('Movie maker')}</h3>
+                    <p className="home-step-body">
+                        {t('Turn an idea, a script or a document into an animated film. It writes the script, draws the characters, gives each one a voice and films the scenes.')}
+                    </p>
+                    <p className="home-step-body">
+                        {t('You approve every step and set the spending limit. The AI service that draws and films charges about $3 to $4 for a minute of film, more when scenes are made again.')}
+                    </p>
+                    <p className="home-step-body">
+                        {t('It is new. Some scenes come out wrong, so you check each one before it goes into the film.')}
+                    </p>
+                    <Button asChild variant="outline" className="home-btn-outline home-btn-lg">
+                        <a href={MOVIE_MAIL} onClick={() => posthog.capture('homepage_movie_maker_click')}>
+                            {t('Ask about the movie maker')}
+                        </a>
+                    </Button>
+                </div>
             </section>
 
             <div className="home-divider" />

@@ -847,8 +847,6 @@
   "Nothing here works on that type of file.": "Nada aquí funciona con ese tipo de archivo.",
   "Your template, filled in as this page reads": "Su plantilla, rellenada como en esta página",
   "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube se negó a enviar este vídeo. Inténtelo de nuevo en unos minutos o añada el archivo de vídeo.",
-  "Chat with your documents. Create new ones. Change the ones you have.": "Chatee con sus documentos. Cree otros nuevos. Cambie los que ya tiene.",
-  "Every answer shows the page it came from. Works in 11 languages.": "Cada respuesta muestra la página de la que viene. Funciona en 11 idiomas.",
   "Ask in your language, even when the document is in another. Every answer links to its page.": "Pregunte en su idioma, aunque el documento esté en otro. Cada respuesta enlaza a su página.",
   "Write a procedure, a checklist or a summary from your documents. Or fill in your own Word template.": "Redacte un procedimiento, una lista de comprobación o un resumen a partir de sus documentos. O rellene su propia plantilla de Word.",
   "Translate a document or a video into any of 11 languages. Summarize a long file. Tidy a spreadsheet.": "Traduzca un documento o un vídeo a cualquiera de los 11 idiomas. Resuma un archivo largo. Ordene una hoja de cálculo.",
@@ -881,5 +879,15 @@
   "Translating and filling in templates": "Traducir y rellenar plantillas",
   "Reading pages and scans": "Leer páginas y escaneos",
   "Listening to recordings": "Escuchar grabaciones",
-  "Speaking in translated videos": "Hablar en los vídeos traducidos"
+  "Speaking in translated videos": "Hablar en los vídeos traducidos",
+  "Understand what you have. Create what you need.": "Entienda lo que tiene. Cree lo que necesita.",
+  "Ask your documents and see the page each answer came from. Write new ones, and translate them into any of 11 languages.": "Pregunte a sus documentos y vea la página de la que sale cada respuesta. Escriba otros nuevos y tradúzcalos a cualquiera de 11 idiomas.",
+  "Add-ons available: movie maker": "Complementos disponibles: creador de películas",
+  "Add-ons available": "Complementos disponibles",
+  "Syntext is free. Add-ons are paid extras that Osas Inc sets up for you.": "Syntext es gratis. Los complementos son extras de pago que Osas Inc instala por usted.",
+  "Movie maker": "Creador de películas",
+  "Turn an idea, a script or a document into an animated film. It writes the script, draws the characters, gives each one a voice and films the scenes.": "Convierta una idea, un guion o un documento en una película animada. Escribe el guion, dibuja los personajes, da una voz a cada uno y filma las escenas.",
+  "You approve every step and set the spending limit. The AI service that draws and films charges about $3 to $4 for a minute of film, more when scenes are made again.": "Usted aprueba cada paso y fija el límite de gasto. El servicio de IA que dibuja y filma cobra entre 3 y 4 $ por minuto de película, y más cuando se rehacen escenas.",
+  "It is new. Some scenes come out wrong, so you check each one before it goes into the film.": "Es nuevo. Algunas escenas salen mal, así que usted revisa cada una antes de que entre en la película.",
+  "Ask about the movie maker": "Preguntar por el creador de películas"
 }

@@ -769,8 +769,6 @@
   "Nothing here works on that type of file.": "这里没有适用于该类型文件的功能。",
   "Your template, filled in as this page reads": "您的模板，按本页内容填写",
   "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube 拒绝发送此视频。请几分钟后重试，或直接添加视频文件。",
-  "Chat with your documents. Create new ones. Change the ones you have.": "与您的文档对话。创建新文档。修改已有文档。",
-  "Every answer shows the page it came from. Works in 11 languages.": "每个答案都会显示它来自哪一页。支持 11 种语言。",
   "Ask in your language, even when the document is in another. Every answer links to its page.": "用您自己的语言提问，即使文档是另一种语言。每个答案都链接到对应的页面。",
   "Write a procedure, a checklist or a summary from your documents. Or fill in your own Word template.": "根据您的文档撰写流程、检查清单或摘要。或者填写您自己的 Word 模板。",
   "Translate a document or a video into any of 11 languages. Summarize a long file. Tidy a spreadsheet.": "将文档或视频翻译成 11 种语言中的任意一种。总结长文件。整理电子表格。",
@@ -803,5 +801,15 @@
   "Translating and filling in templates": "翻译和填写模板",
   "Reading pages and scans": "读取页面和扫描件",
   "Listening to recordings": "听取录音",
-  "Speaking in translated videos": "为翻译后的视频配音"
+  "Speaking in translated videos": "为翻译后的视频配音",
+  "Understand what you have. Create what you need.": "读懂已有的。创建需要的。",
+  "Ask your documents and see the page each answer came from. Write new ones, and translate them into any of 11 languages.": "向您的文档提问，并查看每个答案来自哪一页。撰写新文档，并翻译成 11 种语言中的任意一种。",
+  "Add-ons available: movie maker": "可选附加功能：电影制作",
+  "Add-ons available": "可选附加功能",
+  "Syntext is free. Add-ons are paid extras that Osas Inc sets up for you.": "Syntext 是免费的。附加功能是由 Osas Inc 为您安装的付费选项。",
+  "Movie maker": "电影制作",
+  "Turn an idea, a script or a document into an animated film. It writes the script, draws the characters, gives each one a voice and films the scenes.": "把一个想法、一份剧本或一份文档变成动画电影。它会编写剧本、绘制角色、为每个角色配音并拍摄场景。",
+  "You approve every step and set the spending limit. The AI service that draws and films charges about $3 to $4 for a minute of film, more when scenes are made again.": "每一步都由您批准，支出上限也由您设定。负责绘制和拍摄的 AI 服务每分钟影片约收费 3 至 4 美元，重做场景则费用更高。",
+  "It is new. Some scenes come out wrong, so you check each one before it goes into the film.": "这是新功能。有些场景会出错，因此在放入影片之前，您需要逐一检查。",
+  "Ask about the movie maker": "咨询电影制作"
 }

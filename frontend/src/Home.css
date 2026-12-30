@@ -1016,3 +1016,9 @@ body {
     font-variant-numeric: tabular-nums;
     color: #888;
 }
+
+/* ─── Add-ons ──────────────────────────────────────────────────────────── */
+.home-addon { max-width: 640px; padding: 28px; border: 1px solid var(--border-color); border-radius: 14px; }
+.home-addon .home-step-body { margin: 0 0 12px; }
+.home-addon .home-btn-outline { display: inline-flex; margin-top: 8px; }
+#add-ons { scroll-margin-top: 60px; }

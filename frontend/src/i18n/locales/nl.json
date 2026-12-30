@@ -847,8 +847,6 @@
   "Nothing here works on that type of file.": "Hier werkt niets met dat type bestand.",
   "Your template, filled in as this page reads": "Uw sjabloon, ingevuld zoals op deze pagina",
   "YouTube refused to send this video. Try again in a few minutes, or add the video file itself.": "YouTube weigerde deze video te sturen. Probeer het over een paar minuten opnieuw of voeg het videobestand zelf toe.",
-  "Chat with your documents. Create new ones. Change the ones you have.": "Chat met uw documenten. Maak nieuwe. Wijzig wat u al hebt.",
-  "Every answer shows the page it came from. Works in 11 languages.": "Elk antwoord toont de pagina waar het vandaan komt. Werkt in 11 talen.",
   "Ask in your language, even when the document is in another. Every answer links to its page.": "Vraag in uw eigen taal, ook als het document in een andere taal is. Elk antwoord linkt naar de pagina.",
   "Write a procedure, a checklist or a summary from your documents. Or fill in your own Word template.": "Schrijf een procedure, een checklist of een samenvatting op basis van uw documenten. Of vul uw eigen Word-sjabloon in.",
   "Translate a document or a video into any of 11 languages. Summarize a long file. Tidy a spreadsheet.": "Vertaal een document of een video naar een van de 11 talen. Vat een lang bestand samen. Ruim een spreadsheet op.",
@@ -881,5 +879,15 @@
   "Translating and filling in templates": "Vertalen en sjablonen invullen",
   "Reading pages and scans": "Pagina’s en scans lezen",
   "Listening to recordings": "Naar opnamen luisteren",
-  "Speaking in translated videos": "Spreken in vertaalde video’s"
+  "Speaking in translated videos": "Spreken in vertaalde video’s",
+  "Understand what you have. Create what you need.": "Begrijp wat u hebt. Maak wat u nodig hebt.",
+  "Ask your documents and see the page each answer came from. Write new ones, and translate them into any of 11 languages.": "Stel vragen aan uw documenten en zie van welke pagina elk antwoord komt. Schrijf nieuwe en vertaal ze naar een van 11 talen.",
+  "Add-ons available: movie maker": "Uitbreidingen beschikbaar: films maken",
+  "Add-ons available": "Uitbreidingen beschikbaar",
+  "Syntext is free. Add-ons are paid extras that Osas Inc sets up for you.": "Syntext is gratis. Uitbreidingen zijn betaalde extra's die Osas Inc voor u installeert.",
+  "Movie maker": "Films maken",
+  "Turn an idea, a script or a document into an animated film. It writes the script, draws the characters, gives each one a voice and films the scenes.": "Maak van een idee, een script of een document een animatiefilm. De uitbreiding schrijft het script, tekent de personages, geeft elk een stem en filmt de scènes.",
+  "You approve every step and set the spending limit. The AI service that draws and films charges about $3 to $4 for a minute of film, more when scenes are made again.": "U keurt elke stap goed en bepaalt de uitgavenlimiet. De AI-dienst die tekent en filmt rekent ongeveer $ 3 tot $ 4 per minuut film, en meer als scènes opnieuw worden gemaakt.",
+  "It is new. Some scenes come out wrong, so you check each one before it goes into the film.": "Het is nieuw. Sommige scènes mislukken, dus u controleert elke scène voordat die in de film komt.",
+  "Ask about the movie maker": "Vraag naar films maken"
 }
