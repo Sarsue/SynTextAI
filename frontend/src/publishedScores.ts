@@ -1,94 +1,73 @@
-// The scores the home page publishes. The numbers come from
-// publishedScores.json, which api/evals/publish_scores.py writes from saved
-// benchmark runs (the release gate record and the newest complete
-// multilingual run). Never edit the numbers by hand: run the script.
-// Only the words live here.
+// The scores and models the home page publishes, weak spots included
+// (Osas, 2026-12-30: "scores and models used as part of copy").
+//
+// The answer scores come from publishedScores.json, which
+// api/evals/publish_scores.py writes from saved benchmark runs. Never edit
+// those by hand: run the script. The rest were measured once, by hand, and each
+// is recorded in docs/ENGINEERING_OVERVIEW.md under the heading named beside it.
+// README.md, "How well it answers", says the same.
 
 import scores from './publishedScores.json';
+import { N_ } from './i18n';
 
-const REPO = 'https://github.com/Sarsue/SynTextAI/blob/master/api/evals';
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
-    'August', 'September', 'October', 'November', 'December'];
-
-function longDate(iso: string): string {
-    const [y, m, d] = iso.split('-').map(Number);
-    return `${MONTHS[m - 1]} ${d}, ${y}`;
-}
-
-export const SCORES_MEASURED = {
-    date: longDate(scores.measured.date),
-    release: scores.measured.release,
-};
-
-export interface Suite {
-    title: string;
-    // Mean number of questions answered with the right page cited.
-    rightPage: number;
+export interface Score {
+    // How many were right, or only the share when that is all the run gave.
+    right?: number;
+    share?: number;
     of: number;
+    title: string;
     body: string;
-    questionsUrl: string;
+    // For {runs} in the body.
+    runs?: number;
 }
 
-// Whole percent of questions answered with the right page cited. The count
-// stays next to it on the page, so a percentage of four questions is never
-// mistaken for a percentage of four hundred.
-export const percent = (rightPage: number, of: number) => Math.round((100 * rightPage) / of);
-
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const word = (n: number) => WORDS[n] ?? String(n);
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const percent = (s: Score) => Math.round(s.share ?? (100 * (s.right ?? 0)) / s.of);
 
 const hvac = scores.suites['hvac_benchmark.yaml'];
 const smb = scores.suites['citation_benchmark.yaml'];
 const ml = scores.multilingual;
 
-const declined = smb.refusals
-    ? smb.refusalsDeclinedEveryPass
-        ? ` ${capital(word(smb.refusals))} more questions are not covered by the documents, and it declined all ${word(smb.refusals)} every time.`
-        : ` ${capital(word(smb.refusals))} more questions are not covered by the documents, and it did not always decline them.`
-    : '';
-
-export const LANGUAGE_COUNT = word(ml.languages.length);
-
-// Four capabilities, four numbers. Never added into one overall score: a
-// strong same-language result must not hide a weak cross-language one.
-export const SUITES: Suite[] = [
+// Never added into one overall score: a strong one must not hide a weak one.
+export const SCORES: { group: string; scores: Score[] }[] = [
     {
-        title: 'Service manuals',
-        rightPage: hvac.rightPage,
-        of: hvac.of,
-        body: 'Technical questions on equipment manuals, full of tables and part numbers.',
-        questionsUrl: `${REPO}/hvac_benchmark.yaml`,
+        group: N_('Chat'),
+        scores: [
+            // "Search against a public benchmark": "right page in first 5".
+            { share: 83.9, of: 1908, title: N_('Right page in the first five results'), body: N_('A public test: {of} questions about real European reports.') },
+            { right: hvac.rightPage, of: hvac.of, runs: hvac.spread.length, title: N_('Right page cited, service manuals'), body: N_('Our own questions. Average of {runs} runs.') },
+            { right: smb.rightPage, of: smb.of, runs: smb.spread.length, title: N_('Right page cited, small-business guides'), body: N_('Our own questions. Average of {runs} runs.') },
+            { right: ml.rightPage, of: ml.of, runs: 3, title: N_('Right page cited, questions in 11 languages'), body: N_('Our own questions. Average of {runs} runs.') },
+            // Same heading: 100 of its English questions.
+            { right: 57, of: 100, title: N_('Hard questions answered correctly'), body: N_('From the public test, marked by another AI. Tables and charts are the weak spot.') },
+        ],
     },
     {
-        title: 'Tax and employer guides',
-        rightPage: smb.rightPage,
-        of: smb.of,
-        body: `Questions on government guides for small businesses.${declined}`,
-        questionsUrl: `${REPO}/citation_benchmark.yaml`,
+        group: N_('Create'),
+        scores: [
+            // "Fill in a template".
+            { right: 60, of: 65, title: N_('Template blanks handled correctly'), body: N_('Five Word templates. Four blanks were left empty, one answer was vague, and none was made up.') },
+        ],
     },
     {
-        title: 'Asked in the document\'s language',
-        rightPage: ml.sameLanguage.rightPage,
-        of: ml.sameLanguage.of,
-        body: `Official documents in ${LANGUAGE_COUNT} languages, each asked about in the language it is written in.`,
-        questionsUrl: `${REPO}/multilingual_benchmark.yaml`,
-    },
-    {
-        title: 'Asked in another language',
-        rightPage: ml.otherLanguage.rightPage,
-        of: ml.otherLanguage.of,
-        body: 'An English question about a French guide, for example. The harder case, and the one we are improving.',
-        questionsUrl: `${REPO}/multilingual_benchmark.yaml`,
+        group: N_('Change'),
+        scores: [
+            // "Translate a document", and "The translator is shared, and does pictures".
+            { right: 49, of: 50, title: N_('Trade words translated correctly'), body: N_('Service manuals, into French. Our own word list.') },
+            { right: 1037, of: 1037, title: N_('Table cells in place, every number the same'), body: N_('Nine manual pages, into French, Spanish and German.') },
+        ],
     },
 ];
 
-// Per asking language, best first. Covers all the multilingual questions,
-// both kinds, which is why English is low: most English questions are about
-// French, German or Chinese documents.
-export const LANGUAGES: { name: string; rightPage: number; of: number }[] = ml.languages;
+const PROVIDER = N_('At your AI provider, or on your own hardware');
+const HERE = N_('On your server');
 
-// Languages where it found the right page for none of the questions, named
-// on the page rather than left for the reader to spot.
-export const NOT_YET: string[] = ml.languages.filter(l => l.rightPage === 0).map(l => l.name);
+// The defaults: api/agents/models.py, api/query/retrieval.py,
+// api/services/llm_service.py and speech/. Change one there, change it here.
+export const MODELS: { job: string; models: string; where: string }[] = [
+    { job: N_('Searching'), models: 'Qwen3-Embedding-0.6B, Qwen3-Reranker-4B', where: PROVIDER },
+    { job: N_('Answering and writing'), models: 'gpt-oss-120b, gpt-oss-20b', where: PROVIDER },
+    { job: N_('Translating and filling in templates'), models: 'Qwen3.8 Flash', where: PROVIDER },
+    { job: N_('Reading pages and scans'), models: 'Docling, RapidOCR, Tesseract', where: HERE },
+    { job: N_('Listening to recordings'), models: 'Whisper large-v3-turbo', where: HERE },
+    { job: N_('Speaking in translated videos'), models: 'Supertonic 3', where: HERE },
+];

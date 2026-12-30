@@ -1,10 +1,17 @@
 # Syntext
 
-Answers from your company's documents, on your own server.
+Chat with your company's documents. Create new ones. Change the ones you have. All
+on your own server.
 
-Your team asks a question in natural language and gets an answer with the page it
-came from. Syntext is free, open source software (Apache-2.0) that a company runs
-on its own infrastructure with the AI model it chooses.
+- **Chat.** Ask a question and get an answer with the page it came from.
+- **Create.** Write a new document from the ones you have, or fill in your own Word
+  template.
+- **Change.** Translate a document or a video, summarize a long file, tidy a
+  spreadsheet.
+
+Syntext is free, open source software (Apache-2.0) that a company runs on its own
+infrastructure with the AI models it chooses.
+[How well it does each one, and the models it uses](#how-well-it-answers).
 
 The application, accounts, document database, uploaded files and chat history run
 on your infrastructure. If you use an outside AI provider, the text of each
@@ -102,6 +109,9 @@ languages.
 
 ## What it does
 
+- **Chat, create, change.** Chat with your documents or find a passage. Create a
+  document from the ones you have. Change a file: pick it, and see what works on
+  that type. Every tool, yours included, is under one of the three.
 - **Cited answers.** Ask across all your documents; every answer links to the
   page it quotes. If the documents do not cover the question, it says so instead
   of guessing.
@@ -124,9 +134,6 @@ languages.
 - **Hybrid search.** Finds passages by meaning and by exact words, including
   identifiers such as error codes, part numbers and figures. A reranking model
   then reads the best 40 against the question and puts the answer first.
-- **Ask, Change, Create.** The whole menu. Ask a question or find a passage.
-  Change a file: pick it, and see what works on that type. Create a document from
-  the ones you have. Every tool, yours included, is under one of the three.
 - **Tools.** Write turns your documents into a new one, such as an SOP, as a
   draft to check. Tidy a spreadsheet keeps the columns that matter for what you
   need and applies your own rules, such as "Amount below 0 means remove".
@@ -229,9 +236,9 @@ why: decisions, measurements, and what was tried and dropped.
 
 ## How well it answers
 
-Measured on 14 and 25 December 2026 with the default models, through the app, the way you
-would use it. Every number comes from a script in `api/evals/`, so you can check
-them or run them on your own documents.
+Measured in December 2026 with [the default models](#the-models-it-uses). The
+numbers for finding a page and for answering come from scripts in `api/evals/`, so you
+can check them or run them on your own documents.
 
 ### Finding the right page
 
@@ -263,12 +270,12 @@ sets are ours. A model does not answer the same way twice, so one run moves by a
 
 | Questions about | Right page cited | Runs |
 | --- | --- | --- |
-| HVAC service manuals | 17 of 20 | one, 25 December |
-| Small-business guides (IRS, OSHA, ADA, SBA) | 17 of 27 | one, 25 December |
+| HVAC service manuals | 15.8 of 20 | five, 25 to 30 December: 17, 14, 16, 16, 16 |
+| Small-business guides (IRS, OSHA, ADA, SBA) | 19.2 of 27 | five, 25 to 30 December: 17, 21, 18, 18, 22 |
 | Official documents, questions in 11 languages | 42.7 of 51 | three, 14 December: 41, 43, 44 |
 
 The small-business set also asks four things its documents do not cover. All four
-were declined.
+were declined, in all five runs.
 
 On ViDoRe we asked 100 of the English questions and had another model compare each
 answer with the reference answer. 57 were right and 63 cited a right page. Questions
@@ -277,6 +284,37 @@ had the right page in the first five results, so reading the page is the weak pa
 now, not finding it.
 
 A typical answer took 10 to 15 seconds.
+
+### Creating and changing documents
+
+These tests are smaller, ours, and checked by hand.
+
+| What it did | Result | Tested on |
+| --- | --- | --- |
+| Filled in a Word template | 60 of 65 blanks right | Five templates, one run each. Four blanks were left empty, one answer was vague, and none was made up. |
+| Translated trade words | 49 of 50 right | Service manuals, into French. The word list is ours, not a technician's. |
+| Translated tables | 1,037 of 1,037 cells in place, every number the same | Nine pages of service manuals, into French, Spanish and German |
+
+Writing a document from scratch and translating a video have no score yet.
+
+### The models it uses
+
+These are the defaults with DeepInfra, and what the scores were measured with. Other
+models will score differently.
+
+| Job | Model | Where it runs |
+| --- | --- | --- |
+| Searching by meaning | Qwen3-Embedding-0.6B | Your AI provider |
+| Putting the best passages first | Qwen3-Reranker-4B | Your AI provider |
+| Planning and searching | gpt-oss-120b | Your AI provider |
+| Writing and checking answers | gpt-oss-20b | Your AI provider |
+| Translating, and filling in templates | Qwen3.8 Flash | Your AI provider |
+| Reading pages and scans | Docling, RapidOCR, Tesseract | Your server |
+| Listening to recordings | Whisper large-v3-turbo | Your server |
+| Speaking in translated videos | Supertonic 3 | Your server |
+
+The ones at your AI provider can run on your own hardware instead. See
+[Two ways to run it](#two-ways-to-run-it).
 
 ### Run it yourself
 

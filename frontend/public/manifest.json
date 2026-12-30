@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Syntext",
   "short_name": "Syntext",
-  "description": "Ask questions across your documents, recordings and web pages, in any language. Every answer shows its source.",
+  "description": "Chat with your documents, create new ones, and change the ones you have. Every answer shows the page it came from.",
   "start_url": "/#/chat",
   "scope": "/",
   "display": "standalone",

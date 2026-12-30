@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { installState } from './api';
 import HomeDemo from './components/HomeDemo';
 import { LANGUAGES, N_, setInterfaceLanguage, useT } from './i18n';
+import { MODELS, SCORES, percent } from './publishedScores';
 
 const RELEASES = 'https://github.com/Sarsue/SynTextAI/releases/latest/download';
 // To try it, not to run a company on (Osas, 2026-12-27): the server is Linux only.
@@ -28,9 +29,9 @@ const GITHUB_URL = 'https://github.com/Sarsue/SynTextAI';
 // GitHub (Osas, 2026-12-11): "a product isn't a code base", so the way in is
 // the install. GitHub appears once, low on the page, for people who want to
 // build on it.
-// Positioning (Osas, 2026-12-09): one message, said plainly. Ask anything, in
-// any language, across your documents, with the source. Then how to run it,
-// and how to reach us. Scores live in the README and the eval files.
+// Positioning (Osas, 2026-12-30): chat with documents, create new ones, change
+// the ones you have, the app's own three words. Then the scores and the models
+// behind them (publishedScores.ts), how to run it, and how to reach us.
 const Home: React.FC = () => {
     const { t, language } = useT();
     // Load what add-ons want on the home page (api/core/addons.py). Each asset
@@ -83,8 +84,8 @@ const Home: React.FC = () => {
     return (
         <div className={`home ${darkMode ? 'dark-mode' : ''}`}>
             <Helmet>
-                <title>Syntext: Ask anything. In any language.</title>
-                <meta name="description" content="Ask anything, in any language, across all your company's documents. Every answer shows where it came from. Free and open source. Install it on your own Linux server and use it on any device." />
+                <title>Syntext: Chat with, create and change your documents</title>
+                <meta name="description" content="Chat with your company's documents, create new ones, and translate the ones you have. Every answer shows the page it came from. Free and open source, on your own server." />
             </Helmet>
 
             {/* Header */}
@@ -104,17 +105,17 @@ const Home: React.FC = () => {
                 </div>
             </header>
 
-            {/* The whole message (Osas, 2026-12-09): ask anything, in any
-                language, across all your documents, with the source. Only
-                what the code does today: SUPPORTED_EXTENSIONS in
-                api/ingestion (audio and video since 2026-12-10). */}
+            {/* Only what the open source does today. The movie maker is an add-on
+                and says so itself, in #home-addons. */}
             <section className="home-hero">
                 <p className="home-label">{t('Free and open source')}</p>
                 <h1 className="home-headline">
-                    {t('Ask anything. In any language.')}
+                    {/* A sentence a line; the languages end theirs differently. */}
+                    {t('Chat with your documents. Create new ones. Change the ones you have.')
+                        .split(/(?<=[.。])\s*/).filter(Boolean).map(line => <span key={line}>{line} </span>)}
                 </h1>
                 <p className="home-subtext">
-                    {t('Across all your company\'s documents. Every answer shows where it came from.')}
+                    {t('Every answer shows the page it came from. Works in 11 languages.')}
                 </p>
                 <p className="home-subtext home-where">
                     {t('Runs on your own Linux server. Opens in any browser, on a computer or a phone.')}
@@ -149,9 +150,9 @@ const Home: React.FC = () => {
             <section className="home-section">
                 <div className="home-steps home-steps--three">
                     {[
-                        { title: N_('Any language'), body: N_('Ask in one language. Get answers from documents written in another.') },
-                        { title: N_('Any document'), body: N_('Files, recordings, YouTube videos and web pages.') },
-                        { title: N_('Every answer cited'), body: N_('Each answer links to the page it came from, so you can check it.') },
+                        { title: N_('Chat'), body: N_('Ask in your language, even when the document is in another. Every answer links to its page.') },
+                        { title: N_('Create'), body: N_('Write a procedure, a checklist or a summary from your documents. Or fill in your own Word template.') },
+                        { title: N_('Change'), body: N_('Translate a document or a video into any of 11 languages. Summarize a long file. Tidy a spreadsheet.') },
                     ].map(f => (
                         <div key={f.title} className="home-step">
                             <h3 className="home-step-title">{t(f.title)}</h3>
@@ -159,6 +160,59 @@ const Home: React.FC = () => {
                         </div>
                     ))}
                 </div>
+                <p className="home-footnote home-reads-line">
+                    {t('Works with PDF, Word, PowerPoint, Excel, scans, photos, recordings, videos and web pages.')}
+                </p>
+            </section>
+
+            <div className="home-divider" />
+
+            <section className="home-section" id="scores">
+                <h2 className="home-section-heading">{t('How well it works')}</h2>
+                <p className="home-section-sub">
+                    {t('Test results from December 2026, weak spots included, with the models below.')}
+                </p>
+                {SCORES.map(({ group, scores }) => (
+                    <div key={group} className="home-scores">
+                        <h3 className="home-step-title">{t(group)}</h3>
+                        <ul>
+                            {scores.map(s => (
+                                <li key={s.title}>
+                                    <span className="home-score">{percent(s)}%</span>
+                                    <span>
+                                        <strong>{t(s.title)}</strong>
+                                        <span className="home-step-body">
+                                            {s.right !== undefined && `${t('{right} of {of}.', { right: s.right.toLocaleString(language), of: s.of.toLocaleString(language) })} `}
+                                            {t(s.body, { runs: s.runs ?? 1, of: s.of.toLocaleString(language) })}
+                                        </span>
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
+                <p className="home-footnote">
+                    {t('Writing a document from scratch has no score yet.')}{' '}
+                    <a href={`/docs/${language}#how-well-it-answers`} onClick={() => posthog.capture('homepage_scores_click')}>{t('See how each one was measured')}</a>
+                </p>
+            </section>
+
+            <div className="home-divider" />
+
+            <section className="home-section" id="models">
+                <h2 className="home-section-heading">{t('The models it uses')}</h2>
+                <p className="home-section-sub">
+                    {t('These are the defaults. You can choose others, and the scores will change with them.')}
+                </p>
+                <dl className="home-models">
+                    {MODELS.map(m => (
+                        <div key={m.job}>
+                            <dt>{t(m.job)}</dt>
+                            <dd>{m.models}</dd>
+                            <dd className="home-step-body">{t(m.where)}</dd>
+                        </div>
+                    ))}
+                </dl>
             </section>
 
             <div className="home-divider" />

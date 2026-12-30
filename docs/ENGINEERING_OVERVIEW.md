@@ -1610,14 +1610,15 @@ the filter and delete, on a phone, in dark mode and in Chinese.
   Still lost: Korean Pub 1 (cites Pub 17), French GST threshold (p13).
   Measured on a second API and worker against a copy of the dev database, so
   the benchmark containers kept running.
-- Published scores: the home page shows these numbers ("We publish our
-  scores", `frontend/src/publishedScores.ts`), weak spots included, with links
-  to the question files. Right page cited is the one measure shown everywhere,
-  as a three-pass mean. `api/evals/publish_scores.py` writes the numbers to
-  `frontend/src/publishedScores.json` from the newest gate record and newest
-  three-pass multilingual run (or the files you name); `publishedScores.ts`
-  holds only the words. Run it after `release_gate.py record`. A language with
-  no right page is named on the page as not there yet.
+- Published scores: the home page shows these numbers (`frontend/src/publishedScores.ts`),
+  weak spots included, beside the models they were measured with (Osas, 2026-12-30).
+  `api/evals/publish_scores.py` writes the answer scores to
+  `frontend/src/publishedScores.json`: right page cited, as the mean of the last five
+  gate runs, because one pass moves by about 3 and the newest alone would publish luck,
+  and of the newest three-pass multilingual run. The public test, templates and
+  translation were measured by hand and are typed into `publishedScores.ts`, each from
+  its entry in this file. Run the script after `release_gate.py record`, and change
+  README.md's table and the models listed there and on the home page with it.
 - `api/evals/retrieval_check.py`: cited page in a search's top 5, no model
   (HVAC 19/20, SMB 20/27 when written; on the dev corpus as of 2026-12-02 HVAC
   is 17/20, missing 13, 14 and 16: GSZC7 p7, whose diagram words Docling drops
